@@ -83,7 +83,7 @@ const waterMat = (deep = 0, saum = 1e4) => new THREE.ShaderMaterial({
         vec3 col=mix(vec3(.03,.3,.46),vec3(.06,.58,.66),smoothstep(0.,.6,c)); col=mix(col,col*vec3(.6,1.05,1.3)+vec3(0.,.1,.16),deep); col+=line*vec3(.35,.62,.6)+sp*vec3(.28,.34,.3); float f=smoothstep(fogR.x,fogR.y,d); gl_FragColor=vec4(mix(dunst,mix(col,fogC,f),smoothstep(.5,9.,saum-abs(w.x))),.93);
       }` });
 const coarse = <T>(f: () => T): T => { const keep = fine.q; fine.q = 0; try { return f(); } finally { fine.q = keep; } };
-export interface World { group: THREE.Group; fires: THREE.Vector3[]; air: THREE.Object3D; mist: THREE.Vector3 | null; gates: { p: THREE.Vector3; side: number }[]; well: THREE.Vector3; tufts: THREE.Object3D; hx: number; hz: number; swirls: THREE.Object3D[]; tick: ((t: number) => void) | null; detail: (on: boolean) => void; free: () => void }
+export interface World { group: THREE.Group; fires: THREE.Vector3[]; air: THREE.Object3D; mist: THREE.Vector3 | null; gates: { p: THREE.Vector3; side: number }[]; well: THREE.Vector3; tufts: THREE.Object3D; hx: number; hz: number; swirls: THREE.Object3D[]; tick: ((t: number) => void) | null; detail: (on: boolean) => void; /** Dreht die Ortsschilder zur Kamera. */ face: (yaw: number) => void; free: () => void }
 /** Die Lichter gehören zu keiner Karte. Bliebe ihre Zahl nicht gleich, müsste die Grafikkarte alles neu übersetzen. */
 export interface Lights { sun: THREE.DirectionalLight; portal: THREE.PointLight; well: THREE.PointLight; fires: THREE.PointLight[]; day: (k: number) => void; place: (w: World, gate: number) => void; follow: (x: number, z: number, rx: number, rz: number) => void }
 
@@ -174,6 +174,7 @@ export function makeWorld(map: GameMap): World {
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0.16, 0, 0, -0.12, 0, 0, -0.05, 0, 0.52, 0.16, 0, 0, -0.05, 0, -0.52, -0.12, 0, 0], 3)); const flock = new THREE.InstancedMesh(bg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: uTime, L: { value: hx * 2 + 34 } }, vertexShader: 'uniform float t,L; void main(){ vec4 o=instanceMatrix[3]; float s=o.w; vec3 p=position; p.y+=abs(p.z)*sin(t*7.+o.x*3.)*.55; float x=mod(o.x+t*1.5,L)-L*.5; vec4 w=vec4(p*.42+vec3(x,o.y+sin(t*.5+o.z)*.3,o.z+sin(t*.12+o.x*.1)*1.5),1.); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'void main(){ gl_FragColor=vec4(.93,.95,1.,1.); }' }), 14);
   for (let i = 0; i < 14; i++) { const n = i % 7, wing = n % 2 ? 1 : -1, back = Math.ceil(n / 2); flock.setMatrixAt(i, m4.makeTranslation((i > 6 ? hx * 1.4 : 0) - back * 0.42, 4.4 + r() * 0.3, (i > 6 ? hz * 0.5 : -hz * 0.35) + wing * back * 0.36)); } flock.frustumCulled = false; air.add(flock);
   return { group: g, fires, air, mist: fall ? new THREE.Vector3(wx + MOAT + 1.35, -0.2, wz) : null, gates, swirls, tick, well: new THREE.Vector3(wx, 0, wz), tufts: ti, hx, hz, detail: on => { for (const b of both) b.m.geometry = on ? b.f : b.c; },
+    face: yaw => { for (const o of g.children) if (o.userData.wide && o.rotation.y !== yaw) { o.rotation.y = yaw; o.updateMatrix(); } },
     free: () => { g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); }); for (const b of both) { b.f.dispose(); b.c.dispose(); } turf.dispose(); } };
 }
 

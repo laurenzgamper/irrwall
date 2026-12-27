@@ -44,6 +44,15 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 - Neue Effekte müssen `keep` beachten, damit die Grafikstufen in `quality.ts` greifen.
 - Modelle und Bilder eines Volkes entstehen in der Lobby auf Vorrat (`prepare` in `main.ts`), Effektprogramme beim Laden (`warm` in `scene.ts`).
 
+## Handy
+
+`layout()` in `main.ts` setzt die Klassen `touch`, `handy`, `quer` und `hoch` am `body`, alle Handyregeln in `style.css` hängen daran. `touch` heisst: Finger als Hauptzeiger. `handy` heisst zusätzlich: kleiner Bildschirm. Ein Laptop mit Touchscreen behält die grosse Oberfläche, die Gesten gehen dort trotzdem.
+
+- `inset()` meldet der Kamera, was die Oberfläche verdeckt, auch links und rechts. `Board.turnTo` dreht die Karte im Hochformat, `reach` vertauscht dann Länge und Breite. Was zur Kamera schaut, zum Beispiel Ortsschilder, dreht `World.face` mit.
+- Gesten stehen in `scene.ts` bei den Zeigern: `press`, `pan`, `paint`, `aim` (lange drücken), `pinch` (zwei Finger).
+- Handys beginnen auf «Niedrig». Weil ihre Bildpunkte klein sind, zählt die Bilddichte dort 1,7-fach (`fit`).
+- Prüfen in Chrome mit eingeschalteter Geräteansicht, hoch und quer, mit einer und mit acht Personen. Danach einmal auf einem echten Handy.
+
 ## Feinheit der Figuren
 
 Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Dieselbe Zeichnung baut alle vier, `fine.q` in `models.ts` stellt ein, wie viele Teile Kanten und Rundungen bekommen. `Board.refine` wählt je Figur nach ihrer Höhe auf dem Bildschirm und baut höchstens ein feines Modell je Viertelsekunde.

@@ -46,7 +46,7 @@ const FINE_AT = [46, 130, 300];
 /** Bäume, Felsen und Bauwerke entstehen einmal je Karte und behalten ihre Feinheit. */
 const WORLD_FINE = 1;
 export class Board {
-  tool: Tool = null; selected = -1; mySlot = 0; insets = { top: 0, bottom: 0 }; interval = 50; menu = true; private q: Level = LEVELS[3];
+  tool: Tool = null; selected = -1; mySlot = 0; insets = { top: 0, bottom: 0, left: 0, right: 0 }; /** Kleiner Bildschirm mit Fingerbedienung: feinere Bildpunkte, weniger Vorrat im Speicher. */ handy = false; interval = 50; menu = true; private q: Level = LEVELS[3];
   onTap: (cell: number, paint: boolean) => void = () => {}; onLeak: () => void = () => {}; onHover: (cell: number) => void = () => {}; onCancel: () => void = () => {};
   units: UnitView[] = []; blocked = new Uint8Array(W * H); routes: number[][] = []; map: GameMap = MAPS[1]; private online: boolean[] = [true]; private open = -1;
   el: HTMLElement; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(FOV, 1, 2, 170); world!: World; private lights: Lights; private worlds = new Map<number, World>();
@@ -84,20 +84,26 @@ export class Board {
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffffff, 0, 3.6, 1.7); this.scene.add(l); this.lightPool.push(l); }
     const cv = R.domElement; cv.style.display = 'block';
     // Maus: Die Karte lässt sich mit jeder Taste greifen und ziehen. Links baut ein kurzer Klick, nur die Palisade malt beim Ziehen.
+    // Finger: Einer tippt, zieht oder malt Palisaden. Wer kurz liegen bleibt, zielt über der Fingerspitze. Zwei verschieben und zoomen.
     cv.addEventListener('pointerdown', e => {
-      cv.setPointerCapture(e.pointerId); this.moved = 0; this.mouse = [e.clientX, e.clientY]; this.vel = [0, 0]; if (this.menu) return; this.held = this.ground(e);
-      if (e.button) { e.preventDefault(); this.hand = e.shiftKey || e.altKey ? 'turn' : 'pan'; } else if (this.tool === 'wall') { this.hand = 'paint'; this.painting = true; this.lastPaint = -1; this.move(e); this.tap(false); } else { this.hand = 'press'; this.move(e); }
+      cv.setPointerCapture(e.pointerId); if (e.pointerType === 'touch') { this.fingers.set(e.pointerId, [e.clientX, e.clientY]); if (this.fingers.size > 1) return this.pinchStart(); }
+      this.moved = 0; this.mouse = [e.clientX, e.clientY]; this.vel = [0, 0]; if (this.menu) return; this.held = this.ground(e);
+      if (e.button) { e.preventDefault(); this.hand = e.shiftKey || e.altKey ? 'turn' : 'pan'; } else if (this.tool === 'wall' && e.pointerType !== 'touch') { this.hand = 'paint'; this.painting = true; this.lastPaint = -1; this.move(e); this.tap(false); } else { this.hand = 'press'; this.move(e); }
+      if (e.pointerType === 'touch') { clearTimeout(this.holdT); if (this.tool) this.holdT = window.setTimeout(() => { if (this.hand !== 'press' || !this.tool) return; this.hand = 'aim'; navigator.vibrate?.(12); this.move(this.above(e.clientX, e.clientY)); }, 330); }
       this.grip();
     });
     cv.addEventListener('pointermove', e => {
-      const dx = e.clientX - this.mouse[0]; this.moved += Math.abs(dx) + Math.abs(e.clientY - this.mouse[1]); this.mouse = [e.clientX, e.clientY];
-      if (this.hand === 'press' && this.moved > 9) { this.hand = 'pan'; this.grip(); } if (this.hand === 'pan') return this.haul(e); if (this.hand === 'turn') { this.view.yaw = Math.max(-1.1, Math.min(1.1, this.view.yaw + dx * 0.005)); return; } this.move(e);
+      if (e.pointerType === 'touch') { if (!this.fingers.has(e.pointerId)) return; this.fingers.set(e.pointerId, [e.clientX, e.clientY]); if (this.hand === 'pinch') return this.pinch(); }
+      const dx = e.clientX - this.mouse[0]; this.moved += Math.abs(dx) + Math.abs(e.clientY - this.mouse[1]); this.mouse = [e.clientX, e.clientY]; if (this.hand === 'aim') return this.move(this.above(e.clientX, e.clientY));
+      if (this.hand === 'press' && this.moved > 9) { if (e.pointerType === 'touch' && this.tool === 'wall' && this.hover >= 0) { this.hand = 'paint'; this.painting = true; this.lastPaint = -1; this.tap(false); } else { this.hand = 'pan'; if (e.pointerType === 'touch') { this.held = this.ground(e); this.hover = -1; this.aim(); } this.grip(); } }
+      if (this.hand === 'pan') return this.haul(e); if (this.hand === 'turn') { this.view.yaw = this.base + Math.max(-1.1, Math.min(1.1, this.view.yaw - this.base + dx * 0.005)); this.world.face(this.view.yaw); return; } this.move(e);
     });
     addEventListener('pointerup', e => {
-      const hand = this.hand; this.hand = ''; this.painting = false; this.grip(); if (hand === 'press' && !this.menu) { this.move(e); this.tap(false); } if (e.button === 2 && hand && this.moved < 7) this.onCancel();
+      if (e.pointerType === 'touch') { if (!this.fingers.delete(e.pointerId)) return; clearTimeout(this.holdT); if (this.hand === 'pinch') { const [f] = this.fingers.values(); if (f) { this.mouse = f; this.held = this.ground({ clientX: f[0], clientY: f[1] }); } this.hand = f ? 'pan' : ''; return; } }
+      const hand = this.hand; this.hand = ''; this.painting = false; this.grip(); if (hand === 'press' && !this.menu) { this.move(e); if (e.pointerType === 'touch') this.snap(e); this.tap(false); } if (hand === 'aim') this.tap(false); if (e.button === 2 && hand && this.moved < 7) this.onCancel();
       if (hand === 'pan' && performance.now() - this.hauled > 70) this.vel = [0, 0]; if (e.pointerType === 'touch') { this.hover = -1; this.aim(); }
     });
-    addEventListener('pointercancel', () => { this.hand = ''; this.painting = false; this.grip(); });
+    addEventListener('pointercancel', e => { this.fingers.delete(e.pointerId); clearTimeout(this.holdT); this.hand = ''; this.painting = false; this.hover = -1; this.aim(); this.grip(); });
     cv.addEventListener('pointerleave', () => { this.mouse = [-1, -1]; this.hover = -1; this.aim(); }); cv.addEventListener('contextmenu', e => e.preventDefault());
     // Rad: weich auf die Stelle unter dem Zeiger zu und wieder weg. Quer wischen auf dem Touchpad verschiebt.
     cv.addEventListener('wheel', e => {
@@ -110,7 +116,23 @@ export class Board {
   /** Verschiebt den Ausschnitt, gemessen am Bildschirm, auch bei gedrehter Kamera. */
   private shift(dx: number, dz: number) { const c = Math.cos(this.view.yaw), q = Math.sin(this.view.yaw); this.view.x += dx * c + dz * q; this.view.z += dz * c - dx * q; }
   /** Was die Maus gerade tut: greifen, drehen, malen oder noch unentschieden, ob es ein Klick wird. */
-  private hand: '' | 'press' | 'pan' | 'turn' | 'paint' = ''; private moved = 0; private mouse = [-1, -1]; private held: THREE.Vector3 | null = null; private vel = [0, 0]; private hauled = 0; private zoomTo = 0; private zoomAt: MouseEvent | null = null;
+  private hand: '' | 'press' | 'pan' | 'turn' | 'paint' | 'aim' | 'pinch' = ''; private moved = 0; private mouse = [-1, -1]; private held: THREE.Vector3 | null = null; private vel = [0, 0]; private hauled = 0; private zoomTo = 0; private zoomAt: MouseEvent | null = null;
+  private fingers = new Map<number, [number, number]>(); private holdT = 0; private wideFrom = 1; private zoomFrom = 1;
+  /** Zwei Finger: Abstand und Mitte. */
+  private spread() { const [a, b] = [...this.fingers.values()]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), at: { clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 } }; }
+  private pinchStart() { clearTimeout(this.holdT); this.hand = 'pinch'; this.painting = false; this.hover = -1; this.goal = null; this.zoomTo = 0; this.vel = [0, 0]; if (this.menu) return; const { d, at } = this.spread(); this.wideFrom = d; this.zoomFrom = this.view.zoom; this.held = this.ground(at); this.aim(); }
+  /** Der Boden zwischen den Fingern bleibt zwischen den Fingern. */
+  private pinch() { if (this.menu || this.fingers.size < 2) return; const { d, at } = this.spread(); this.view.zoom = Math.max(0.8, Math.min(3.6 * this.vast(), this.zoomFrom * (d / this.wideFrom))); this.settle(); const p = this.ground(at); if (p && this.held) { this.view.x += this.held.x - p.x; this.view.z += this.held.z - p.z; this.bound(); this.settle(); } }
+  /** Beim Zielen liegt das Feld ein Stück über der Fingerspitze, damit man es sieht. */
+  private above(x: number, y: number) { return { clientX: x, clientY: y - 56, buttons: 1 }; }
+  /** Finger treffen ungenau: Liegt das Feld daneben, gilt das nächste freie Nachbarfeld. */
+  private snap(e: MouseEvent) {
+    const t = this.tool, h = this.hover; if (!t || t === 'ping' || h < 0 || this.free(h, t) || this.units.some(q => q.cell === h)) return; let best = 34, to = -1; const b = this.renderer.domElement.getBoundingClientRect();
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const c = h + dc + dr * W, k = colOf(h) + dc; if (k < 0 || k >= W || c < 0 || c >= W * H || !this.free(c, t)) continue; const [x, y] = this.screen(c), d = Math.hypot(x + b.left - e.clientX, y + b.top - e.clientY); if (d < best) { best = d; to = c; } }
+    if (to >= 0) this.hover = to;
+  }
+  /** Darf ich hier grundsätzlich bauen? Den Weg prüft erst `aim`. */
+  private free(h: number, tool: UnitKind) { const over = this.units.find(q => q.cell === h); return mayBuild(this.map, h, this.mySlot, q => this.online[q]) && (over ? over.kind === 'wall' && tool !== 'wall' : this.map.high[h] ? tool !== 'wall' : !this.blocked[h] && !this.map.keep[h]); }
   private grip() { this.renderer.domElement.style.cursor = this.hand === 'pan' ? 'grabbing' : this.hand === 'turn' ? 'ew-resize' : ''; }
   /** Zieht die Karte so mit, dass der gegriffene Punkt unter dem Zeiger bleibt. */
   private haul(e: MouseEvent) {
@@ -139,7 +161,7 @@ export class Board {
   private lay(id: number) {
     this.ready(id); if (this.world) this.scene.remove(this.world.group); const old = this.world; this.world = this.worlds.get(id)!; this.world.detail(this.lush); this.map = MAPS[id]; center(this.map); this.scene.add(this.world.group); this.world.tufts.visible = this.world.air.visible = this.q.grass; this.lights.place(this.world, this.mySlot); if (old !== this.world) this.renderer.shadowMap.needsUpdate = true;
     const { hx, hz } = extent(this.map), w = hx * 2 + 1, h = hz * 2 + 1, K = w * h > 2500 ? 26 : w > 20 ? 44 : 84; this.crowd.cull = w > 20; this.dirtC.width = w * K; this.dirtC.height = h * K; this.dirtT.dispose(); this.dirt.scale.set(w, h, 1); this.gridM.scale.set(w, h, 1); this.gridKey = '';
-    this.crowd.reserve(this.map.town ? 8 : this.map.gates.length); this.blockRocks(); this.routes = this.findRoutes(); this.open = -1; this.pathKey = ''; this.world.swirls.forEach(q => (q.visible = true)); this.paintPath(); this.view = { x: 0, z: 0, zoom: 1, yaw: 0 }; this.goal = null; this.plant();
+    this.crowd.reserve(this.handy ? 1 : this.map.town ? 8 : this.map.gates.length); this.blockRocks(); this.routes = this.findRoutes(); this.open = -1; this.pathKey = ''; this.world.swirls.forEach(q => (q.visible = true)); this.paintPath(); this.view = { x: 0, z: 0, zoom: 1, yaw: 0 }; this.goal = null; this.plant();
   }
   /** Fahnen in der Farbe der Person, dort wo ihre Bahn ins gemeinsame Feld mündet. */
   private plant() {
@@ -162,22 +184,27 @@ export class Board {
     draw(cv, false); this.gridT.needsUpdate = true; this.gridH.clear(); (this.tileM.map as THREE.Texture | null)?.dispose(); if (!m.ledges.length) return;
     const up = document.createElement('canvas'); up.width = cv.width; up.height = cv.height; draw(up, true); const t = (this.tileM.map = new THREE.CanvasTexture(up)); t.anisotropy = 8; this.tileM.needsUpdate = true; const o = new THREE.Mesh(this.gridM.geometry, this.tileM); o.rotation.x = -Math.PI / 2; o.position.y = LEDGE + 0.03; o.scale.set(w, h, 1); this.gridH.add(o);
   }
+  /** Im Hochformat dreht sich die Karte, damit die Bahn von oben nach unten läuft. Das eigene Tor liegt dann oben. */
+  private base = 0; private get turned() { return !this.menu && Math.abs(Math.sin(this.base)) > 0.7; }
+  private turnTo() { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, g = this.map.gates[this.mySlot] ?? this.map.gates[0]; this.base = this.menu || w / h > 0.8 ? 0 : g.side < 0 ? Math.PI / 2 : -Math.PI / 2; this.view.yaw = this.base; this.world.face(this.base); }
+  /** Nach dem Drehen des Geräts: neue Blickrichtung, gleiche Bahn. */
+  relayout() { const old = this.base; this.fit(); if (this.menu) return; this.turnTo(); if (old !== this.base) this.focus(this.wide ? -1 : this.mySlot < this.map.gates.length ? this.mySlot : 0, true); }
   /** Wie viel grösser diese Karte ist als die für eine Person. */
   private vast() { return this.reach(extent(this.map).hx, extent(this.map).hz) / this.reach(7, 5); }
   /** Abstand der Kamera, damit so viele Felder nach beiden Seiten ins Bild passen. */
-  private reach(hx: number, hz: number) { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, free = Math.max(120, h - this.insets.top - this.insets.bottom); return Math.max((hx + 2.4) / (HALF * (w / h)) + hz * 0.45, (hz + 0.7) / (HALF * (free / h))); }
+  private reach(hx: number, hz: number) { if (this.turned) [hx, hz] = [hz, hx]; const w = Math.max(120, (this.el.clientWidth || innerWidth) - this.insets.left - this.insets.right), h = this.el.clientHeight || innerHeight, free = Math.max(120, h - this.insets.top - this.insets.bottom); const [mx, mz, near] = !this.handy ? [2.4, 0.7, 0.45] : this.turned ? [0.1, 0.4, 0.33] : [1.1, 0.1, 0.38]; return Math.max((hx + mx) / (HALF * (w / h)) + hz * near, (hz + mz) / (HALF * (free / h))); }
   /** Felder pro Bildpunkt auf der Bildmitte. */
   private unit() { const { hx, hz } = extent(this.map); return (2 * HALF * this.reach(hx, hz)) / this.view.zoom / (this.el.clientHeight || innerHeight); }
   /** Fährt zur eigenen Bahn samt Anfang des gemeinsamen Feldes, oder zeigt mit -1 die ganze Karte. */
   focus(slot: number, now = false) {
-    const m = this.map, g = m.gates[slot]; let to = { x: 0, z: 0, zoom: 1 }; if (g) { const [c0, r0, c1, r1] = g.rect, x0 = X(r0) - (g.side > 0 ? 1.5 : 0.5), x1 = X(r1) + (g.side < 0 ? 1.5 : 0.5), { hx, hz } = extent(m); to = { x: (x0 + x1) / 2, z: Z((c0 + c1) / 2), zoom: this.reach(hx, hz) / this.reach((x1 - x0) / 2 - 1.4, (c1 - c0) / 2 + 0.6) }; }
-    this.zoomTo = 0; this.vel = [0, 0]; this.view.yaw = 0; if (now) { Object.assign(this.view, to); this.goal = null; } else this.goal = to;
+    this.turnTo(); const m = this.map, g = m.gates[slot]; let to = { x: 0, z: 0, zoom: 1 }; if (g) { const [c0, r0, c1, r1] = g.rect, x0 = X(r0) - (g.side > 0 ? 1.5 : 0.5), x1 = X(r1) + (g.side < 0 ? 1.5 : 0.5), { hx, hz } = extent(m); to = { x: (x0 + x1) / 2, z: Z((c0 + c1) / 2), zoom: this.reach(hx, hz) / this.reach((x1 - x0) / 2 - 1.4, (c1 - c0) / 2 + 0.6) }; }
+    this.zoomTo = 0; this.vel = [0, 0]; if (now) { Object.assign(this.view, to); this.goal = null; } else this.goal = to;
   }
   /** Zum Beginn: erst das ganze Land, dann langsam hinunter zur eigenen Bahn. */
   arrive(slot: number) { this.view = { x: 0, z: 0, zoom: 0.92, yaw: 0 }; this.focus(slot); this.goal!.slow = true; }
   get wide() { const v = this.goal ?? this.view; return v.zoom < 1.12; }
   /** Sichtbarer Ausschnitt in Zeilen und Spalten: links oben, rechts unten. */
-  frameOn() { const h = this.el.clientHeight || innerHeight, w = this.el.clientWidth || innerWidth, u = this.unit(), a = (w / 2) * u, b = ((h - this.insets.top - this.insets.bottom) / 2) * u * 1.28, r = -X(0), c = -Z(0); return [this.view.x - a + r, this.view.z - b + c, this.view.x + a + r, this.view.z + b + c]; }
+  frameOn() { const h = this.el.clientHeight || innerHeight, w = this.el.clientWidth || innerWidth, u = this.unit(), a0 = (w / 2) * u, b0 = ((h - this.insets.top - this.insets.bottom) / 2) * u * 1.28, r = -X(0), c = -Z(0); let a = a0, b = b0; if (this.turned) [a, b] = [b0, a0]; return [this.view.x - a + r, this.view.z - b + c, this.view.x + a + r, this.view.z + b + c]; }
   look(x: number, z: number) { this.zoomTo = 0; this.vel = [0, 0]; this.goal = { x, z, zoom: Math.max(this.view.zoom, 1.5) }; }
   /** Übersetzt alle Effekte im Voraus, sonst ruckelt die erste Spezialattacke. */
   async warm() { const g = this.fx.samples(); g.add(new THREE.Mesh(this.iceG, this.iceM), new THREE.Mesh(this.pad.geometry, energyMat(1))); g.position.y = -60; this.scene.add(g); g.updateMatrixWorld(true); try { await this.renderer.compileAsync(this.scene, this.cam); } catch { /* dann eben beim ersten Einsatz */ } this.scene.remove(g); }
@@ -188,18 +215,18 @@ export class Board {
     this.lightPool.forEach((l, i) => (l.visible = i < q.lights)); this.kingLights.forEach((l, i) => (l.visible = i < Math.min(2, q.lights))); this.lights.fires.forEach(l => (l.visible = q.lights > 0));
     if (old.msaa !== q.msaa) for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) { t.samples = q.msaa; t.dispose(); } this.fit();
   }
-  fit() { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, d = Math.min(this.q.dpr, (devicePixelRatio || 1) * Math.min(1, this.q.dpr)); this.renderer.setPixelRatio(d); this.renderer.setSize(w, h); this.composer.setPixelRatio(d); this.composer.setSize(w, h); for (const s of [this.add, this.dust]) (s.pts.material as THREE.ShaderMaterial).uniforms.k.value = h * d * 1.7; this.cam.aspect = w / h; this.place(0); }
+  fit() { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, fine = this.q.dpr * (this.handy ? 1.7 : 1), d = Math.min(fine, (devicePixelRatio || 1) * Math.min(1, fine)); this.renderer.setPixelRatio(d); this.renderer.setSize(w, h); this.composer.setPixelRatio(d); this.composer.setSize(w, h); for (const s of [this.add, this.dust]) (s.pts.material as THREE.ShaderMaterial).uniforms.k.value = h * d * 1.7; this.cam.aspect = w / h; this.place(0); }
   private place(t: number) {
-    const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, { top, bottom } = this.insets, { hx, hz } = extent(this.map);
+    const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, { top, bottom, left, right } = this.insets, { hx, hz } = extent(this.map);
     let D = this.reach(hx, hz) / this.view.zoom, yaw = this.view.yaw, pitch = PITCH, tx = this.view.x, tz = this.view.z + 0.15;
     if (this.menu) { D = Math.max(15, (9.6 / (HALF * (w / h))) * 0.95); yaw = Math.sin(t * 0.07) * 0.26 - 0.1; pitch = 0.66; tx = w > 900 ? -2.6 : 0; tz = 0.4; }
     this.cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * D, Math.sin(pitch) * D, tz + Math.cos(yaw) * Math.cos(pitch) * D); this.cam.lookAt(tx, 0, tz);
-    this.cam.setViewOffset(w, h, 0, this.menu ? 0 : (bottom - top) / 2, w, h); const big = Math.max(1, hx / 7), fog = this.scene.fog as THREE.Fog; fog.near = D + 5 * big; fog.far = D + 27 * big; uFog.value.set(fog.near, fog.far); { const u = (D * HALF) / 1, rx = Math.min(hx + 2, u * (w / h) * 1.12), rz = Math.min(hz + 2, u * 1.25); this.lights.follow(this.menu ? tx : Math.max(-(hx + 2 - rx), Math.min(hx + 2 - rx, tx)), this.menu ? tz : Math.max(-(hz + 2 - rz), Math.min(hz + 2 - rz, tz)), rx, rz); }
+    this.cam.setViewOffset(w, h, this.menu ? 0 : (right - left) / 2, this.menu ? 0 : (bottom - top) / 2, w, h); const big = Math.max(1, hx / 7), fog = this.scene.fog as THREE.Fog; fog.near = D + 5 * big; fog.far = D + 27 * big; uFog.value.set(fog.near, fog.far); { const u = (D * HALF) / 1, across = u * (w / h) * 1.12, along = u * 1.25, rx = Math.min(hx + 2, this.turned ? along : across), rz = Math.min(hz + 2, this.turned ? across : along); this.lights.follow(this.menu ? tx : Math.max(-(hx + 2 - rx), Math.min(hx + 2 - rx, tx)), this.menu ? tz : Math.max(-(hz + 2 - rz), Math.min(hz + 2 - rz, tz)), rx, rz); }
   }
   private ray = new THREE.Raycaster(); private flatP = new THREE.Plane(new V(0, 1, 0), 0);
   private high = new THREE.Plane(new V(0, 1, 0), -LEDGE);
-  private ground(e: MouseEvent, plane = this.flatP) { const r = this.renderer.domElement.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.cam); return this.ray.ray.intersectPlane(plane, new V()); }
-  private cellOf(e: PointerEvent) {
+  private ground(e: { clientX: number; clientY: number }, plane = this.flatP) { const r = this.renderer.domElement.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.cam); return this.ray.ray.intersectPlane(plane, new V()); }
+  private cellOf(e: { clientX: number; clientY: number }) {
     const at = (p: THREE.Vector3 | null) => { if (!p) return -1; const row = Math.round(p.x - X(0)), col = Math.round(p.z - Z(0)); return row < 0 || col < 0 || row >= H || col >= W ? -1 : col + row * W; };
     const up = at(this.ground(e, this.high)); if (up >= 0 && this.map.high[up]) return up; const c = at(this.ground(e)); return c < 0 || this.map.zone[c] === VOID || this.map.high[c] ? -1 : c;
   }
@@ -208,7 +235,7 @@ export class Board {
   side(cell: number) { return X(rowOf(cell)) / (this.world.hx + 1); }
   /** Höhe einer Figur in Bildpunkten, für Sprechblasen. */
   tall(cell: number) { const o = this.folk.get(cell), p = new V(X(rowOf(cell)), this.floor(cell), Z(colOf(cell))), a = p.clone().project(this.cam).y, b = p.setY(this.floor(cell) + (o?.m.top ?? 1) + 0.15).project(this.cam).y; return (b - a) * 0.5 * this.el.clientHeight; }
-  private move(e: PointerEvent) { const c = this.cellOf(e); if (c !== this.hover) { this.hover = c; this.aim(); this.onHover(c); } if (this.painting && e.buttons & 1 && this.tool === 'wall' && c !== this.lastPaint) this.drawTo(c); }
+  private move(e: { clientX: number; clientY: number; buttons: number }) { const c = this.cellOf(e); if (c !== this.hover) { this.hover = c; this.aim(); this.onHover(c); } if (this.painting && e.buttons & 1 && this.tool === 'wall' && c !== this.lastPaint) this.drawTo(c); }
   /** Bei schnellen Mausbewegungen meldet der Browser nicht jedes Feld. Die Lücken dazwischen werden aufgefüllt, sonst hat die Mauer Löcher. */
   private drawTo(c: number) { const from = this.lastPaint; if (from >= 0 && c >= 0) { const x0 = colOf(from), y0 = rowOf(from), x1 = colOf(c), y1 = rowOf(c), n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 1; i < n; i++) this.onTap(Math.round(x0 + ((x1 - x0) * i) / n) + Math.round(y0 + ((y1 - y0) * i) / n) * W, true); } this.tap(true); }
   private tap(paint: boolean) { if (this.goal) this.goal.slow = false; this.lastPaint = this.hover; if (!this.menu) this.onTap(this.hover, paint); }
@@ -221,7 +248,7 @@ export class Board {
     this.ring.visible = this.disc.visible = this.pad.visible = this.ghost.visible = false; this.perk.hidden = true; let routes: number[][] | null = null; this.paintGrid();
     if (sel && !tool) { ring(sel.cell, unitRange(sel.kind, sel.level) + buffsAt(sel.cell, this.units, this.map).reach); pad(sel.cell, 0xffe27a); }
     if (tool && h >= 0) {
-      const free = mayBuild(this.map, h, this.mySlot, q => this.online[q]) && (over ? over.kind === 'wall' && tool !== 'wall' : this.map.high[h] ? tool !== 'wall' : !this.blocked[h] && !this.map.keep[h]); let ok = free;
+      const free = this.free(h, tool); let ok = free;
       if (free && !over && !this.map.high[h]) { this.blocked[h] = 1; routes = this.findRoutes(); this.blocked[h] = 0; if (routes.some(q => !q.length) || this.shuts(h)) { ok = false; routes = null; } }
       const rock = ok && !!this.map.high[h] && UNITS[tool].dmg > 0; pad(h, ok ? (rock ? 0xffd24a : 0xb8ff8a) : 0xff5a48); if (rock) this.showPerk(h);
       if (free) { if (this.ghostKey !== tool) { this.ghost.clear(); this.ghostKey = tool; const o = tool === 'wall' ? new THREE.Group().add(...[-0.3, 0, 0.3].flatMap(z => this.logs.map(l => { const m = new THREE.Mesh(l.geometry); m.position.z = z; return m; }))) : folk(tool, 1, this.mySlot).root; this.ghost.add(o); } this.ghost.traverse(o => { if (o instanceof THREE.Mesh) { o.material = ok ? this.ghostOk : this.ghostNo; o.castShadow = false; } }); this.ghost.visible = true; this.ghost.position.set(X(rowOf(h)), this.floor(h), Z(colOf(h))); if (ok) ring(h, UNITS[tool].range + (UNITS[tool].aura ? 0 : buffsAt(h, this.units, this.map).reach)); }

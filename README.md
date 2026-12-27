@@ -52,6 +52,17 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 | Rechtsklick oder Esc | Auswahl aufheben |
 | P | Pause, nur wer allein spielt. Bauen geht weiter |
 
+Mit den Fingern:
+
+| Geste | Wirkung |
+|---|---|
+| tippen | bauen oder auswählen |
+| ziehen | Karte verschieben, mit einer Palisade in der Hand eine Reihe setzen |
+| zwei Finger | zoomen und verschieben |
+| liegen bleiben | zielen: Das Feld liegt über der Fingerspitze, Loslassen baut |
+
+Auf dem Handy lässt sich das Spiel zum Startbildschirm hinzufügen und läuft dann ohne Browserleiste.
+
 ## Karten
 
 In der Wartehalle wählt der Gastgeber die Lichtung oder Winterthur. In Winterthur kommt jede Bahn aus einem Stadtteil, alle zusammen verteidigen die Altstadt.

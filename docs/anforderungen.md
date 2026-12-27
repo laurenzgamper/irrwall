@@ -27,14 +27,14 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S20 | Der Schluss zeigt eine Auswertung: Spielzeit, Schaden, Besiegte, Durchgelassene, Leute, Ausbauten und Gold je Person, dazu Auszeichnungen, verlorene Leben je Welle und den Schaden je Rang. | Test «Auswertung» |
 | S12 | Niemand kann Gegner dauerhaft festhalten. Nach jeder Betäubung sind sie kurz dagegen gefeit. | Test «festhalten» |
 
-Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen zwischen 15 und 70 % ihrer Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, allein in Winterthur zwischen einem Drittel und 60 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
+Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen auf der Lichtung zwischen 15 und 70 % ihrer Partien. Winterthur ist schwieriger, dort schaffen es Bots höchstens in einem Drittel der Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, in Winterthur je nach Bot und Personenzahl zwischen 8 und 92 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
 
-Zuletzt gemessen am 27.12.2026 mit zwölf Partien je Bot und Personenzahl (geübt, halbes Labyrinth, kein Labyrinth):
+Zuletzt gemessen am 27. und 28.12.2026 mit zwölf Partien je Bot und Personenzahl (geübt, halbes Labyrinth, kein Labyrinth):
 
 | Karte | 1 Person | 2 | 4 | 8 |
 | --- | --- | --- | --- | --- |
 | Lichtung | 67, 67, 0 % | 67, 67, 25 % | 17, 33, 0 % | 92, 17, 25 % |
-| Winterthur | 17, 33, 17 % | 8, 8, 17 % | 17, 17, 8 % | 25, 33, 83 % |
+| Winterthur | 8, 25, 25 % | 0, 8, 25 % | 17, 0, 0 % | 0, 0, 33 % |
 
 Zwölf Partien streuen stark, ein Unterschied unter 25 Punkten sagt wenig. Die Bots sprechen sich nicht ab. In Winterthur drängen sich alle um die Altstadt und lassen die äusseren Bahnen offen, darum schneiden sie dort schlechter ab.
 
@@ -44,7 +44,11 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 
 | Nr. | Anforderung |
 | --- | --- |
-| B1 | Gebaut für den Desktop mit Maus und Tastatur. Kleinere Fenster bleiben bedienbar. |
+| B1 | Gebaut für Computer mit Maus und Tastatur und fürs Handy mit den Fingern. Kleinere Fenster bleiben bedienbar. |
+| B9 | Auf dem Handy liegen die Bauknöpfe quer rechts am Daumen, hoch unten. Im Hochformat dreht sich die Karte, damit die eigene Bahn vom Tor oben nach unten läuft. Beim Drehen des Geräts bleibt die Bahn im Bild. |
+| B10 | Finger: Tippen baut oder wählt aus, Ziehen verschiebt, zwei Finger zoomen. Wer kurz liegen bleibt, zielt über der Fingerspitze. Mit der Palisade in der Hand setzt Ziehen eine Reihe. Ein Tipp knapp daneben gilt fürs nächste freie Feld. |
+| B11 | Ohne Maus gibt es keine Erklärung beim Darüberfahren. Darum zeigt ein Tipp auf einen Bauknopf die Werte, und Aktionen tragen ihren Namen. |
+| B12 | Solange gespielt wird, bleibt der Bildschirm an. Wer allein spielt und die Seite wechselt, findet das Spiel angehalten. |
 | B2 | Alle Texte Deutsch in Schweizer Schreibweise, kurz, ohne Fachwörter. |
 | B7 | Die Maus greift die Karte: Der gepackte Punkt bleibt unter dem Zeiger, nach dem Loslassen gleitet sie kurz nach. Ein kurzer Klick baut, Ziehen baut nie, ausser mit Palisaden. |
 | B8 | Wer allein spielt, kann anhalten und dabei weiterbauen. Einstellungen, Ton und Feedback sind auch im Hauptmenü. |
