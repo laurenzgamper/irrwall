@@ -1,0 +1,56 @@
+// Die Karten. Alle liegen im selben Rahmen aus W mal H Feldern, was nicht dazugehört, ist gesperrt.
+// Auf dem Bildschirm laufen die Zeilen von links nach rechts und die Spalten von oben nach unten.
+//
+// Jede Bahn: Tor, erstes Feld, Schlucht mit Felsvorsprüngen, zweites Feld. Am Ende steht die Quelle auf
+// einer Insel, über den Wassergraben führen Brücken. Allein gibt es eine Bahn, zu mehreren hat jede
+// Person ihre eigene mit eigenem Tor und eigener Welle. Vor der Quelle bauen alle.
+//
+// Auf Feldern liegen nie Hindernisse: Schon ein Stein würde eine enge Schlangenlinie verstopfen.
+export const W = 29, H = 59;
+/** Bereiche: 0 bis 3 gehört die Bahn dieser Person, SHARED allen, VOID ist Landschaft. */
+export const SHARED = -1, VOID = -2;
+export type Rect = [c0: number, r0: number, c1: number, r1: number];
+/** side: -1 kommt von links, 1 von rechts. rect umfasst die ganze Bahn. */
+export interface Gate { cell: number; side: -1 | 1; rect: Rect; fields: Rect[]; pass: Rect }
+export interface GameMap {
+  id: number; rect: Rect; rects: Rect[]; gates: Gate[]; exit: number; well: [col: number, row: number];
+  ledges: Rect[]; ridge: Rect[];
+  bridges: Rect[];
+  base: Uint8Array;                // 1 = hier geht nie jemand durch
+  keep: Uint8Array;                // 1 = begehbar, aber nicht bebaubar: Tore, Brücken, Quelle
+  high: Uint8Array;                // 1 = Felsvorsprung: Gegner kommen nicht hinauf, Leute dürfen dort stehen und sehen weiter
+  zone: Int8Array;
+}
+/** Halbmesser der Insel und des Wassergrabens in Feldern. */
+export const ISLE = 2.7, MOAT = 4.4;
+const FIELD = 9, PASS = 5, WIDE = 13, LONG = FIELD * 2 + PASS, YARD = 13;      // Zeilen je Feld, Länge der Schlucht, Breite und Länge einer Bahn, Länge des gemeinsamen Feldes
+const at = (c: number, r: number) => c + r * W;
+/** Eine Bahn ab Spalte c0. Von links beginnt sie bei Zeile 0, von rechts in der letzten. */
+function lane(c0: number, side: -1 | 1): { gate: Gate; ledges: Rect[] } {
+  const span = (c1: number, c2: number, r1: number, r2: number): Rect => (side < 0 ? [c0 + c1, r1, c0 + c2, r2] : [c0 + c1, H - 1 - r2, c0 + c2, H - 1 - r1]), mid = WIDE >> 1, p0 = FIELD, p1 = FIELD + PASS - 1;
+  return { gate: { cell: at(c0 + mid, side < 0 ? 0 : H - 1), side, rect: span(0, WIDE - 1, 0, LONG - 1), fields: [span(0, WIDE - 1, 0, p0 - 1), span(0, WIDE - 1, p1 + 1, LONG - 1)], pass: span(mid - 1, mid + 1, p0, p1) }, ledges: [span(mid - 3, mid - 2, p0, p1), span(mid + 2, mid + 3, p0, p1)] };
+}
+function make(id: number, lanes: ReturnType<typeof lane>[], yard: Rect, well: [number, number], ridge: Rect[]): GameMap {
+  const base = new Uint8Array(W * H).fill(1), keep = new Uint8Array(W * H), high = new Uint8Array(W * H), zone = new Int8Array(W * H).fill(VOID), [wc, wr] = well, own = lanes.length > 1;
+  const each = ([c0, r0, c1, r1]: Rect, f: (cell: number, c: number, r: number) => void) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(at(c, r), c, r); };
+  lanes.forEach(({ gate, ledges }, i) => { for (const r of [...gate.fields, gate.pass]) each(r, c => { base[c] = 0; zone[c] = own ? i : SHARED; }); for (const r of ledges) each(r, c => { high[c] = 1; zone[c] = own ? i : SHARED; }); keep[gate.cell] = 1; });
+  // Quelle auf der Insel, Graben ringsum, eine Brücke von jeder Seite, von der jemand kommt
+  each(yard, (cell, c, r) => { const d = Math.hypot(c - wc, r - wr); if (d > ISLE && d <= MOAT) return; base[cell] = 0; zone[cell] = SHARED; if (Math.max(Math.abs(c - wc), Math.abs(r - wr)) <= 1) keep[cell] = 1; });
+  const bridges = [...new Set(lanes.map(l => l.gate.side))].map((s): Rect => (s < 0 ? [wc - 1, wr - Math.floor(MOAT), wc + 1, wr - Math.ceil(ISLE)] : [wc - 1, wr + Math.ceil(ISLE), wc + 1, wr + Math.floor(MOAT)])); for (const b of bridges) each(b, c => { base[c] = 0; keep[c] = 1; zone[c] = SHARED; });
+  const rects = [...lanes.flatMap(l => [...l.gate.fields, l.gate.pass]), yard], all = [...lanes.map(l => l.gate.rect), yard, ...ridge], rect: Rect = [Math.min(...all.map(r => r[0])), Math.min(...all.map(r => r[1])), Math.max(...all.map(r => r[2])), Math.max(...all.map(r => r[3]))];
+  return { id, rect, rects, gates: lanes.map(l => l.gate), exit: at(wc, wr), well, ledges: lanes.flatMap(l => l.ledges), ridge, bridges, base, keep, high, zone };
+}
+const MIDDLE = (W - WIDE) / 2, SECOND = W - WIDE, center: [number, number] = [W >> 1, H >> 1], ridgeL: Rect = [WIDE, 0, SECOND - 1, LONG - 1], ridgeR: Rect = [WIDE, H - LONG, SECOND - 1, H - 1], whole: Rect = [0, LONG, W - 1, LONG + YARD - 1];
+/** MAPS[n] ist die Karte für n Personen. Zwischen zwei Bahnen liegt ein drei Felder breiter Felsgrat. */
+export const MAPS: GameMap[] = (() => {
+  const solo = make(1, [lane(MIDDLE, -1)], [MIDDLE, LONG, MIDDLE + WIDE - 1, LONG + 9], [W >> 1, LONG + 5], []);
+  return [solo, solo,
+    make(2, [lane(0, -1), lane(SECOND, -1)], whole, center, [ridgeL]),
+    make(3, [lane(0, -1), lane(SECOND, -1), lane(MIDDLE, 1)], whole, center, [ridgeL]),
+    make(4, [lane(0, -1), lane(SECOND, -1), lane(0, 1), lane(SECOND, 1)], whole, center, [ridgeL, ridgeR]),
+  ];
+})();
+/** Darf diese Person hier bauen? Eigene Bahn und gemeinsames Feld ja. Bahnen von Leuten, die weg sind, stehen allen offen. Wer keine Bahn hat, hilft überall. */
+export const mayBuild = (m: GameMap, cell: number, slot: number, online: (slot: number) => boolean) => { const z = m.zone[cell]; return z === SHARED || z === slot || (z >= 0 && (slot >= m.gates.length || !online(z))); };
+/** Feld der Einzelkarte, gezählt ab ihrer Ecke. */
+export const solo = (c: number, r: number) => at(c + MIDDLE, r);

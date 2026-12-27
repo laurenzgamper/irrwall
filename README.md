@@ -1,0 +1,70 @@
+# Irrwall
+
+Koop-Tower-Defense im Browser für 1 bis 4 Leute, gebaut für den Desktop. Arbeitstitel.
+
+Vier Völker verteidigen eine Quelle gegen 15 Wellen. Jedes hat Bauern, Schützen, Ritter, Magier, ein Haus und einen König, dazu eine eigene Regel und ein Gerät, das nur dieses Volk besitzt. Palisaden lenken die Gegner durch dein Labyrinth. Zu mehreren hat jede Person eine eigene Bahn, vor der Quelle verteidigen alle gemeinsam.
+
+## Starten
+
+Du brauchst Node 22 oder neuer.
+
+```sh
+npm install
+npm run dev        # baut und startet http://localhost:8787
+```
+
+Öffne zwei Browserfenster, klicke im ersten auf «Koop-Raum öffnen» und gib den Code im zweiten ein.
+
+## Auf Cloudflare laden
+
+Ein kostenloses Konto genügt. Es gibt zwei Wege:
+
+- **Aus GitHub:** Im Cloudflare-Dashboard «Workers & Pages», «Create», «Import a repository» wählen. Build-Befehl `npm run build`, Deploy-Befehl `npx wrangler deploy`. Danach geht jede Änderung auf `main` von selbst online.
+- **Vom eigenen Rechner:** `npx wrangler login`, dann `npm run deploy`.
+
+Cloudflare zeigt danach die Adresse, etwa `https://irrwall.<konto>.workers.dev`. Der Knopf «Kopieren» im Raum erzeugt einen Link, der den Code schon enthält.
+
+In einem anderen Konto brauchst du eine eigene Datenbank: `npx wrangler d1 create irrwall-feedback`, dann die Nummer in `wrangler.jsonc` eintragen. Die Tabelle legt der Worker selbst an.
+
+Im Gratisplan reichen die 13'000 GB-s pro Tag für rund 28 Raumstunden, weil jeder Raum 128 MB belegt. Ein Raum rechnet nur, solange jemand verbunden ist. Leere Räume enden nach einer Minute, Räume ohne Spielstart nach fünf.
+
+## Feedback aus dem Spiel
+
+Der Knopf «Feedback» schreibt Wünsche und Reklamationen in die Datenbank `irrwall-feedback`. Die letzten zwölf stehen mit Stand und Antwort im Spiel. Der Leistungstest legt dort seine Messwerte ab (`typ = 'messung'`).
+
+Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand und Antwort nach. Was er darf, steht in `docs/technik.md`.
+
+## Steuerung
+
+| Taste | Wirkung |
+|---|---|
+| Q | Palisade, mit gedrückter Maustaste ganze Reihen |
+| W E R T A S D | Bauer, Schütze, Ritter, Eigenart, Magier, Haus, König |
+| Klick auf eine Figur, dann W, G, F oder X | ausbauen, umziehen, Spezialattacke, entlassen |
+| Leertaste | bereit für die nächste Welle |
+| F | alle bereiten Spezialattacken auslösen |
+| G | den anderen eine Stelle zeigen |
+| C | ganze Karte oder eigene Bahn |
+| Mausrad, Pfeiltasten | zoomen, verschieben |
+| rechte und mittlere Maustaste | drehen, verschieben |
+
+## Balance und Tests
+
+```sh
+npm run check              # Typen
+npm test                   # Regeln, Karten, Raum, Grafikstufen
+npm run balance            # alle Bots, allein, Normal
+npm run balance -- 4 2     # zu viert, Schwer
+```
+
+Alle Werte stehen in `shared/config.ts`. «Profi» probiert vor jeder Welle 14 Baupläne aus, «Geübt» baut nach Gefühl, «Neuling» baut ungenau und nur ein halbes Labyrinth.
+
+## Wo steht was
+
+| Ordner | Inhalt |
+|---|---|
+| `docs/` | Anforderungen, Gestaltung, Technik. Zuerst lesen, wenn du etwas änderst. |
+| `shared/` | Werte, Karten und Regeln, ohne Grafik und Netzwerk |
+| `worker/` | Cloudflare: ein Durable Object pro Raum, D1 für das Feedback |
+| `client/` | Anzeige, Eingabe, Klang, Verbindung |
+| `tools/` | Bots für die Balance |

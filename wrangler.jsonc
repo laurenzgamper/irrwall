@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "irrwall",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/ws/*", "/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
+  // Wünsche, Reklamationen und Leistungstests. Der Feedback-Job liest und beantwortet sie hier.
+  "d1_databases": [{ "binding": "DB", "database_name": "irrwall-feedback", "database_id": "e4c235cb-ddc2-43d6-a40c-8e30c06b039d" }],
+  // SQLite-Klassen sind die einzigen, die der Gratisplan erlaubt.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "observability": { "enabled": true }
+}

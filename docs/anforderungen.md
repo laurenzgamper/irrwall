@@ -1,0 +1,51 @@
+# Anforderungen
+
+Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-Requests und Tests darauf verweisen können. Wer etwas ändert, passt diese Liste im selben Merge-Request an.
+
+## Spiel
+
+| Nr. | Anforderung | Geprüft durch |
+| --- | --- | --- |
+| S1 | Tower-Defense mit eigenem Labyrinth. Palisaden lenken den Weg, der Weg lässt sich nie ganz versperren. | Test «Weg» |
+| S2 | Allein oder im Koop mit bis zu vier Leuten. Kopfgeld geht an alle gleich, Gold lässt sich verschenken. | Tests «Schenken», «Kopfgeld» |
+| S3 | 15 Wellen, etwa 10 bis 15 Minuten. Am Anfang fühlt man sich schwach, am Schluss mäht der König Horden nieder. | Balance-Bots |
+| S4 | Vier Völker. Jedes hat sechs Ränge vom Bauern bis zum König und ein Haus, das Nachbarn verstärkt. | Test «Volk» |
+| S5 | Jedes Volk hat eine eigene Regel und eine Einheit, die es nur dort gibt. Zwei Völker dürfen nie dasselbe in anderer Farbe sein. | Test «Eigenes» |
+| S6 | Ein König pro Person. Häuser wirken auch auf Leute der Mitspieler, gleiche Häuser zählen nur einmal. | Tests «König», «Häuser» |
+| S7 | Schützen treffen Fliegende doppelt. Bauern, Ritter und Geräte treffen nur am Boden. | Regeln in `shared/config.ts` |
+| S8 | Zu mehreren hat jede Person eine eigene Bahn mit eigenem Tor und eigener Welle. Alle Bahnen sind gleich lang. | Test «Karten» |
+| S9 | Bauen darf man auf der eigenen Bahn und im gemeinsamen Feld vor der Quelle. Dort fangen alle ab, was bei den anderen durchkommt. Eine Meldung und eine Zahl neben dem Namen zeigen, bei wem es eng wird. | Tests «eigene Bahn», «Überlauf» |
+| S10 | Geht jemand, schliesst sich sein Tor ab der nächsten Welle, und seine Bahn steht allen offen. Wer später dazukommt, hilft überall. | Tests «eigene Bahn», «Überlauf» |
+| S11 | Die Karte fühlt sich gross an: Eine Bahn füllt den Bildschirm, die ganze Karte sieht man erst mit C. | Augenschein |
+| S13 | Wer auf einem Felsvorsprung steht, trifft härter und schiesst weiter. Das Spiel zeigt den Vorteil schon beim Zielen. | Test «Felsvorsprung» |
+| S14 | Spezialattacken wenden einen Kampf, gewinnen ihn aber nicht allein. | Balance-Bots |
+| S12 | Niemand kann Gegner dauerhaft festhalten. Nach jeder Betäubung sind sie kurz dagegen gefeit. | Test «festhalten» |
+
+Zielwerte der Bots auf «Normal»: enges Labyrinth 90 bis 100 % Siege, geübt nach Gefühl 50 bis 75 %, Neulinge mit halbem Labyrinth 65 bis 95 %, ganz ohne Labyrinth höchstens 25 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
+
+Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, Könige rund 2. Sonst lohnt es sich, nur Bauern aufzustellen.
+
+## Bedienung
+
+| Nr. | Anforderung |
+| --- | --- |
+| B1 | Gebaut für den Desktop mit Maus und Tastatur. Kleinere Fenster bleiben bedienbar. |
+| B2 | Alle Texte Deutsch in Schweizer Schreibweise, kurz, ohne Fachwörter. |
+| B3 | Jede Absage sagt, warum etwas nicht geht. |
+| B4 | Feedback-Knopf im Menü und im Spiel. Allein steht das Spiel still, solange jemand schreibt. |
+| B6 | Beim Aufstellen sprechen die Figuren. Text erscheint nur bei ausgeschaltetem Ton. |
+| B5 | Der Startknopf der Wartehalle ist ab 720 Pixel Höhe ohne Scrollen sichtbar. Wellentitel und Goldleiste überdecken sich ab 1280 Pixel Breite nie. |
+
+## Technik
+
+| Nr. | Anforderung | Geprüft durch |
+| --- | --- | --- |
+| T1 | Läuft auf dem Gratisplan von Cloudflare. Ein Raum ohne Leute kostet nichts. | README |
+| T2 | 60 Bilder pro Sekunde auf üblichen Rechnern. Wird es langsamer, senkt das Spiel die Grafik selbst. | Test «quality» |
+| T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. | Test «4 KB» |
+| T4 | Gleiche Befehle ergeben die gleiche Partie. Kein Zufall in `shared/`. | Test «gleiche Partie» |
+| T5 | Der Server nimmt nur gültige Befehle an und traut keinem Browser. | Test «Unsinnige Befehle» |
+| T7 | Wer die Verbindung verliert oder neu lädt, bekommt seinen Platz mit Figuren und Gold zurück. | Test «Plätze» |
+| T8 | Die Figuren sind so fein, wie es der Computer flüssig schafft. Ein Test im Spiel misst das. | Tests «Leistungstest» |
+| T9 | Feedback und Messwerte sind auf Cloudflare und im Artefakt gleich lesbar. | Feedback-Job |
+| T6 | Alle Figuren, Namen, Bilder und Klänge sind selbst gemacht. Nichts aus anderen Spielen. | Review |

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Irrwall</title>
+<meta name="claude:search" content="Irrwall ist ein Tower-Defense-Spiel für den Desktop-Browser: Du wählst eines von vier Völkern (Glutklan, Dornhain, Firnvolk, Schattenhof) und verteidigst eine Quelle mit Bauern, Schützen, Rittern, Katapulten, Magiern und einem König gegen 15 Wellen. Palisaden formen das Labyrinth, Könige lösen Drachen, Geisterherden und Schwarze Löcher aus. Allein oder zu viert im Koop. Auch: Koop-TD, Maze-TD, Fantasy.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/client/style.css">
+</head>
+<body>
+<div id="game"></div>
+<div id="load"><b>Irrwall</b><span>Die Lichtung wird aufgebaut …</span></div>
+<div id="hurt"></div>
+<div id="toast" role="status"></div>
+<div id="streak"></div>
+
+<div id="hud" hidden>
+  <ul id="mates"></ul>
+  <div id="plate"><span id="waveNo">Welle 1</span><b id="waveTitle"></b><button id="go"><span id="goText">Welle starten</span><kbd>Leertaste</kbd><i id="goTime">40</i></button></div>
+  <div id="res">
+    <span class="gold" title="Dein Gold"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="15" rx="7" ry="4.6"/><ellipse cx="9" cy="12.4" rx="7" ry="4.6"/><ellipse cx="15" cy="8" rx="7" ry="4.6"/></svg><b id="gold">0</b></span>
+    <span class="life" title="Leben der Quelle"><svg viewBox="0 0 24 24"><path d="M12 2 19 10 12 22 5 10Z"/><path d="M5 10h14M12 2v20"/></svg><b id="lives">20</b></span>
+    <button id="fps" title="Bildrate, Grafik und Ton"><canvas id="fpsLine" width="68" height="34"></canvas><b id="fpsNo">60</b><small>FPS</small></button><button id="mute" class="ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><button id="feedBtn" title="Wunsch oder Reklamation schreiben">Feedback</button><button id="speed" title="Tempo">1×</button><button id="menuBtn" title="Spiel verlassen">Menü</button>
+  </div>
+  <div id="console">
+    <div class="well" id="mapBox"><canvas id="map" width="300" height="220"></canvas><button id="viewBtn" title="Ganze Karte oder eigene Bahn zeigen (Taste C)" hidden><kbd>C</kbd>Karte</button></div>
+    <div class="well" id="info"></div>
+    <div class="well" id="card"></div>
+  </div>
+  <div id="gfx" hidden><div class="name">Grafik</div><p id="gfxNote"></p><canvas id="gfxLine" width="600" height="150"></canvas><div id="gfxSet"></div><button id="testBtn">Leistungstest</button><div class="name" style="margin-top:14px">Ton</div><label class="vol">Musik<input id="volMusic" type="range" min="0" max="100"></label><label class="vol">Geräusche<input id="volSfx" type="range" min="0" max="100"></label><label class="vol">Stimmen<input id="volVoice" type="range" min="0" max="100"></label></div>
+  <div id="tip" hidden></div>
+</div>
+
+<div id="bench" hidden><div class="name">Leistungstest</div><p id="benchText"></p><div id="benchBar"><i></i></div><table><thead><tr><th>Figuren</th><th>Feinheit</th><th>Dreiecke</th><th>FPS</th><th>Grafikkarte</th></tr></thead><tbody id="benchRows"></tbody></table><p id="benchNote" class="note"></p><div class="row"><button class="big" id="benchGo">Test starten</button><button class="big alt" id="benchEnd">Schliessen</button></div></div>
+<form id="feed" hidden>
+  <button type="button" id="feedClose" title="Schliessen">×</button><div class="name">Feedback</div>
+  <div id="feedKind"><button type="button" class="on" data-k="wunsch">Wunsch</button><button type="button" data-k="reklamation">Reklamation</button></div>
+  <textarea id="feedText" maxlength="800" rows="5" aria-label="Dein Feedback"></textarea>
+  <p class="note">Mitgeschickt werden dein Name, Volk, Welle, Bildrate, Grafikstufe und Browser.</p>
+  <button class="big" id="feedSend">Abschicken</button><p id="feedNote" class="note" role="status"></p><ul id="feedList"></ul>
+</form>
+<main id="menu"><button id="muteMenu" class="ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><button id="feedMenu" class="alt big">Feedback</button><button id="testMenu" class="alt big">Leistungstest</button>
+  <div class="col">
+    <h1>Irrwall</h1>
+    <p class="sub">Vom Rübenbauern bis zum König. Schützt die Quelle.</p>
+    <section id="home">
+      <label for="name">Dein Name<input id="name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Ritterin"></label>
+      <button class="big" id="soloBtn">Allein spielen</button>
+      <button class="big alt" id="hostBtn">Koop-Raum öffnen</button>
+      <form id="joinForm"><input id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="Raumcode" aria-label="Raumcode"><button class="big alt" id="joinBtn">Beitreten</button></form>
+      <p id="note" class="note"></p>
+    </section>
+    <section id="lobby" hidden>
+      <div id="codebox"><span>Raumcode</span><b id="roomCode"></b><button id="copy" class="big alt">Kopieren</button></div>
+      <claude-share></claude-share>
+      <ul id="seats"></ul><p id="mapInfo"></p>
+      <div id="folk"><span class="lab">Dein Volk</span><div id="races"></div><p id="raceInfo"></p><div id="parade"></div></div>
+      <fieldset id="diff"><legend>Schwierigkeit</legend></fieldset>
+      <button class="big" id="startBtn">Spiel starten</button>
+      <button class="link" id="backBtn">Zurück</button>
+    </section>
+    <section id="end" hidden>
+      <h2 id="endTitle"></h2><p id="endText"></p><ul id="score"></ul>
+      <button class="big" id="againBtn">Nochmals spielen</button>
+      <button class="link" id="homeBtn">Zum Start</button>
+    </section>
+  </div>
+</main>
+<script type="module" src="/client/main.ts"></script>
+</body>
+</html>
