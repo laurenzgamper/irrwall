@@ -3,7 +3,7 @@
 import {
   W, H, TICK, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, GIFT, FIRST_BREAK, BREAK,
   UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, ARMOR_GROWTH, LANE_HP, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
-  MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_AURA, KING_CAP, KING_AURA, HIGH, ULT_TIME, ULT_WAIT, BURN_TIME, BLAST, GROWTH, FREEZE, RISE,
+  MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_AURA, KING_CAP, KING_AURA, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME, BLAST, GROWTH, FREEZE, RISE,
 } from './config.ts';
 import { MAPS, mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
@@ -355,7 +355,7 @@ export class Sim {
       if (c.iceT > 0) c.iceT -= TICK;
       if (c.stunT > 0) { c.stunT -= TICK; continue; }
       if (c.steady > 0) c.steady -= TICK;
-      let go = def.speed * (1 - c.slow) * TICK;
+      let go = def.speed * (1 - c.slow) * TICK * (!def.fly && this.map.mud[cellAt(c.x, c.y)] ? 1 - MUD : 1);
       if (def.fly) {
         const dx = c.tx - c.x, dy = c.ty - c.y, l = Math.hypot(dx, dy); if (l <= go) { this.leak(c); leaked = true; continue; }
         c.x += (dx / l) * go; c.y += (dy / l) * go; if (!c.out) this.escape(c); continue;
@@ -524,7 +524,7 @@ export class Sim {
       const main = this.creeps.find(c => c.id === h.target && c.hp > 0);
       const x = main ? main.x : h.x, y = main ? main.y : h.y;
       const strike = (c: Creep, power: number) => {
-        if (def.slow) this.chill(c, def.slow, def.slowTime);
+        if (def.slow) this.chill(c, def.slow, def.slowTime); if (def.rank === 2) this.shove(c);
         if (def.burn) this.ignite(c, def.burn * UP_DMG[h.unit.level - 1] * (1 + h.unit.buff.dmg), h.unit);
         if (def.race === 2 && c.stunT <= 0 && ++c.frost >= FREEZE.hits) { c.frost = 0; this.stun(c, FREEZE.time, true); }
         died = this.hurt(c, power * (def.execute && c.hp < c.max * 0.4 ? 1 + def.execute : 1) * (CREEPS[c.kind].fly ? 1 + def.airBonus : 1), h.unit) || died;
@@ -565,6 +565,11 @@ export class Sim {
   private stun(c: Creep, time: number, ice = false) {
     if (c.stunT <= 0 && c.steady > 0) return; const t = isBoss(c.kind) ? time * 0.3 : time; c.stunT = Math.max(c.stunT, t); c.steady = Math.max(c.steady, t * (isBoss(c.kind) ? 2 : 0.7)); if (ice) c.iceT = c.stunT;
   }
+  /** Wuchtiger Schlag: Der Gegner rutscht ein Stück auf dem Weg zurück, den er gekommen ist. Wer gerade festgehalten wurde, bleibt stehen. */
+  private shove(c: Creep) {
+    if (CREEPS[c.kind].fly || isBoss(c.kind) || c.steady > 0) return; const dx = c.x - c.tx, dy = c.y - c.ty, l = Math.hypot(dx, dy); if (l < 0.05) return;
+    const far = Math.min(SHOVE, Math.max(0, 1 - l)); c.x += (dx / l) * far; c.y += (dy / l) * far; c.steady = 0.9;
+  }
   private chill(c: Creep, amount: number, time: number) {
     c.slow = Math.max(c.slow, isBoss(c.kind) ? amount * 0.5 : amount); c.slowT = Math.max(c.slowT, time);
   }
@@ -602,8 +607,8 @@ const cellAt = (x: number, y: number) => Math.round(x) + Math.round(y) * W;
 const SIGNS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter(c => c !== '"' && c !== '\\').join(''), B = SIGNS.length, VALUE = new Int16Array(128); for (let i = 0; i < B; i++) VALUE[SIGNS.charCodeAt(i)] = i;
 const put = (n: number, w: number) => { let v = Math.max(0, Math.min(B ** w - 1, Math.round(n))), s = ''; for (let i = 0; i < w; i++) { s = SIGNS[v % B] + s; v = Math.floor(v / B); } return s; };
 const get = (s: string, i: number, w: number) => { let v = 0; for (let k = 0; k < w; k++) v = v * B + VALUE[s.charCodeAt(i + k)]; return v; };
-/** Orte auf ein Vierzehntel Feld genau, in drei Zeichen. */
-const FINE = 14, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Math.max(0, Math.min(WIDE - 1, Math.round((x + 1) * FINE))) + WIDE * Math.max(0, Math.round((y + 1) * FINE)), 3), getAt = (s: string, i: number) => { const v = get(s, i, 3); return { x: (v % WIDE) / FINE - 1, y: Math.floor(v / WIDE) / FINE - 1 }; };
+/** Orte auf ein Dreizehntel Feld genau, in drei Zeichen. */
+const FINE = 13, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Math.max(0, Math.min(WIDE - 1, Math.round((x + 1) * FINE))) + WIDE * Math.max(0, Math.round((y + 1) * FINE)), 3), getAt = (s: string, i: number) => { const v = get(s, i, 3); return { x: (v % WIDE) / FINE - 1, y: Math.floor(v / WIDE) / FINE - 1 }; };
 const IDS = B * B;
 
 export interface Snapshot {

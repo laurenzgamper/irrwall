@@ -1,7 +1,7 @@
 // Die Landschaft: Hochebene mit Klippen, Fluss, Wald, Ruinen, Fackeln.
 import * as THREE from 'three';
 import * as P from './paint.ts';
-import { Kit, fine, boulder, conifer, broadleaf, portal, fountain, torch, ruin, stump, guardian, bridge, crystals, toadstool, mats, TEAM } from './models.ts';
+import { Kit, fine, boulder, conifer, broadleaf, portal, fountain, torch, ruin, stump, guardian, bridge, crystals, toadstool, reeds, mats, TEAM } from './models.ts';
 import { W, H, ISLE, MOAT } from '../../shared/maps.ts';
 import type { GameMap, Rect } from '../../shared/maps.ts';
 import { colOf, rowOf } from '../../shared/sim.ts';
@@ -91,7 +91,7 @@ export function makeWorld(map: GameMap): World {
   const pos = geo.attributes.position, tint = new Float32Array(pos.count * 3), kind = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), h = height(x, z), e = 0.22, s = Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e); pos.setY(i, h); kind[i] = smooth(0.55, 1.15, s) + smooth(-0.25, -0.7, h) * 0.75; const n = fbm(x * 0.5, z * 0.5), k = 0.8 + n * 0.45; tint.set([k * (0.9 + n * 0.25), k, k * (0.95 - n * 0.2)], i * 3); }
   geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(tint, 3)); geo.setAttribute('aRock', new THREE.BufferAttribute(kind, 1));
-  const cw = hx * 2 + 4, ch = hz * 2 + 4, res = area > 14 ? 32 : area > 3 ? 46 : 64, to = (b: Box) => [(b[0] + cw / 2) * res, (b[1] + ch / 2) * res, (b[2] + cw / 2) * res, (b[3] + ch / 2) * res], turf = P.turf(Math.round(cw * res), Math.round(ch * res), res, grassT.image as HTMLCanvasElement, { field: fields.map(to), pass: passes.map(p => to([p.x0, p.z - 1.5, p.x1, p.z + 1.5])), ledge: ledges.map(to), isle: [(wx + cw / 2) * res, (wz + ch / 2) * res, (ISLE + 0.12) * res, (MOAT - 0.06) * res] });
+  const cw = hx * 2 + 4, ch = hz * 2 + 4, res = area > 14 ? 32 : area > 3 ? 46 : 64, to = (b: Box) => [(b[0] + cw / 2) * res, (b[1] + ch / 2) * res, (b[2] + cw / 2) * res, (b[3] + ch / 2) * res], turf = P.turf(Math.round(cw * res), Math.round(ch * res), res, grassT.image as HTMLCanvasElement, { field: fields.map(to), pass: passes.map(p => to([p.x0, p.z - 1.5, p.x1, p.z + 1.5])), ledge: ledges.map(to), bog: map.bogs.map(boxOf).map(to), isle: [(wx + cw / 2) * res, (wz + ch / 2) * res, (ISLE + 0.12) * res, (MOAT - 0.06) * res] });
   const ground = new THREE.MeshStandardMaterial({ map: grassT, vertexColors: true, roughness: 0.95 });
   ground.onBeforeCompile = s => {
     s.uniforms.saum = { value: new THREE.Vector2(38 + ox, 20 + oz) }; s.uniforms.dunst = { value: new THREE.Color(SKY) }; s.uniforms.rockMap = { value: rockT }; s.uniforms.turfMap = { value: turf }; s.uniforms.turfS = { value: new THREE.Vector2(cw, ch) };
@@ -130,6 +130,8 @@ export function makeWorld(map: GameMap): World {
   const tm = tk.build().children[0] as THREE.Mesh, many = Math.round(620 * Math.min(2.4, area)), ti = new THREE.InstancedMesh(tm.geometry, tm.material, many); let n = 0; while (n < many) { const x = (r() - 0.5) * (21 + ox * 2), z = (r() - 0.5) * (14 + oz * 2) - 0.4, h = height(x, z); if (h < -0.3 || Math.hypot(x - wx, z - wz) < MOAT + 1.1 || passes.some(p => x > p.x0 - 0.2 && x < p.x1 + 0.2 && Math.abs(z - p.z) < 3.8)) continue; ti.setMatrixAt(n++, m4.compose(new THREE.Vector3(x, h, z), q.setFromAxisAngle(UP, r() * 6), new THREE.Vector3(1, 0.7 + r() * 0.6, 1).multiplyScalar(0.6 + r() * 0.35))); } ti.receiveShadow = true; g.add(ti);
 
   const put = (o: THREE.Object3D, x: number, z: number, s = 1, ry = 0, y?: number) => { o.position.set(x, y ?? height(x, z), z); o.scale.setScalar(s); o.rotation.y = ry; g.add(o); return o; };
+  // Schilf an den Ecken der Sümpfe
+  map.bogs.map(boxOf).forEach(([x0, z0, x1, z1], i) => { for (const [x, z] of [[x0 + 0.1, z0 + 0.15], [x1 - 0.1, z1 - 0.15], [x1 - 0.2, z0 + 0.1]]) { if (Math.hypot(x - wx, z - wz) < MOAT + 0.5) continue; put(reeds(i * 7 + x), x, z, 0.75 + ((i * 0.37 + Math.abs(x)) % 0.4), i + x * 3); } });
   // Felsgrat zwischen zwei Bahnen
   if (ridges.length) { const list: THREE.Matrix4[] = []; for (const b of ridges) for (let i = 0; i < (b[2] - b[0]) * 2.6; i++) { const s = (0.42 + r() * 0.5) * (r() < 0.12 ? 1.6 : 1), x = b[0] + r() * (b[2] - b[0]), z = b[1] + 0.5 + r() * (b[3] - b[1] - 1); list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 0.6, r() * 6, r() * 0.6)), new THREE.Vector3(s, s * (0.9 + r() * 0.7), s))); } rocks(() => new Kit().add('rock', boulder(0.5, 17, 1), 0xf2e6d8), list); }
   // Schlucht: zwei Wächter, Kristalle in der Farbe der Bahn. Brücken über den Graben.

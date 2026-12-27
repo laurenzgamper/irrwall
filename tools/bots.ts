@@ -76,29 +76,31 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
       if (!s.units.has(c) && !s.command(slot, { k: 'build', cell: c, kind: 'wall' })) { wall += UNITS.wall.cost; did(UNITS.wall.cost); }
     }
   for (let guard = 0; guard < 60; guard++) {
-    const left = budget - used; if (left < 12) break;
-    const path = s.routes[gate], opts: { v: number; cost: number; f: () => boolean }[] = [];
-    const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy ? [...maze, ...ALL.filter(ledge)] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
+    // Wer etwas kann, spart auf teure Leute, statt alles sofort für billige auszugeben. Neulinge kaufen, was gerade geht.
+    const left = budget - used, soon = st.sloppy < 0.5 && s.wave > 2 ? left + 26 * s.wave : left; if (left < 10) break;
+    // Wer etwas kann, sieht auch die Wege der anderen: Im gemeinsamen Feld trifft eine Figur mehrere Bahnen.
+    const path = st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
+    const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy ? [...maze, ...ALL.filter(c => ledge(c) || (st.sloppy < 0.5 && m.gates.length > 1 && m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)))] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
     RACES[me.race].units.forEach((kind, hi) => {
       const like = pl.w[hi] * (rich && hi === 5 ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
-      if (cost <= left && !s.allowed(slot, kind)) {
+      if (cost <= soon && !s.allowed(slot, kind)) {
         let bc = -1, bv = 0;
         for (const c of st.throne && hi === 5 && m.gates.length > 1 ? ALL.filter(c => m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)) : cells) {
           const t = s.units.get(c); if (t ? t.kind !== 'wall' : !m.high[c] && (s.blocked[c] || m.keep[c])) continue;
           const v = UNITS[kind].aura ? helped(s, c, kind, 0, 1, path) / worth(kind, 1) * (1 - pl.noise * rand()) : cover(path, c, kind, 1, pl.air, m, gate) * (m.high[c] ? 1.25 : 1) * (UNITS[kind].rank === 5 ? 1 + 0.1 * [...s.units.values()].filter(q => q.kind !== 'wall' && q.owner === slot && (colOf(q.cell) - colOf(c)) ** 2 + (rowOf(q.cell) - rowOf(c)) ** 2 <= KING_AURA.range ** 2).length : 1) * (1 - pl.noise * rand()); if (v > bv) { bv = v; bc = c; }
         }
-        if (bc >= 0) opts.push({ v: (bv * like) / cost * worth(kind, 1), cost, f: () => !s.command(slot, { k: 'build', cell: bc, kind }) });
+        if (bc >= 0) opts.push({ v: ((bv * like) / cost) * worth(kind, 1) * (cost > left ? 0.5 : 1), cost, later: cost > left, f: () => !s.command(slot, { k: 'build', cell: bc, kind }) });
       }
       let ut = -1, uv = 0, uc = 0;
       for (const t of s.units.values()) if (t.kind === kind && t.owner === slot && t.level < MAX_LEVEL) {
-        const c = upgradeCost(kind, t.level); if (c > left) continue;
+        const c = upgradeCost(kind, t.level); if (c > soon) continue;
         const v = (UNITS[kind].aura ? helped(s, t.cell, kind, t.level, t.level + 1, path) : cover(path, t.cell, kind, t.level + 1, pl.air, m, gate) * (worth(kind, t.level + 1) - worth(kind, t.level))) / c * (1 - pl.noise * rand());
         if (v > uv) { uv = v; ut = t.cell; uc = c; }
       }
-      if (ut >= 0) opts.push({ v: uv * like * pl.up, cost: uc, f: () => !s.command(slot, { k: 'up', cell: ut }) });
+      if (ut >= 0) opts.push({ v: uv * like * pl.up * (uc > left ? 0.5 : 1), cost: uc, later: uc > left, f: () => !s.command(slot, { k: 'up', cell: ut }) });
     });
     if (!opts.length) break;
-    opts.sort((a, b) => b.v - a.v);
+    opts.sort((a, b) => b.v - a.v); if (opts[0].later) break;
     let ok = false; for (const o of opts) if (o.f()) { did(o.cost); ok = true; break; }
     if (!ok) break;
   }

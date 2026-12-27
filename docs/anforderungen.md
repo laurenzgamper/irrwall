@@ -18,6 +18,8 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S10 | Geht jemand, schliesst sich sein Tor ab der nächsten Welle, und seine Bahn steht allen offen. Wer später dazukommt, hilft überall. | Tests «eigene Bahn», «Überlauf» |
 | S11 | Die Karte fühlt sich gross an: Eine Bahn füllt den Bildschirm, die ganze Karte sieht man erst mit C. | Augenschein |
 | S13 | Wer auf einem Felsvorsprung steht, trifft härter und schiesst weiter. Das Spiel zeigt den Vorteil schon beim Zielen. | Test «Felsvorsprung» |
+| S15 | Das gemeinsame Feld hat Gelände: vier Felsen zum Besetzen, Sümpfe, die alle zu Fuss bremsen. | Test «Sumpf» |
+| S16 | Teure Leute sind ihr Geld wert: Magier und Könige machen pro Gold mehr Schaden als Bauern, Ritter werfen kleine Gegner zurück. | Balance-Bots, Test «Sumpf» |
 | S14 | Spezialattacken wenden einen Kampf, gewinnen ihn aber nicht allein. | Balance-Bots |
 | S12 | Niemand kann Gegner dauerhaft festhalten. Nach jeder Betäubung sind sie kurz dagegen gefeit. | Test «festhalten» |
 
@@ -31,6 +33,8 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | --- | --- |
 | B1 | Gebaut für den Desktop mit Maus und Tastatur. Kleinere Fenster bleiben bedienbar. |
 | B2 | Alle Texte Deutsch in Schweizer Schreibweise, kurz, ohne Fachwörter. |
+| B7 | Die Maus greift die Karte: Der gepackte Punkt bleibt unter dem Zeiger, nach dem Loslassen gleitet sie kurz nach. Ein kurzer Klick baut, Ziehen baut nie, ausser mit Palisaden. |
+| B8 | Wer allein spielt, kann anhalten und dabei weiterbauen. Einstellungen, Ton und Feedback sind auch im Hauptmenü. |
 | B3 | Jede Absage sagt, warum etwas nicht geht. |
 | B4 | Feedback-Knopf im Menü und im Spiel. Allein steht das Spiel still, solange jemand schreibt. |
 | B6 | Beim Aufstellen sprechen die Figuren. Text erscheint nur bei ausgeschaltetem Ton. |

@@ -46,7 +46,7 @@ const FINE_AT = [46, 130, 300];
 const WORLD_FINE = 1;
 export class Board {
   tool: Tool = null; selected = -1; mySlot = 0; insets = { top: 0, bottom: 0 }; interval = 50; menu = true; private q: Level = LEVELS[3];
-  onTap: (cell: number, paint: boolean) => void = () => {}; onLeak: () => void = () => {}; onHover: (cell: number) => void = () => {};
+  onTap: (cell: number, paint: boolean) => void = () => {}; onLeak: () => void = () => {}; onHover: (cell: number) => void = () => {}; onCancel: () => void = () => {};
   units: UnitView[] = []; blocked = new Uint8Array(W * H); routes: number[][] = []; map: GameMap = MAPS[1]; private online: boolean[] = [true];
   el: HTMLElement; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(FOV, 1, 2, 170); world!: World; private lights: Lights; private worlds = new Map<number, World>();
   private composer: EffectComposer; private bloom: UnrealBloomPass; private snaps: { at: number; c: Map<number, CreepView> }[] = [];
@@ -82,14 +82,49 @@ export class Board {
     this.bars = new Bars(this.scene);
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffffff, 0, 3.6, 1.7); this.scene.add(l); this.lightPool.push(l); }
     const cv = R.domElement; cv.style.display = 'block';
-    cv.addEventListener('pointermove', e => { if (this.pan) { const k = this.unit(); this.goal = null; this.view.x -= e.movementX * k; this.view.z -= e.movementY * k * 1.28; } this.move(e); if (this.drag) { this.view.yaw = Math.max(-0.5, Math.min(0.5, this.view.yaw + (e.clientX - this.drag) * 0.004)); this.drag = e.clientX; } });
-    cv.addEventListener('pointerdown', e => { if (e.button === 2 || e.button === 1) { if (e.button === 1) { e.preventDefault(); this.pan = true; } else this.drag = e.clientX || 1; cv.setPointerCapture(e.pointerId); return; } this.painting = true; this.lastPaint = -1; this.move(e); this.tap(false); });
-    addEventListener('pointerup', e => { this.painting = this.pan = false; this.drag = 0; if (e.pointerType === 'touch') { this.hover = -1; this.aim(); } }); cv.addEventListener('pointerleave', () => { this.hover = -1; this.aim(); }); cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('wheel', e => { e.preventDefault(); if (this.menu) return; this.goal = null; const old = this.view.zoom, p = this.ground(e), z = (this.view.zoom = Math.max(0.8, Math.min(2.4 * this.vast(), old * Math.exp(-e.deltaY * 0.0012)))); if (p && z > old) { const k = 1 - old / z; this.view.x += (p.x - this.view.x) * k; this.view.z += (p.z - this.view.z) * k; } }, { passive: false });
+    // Maus: Die Karte lässt sich mit jeder Taste greifen und ziehen. Links baut ein kurzer Klick, nur die Palisade malt beim Ziehen.
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId); this.moved = 0; this.mouse = [e.clientX, e.clientY]; this.vel = [0, 0]; if (this.menu) return; this.held = this.ground(e);
+      if (e.button) { e.preventDefault(); this.hand = e.shiftKey || e.altKey ? 'turn' : 'pan'; } else if (this.tool === 'wall') { this.hand = 'paint'; this.painting = true; this.lastPaint = -1; this.move(e); this.tap(false); } else { this.hand = 'press'; this.move(e); }
+      this.grip();
+    });
+    cv.addEventListener('pointermove', e => {
+      const dx = e.clientX - this.mouse[0]; this.moved += Math.abs(dx) + Math.abs(e.clientY - this.mouse[1]); this.mouse = [e.clientX, e.clientY];
+      if (this.hand === 'press' && this.moved > 9) { this.hand = 'pan'; this.grip(); } if (this.hand === 'pan') return this.haul(e); if (this.hand === 'turn') { this.view.yaw = Math.max(-1.1, Math.min(1.1, this.view.yaw + dx * 0.005)); return; } this.move(e);
+    });
+    addEventListener('pointerup', e => {
+      const hand = this.hand; this.hand = ''; this.painting = false; this.grip(); if (hand === 'press' && !this.menu) { this.move(e); this.tap(false); } if (e.button === 2 && hand && this.moved < 7) this.onCancel();
+      if (hand === 'pan' && performance.now() - this.hauled > 70) this.vel = [0, 0]; if (e.pointerType === 'touch') { this.hover = -1; this.aim(); }
+    });
+    addEventListener('pointercancel', () => { this.hand = ''; this.painting = false; this.grip(); });
+    cv.addEventListener('pointerleave', () => { this.mouse = [-1, -1]; this.hover = -1; this.aim(); }); cv.addEventListener('contextmenu', e => e.preventDefault());
+    // Rad: weich auf die Stelle unter dem Zeiger zu und wieder weg. Quer wischen auf dem Touchpad verschiebt.
+    cv.addEventListener('wheel', e => {
+      e.preventDefault(); if (this.menu) return; this.goal = null; const u = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1; if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.shift(e.deltaX * u * this.unit(), 0); return; }
+      this.zoomTo = Math.max(0.8, Math.min(3.6 * this.vast(), (this.zoomTo || this.view.zoom) * Math.exp(-Math.max(-240, Math.min(240, e.deltaY * u)) * (e.ctrlKey ? 0.009 : 0.0019)))); this.zoomAt = e;
+    }, { passive: false });
     addEventListener('keydown', e => { if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey)) this.keys.add(e.code); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
     this.scene.add(this.signs); this.lay(1);
   }
-  private drag = 0; private pan = false; private dirt: THREE.Mesh; private flashEl = document.createElement('div');
+  /** Verschiebt den Ausschnitt, gemessen am Bildschirm, auch bei gedrehter Kamera. */
+  private shift(dx: number, dz: number) { const c = Math.cos(this.view.yaw), q = Math.sin(this.view.yaw); this.view.x += dx * c + dz * q; this.view.z += dz * c - dx * q; }
+  /** Was die Maus gerade tut: greifen, drehen, malen oder noch unentschieden, ob es ein Klick wird. */
+  private hand: '' | 'press' | 'pan' | 'turn' | 'paint' = ''; private moved = 0; private mouse = [-1, -1]; private held: THREE.Vector3 | null = null; private vel = [0, 0]; private hauled = 0; private zoomTo = 0; private zoomAt: MouseEvent | null = null;
+  private grip() { this.renderer.domElement.style.cursor = this.hand === 'pan' ? 'grabbing' : this.hand === 'turn' ? 'ew-resize' : ''; }
+  /** Zieht die Karte so mit, dass der gegriffene Punkt unter dem Zeiger bleibt. */
+  private haul(e: MouseEvent) {
+    const p = this.ground(e); if (!p || !this.held) return; const dx = this.held.x - p.x, dz = this.held.z - p.z, now = performance.now(), dt = Math.max(0.004, (now - this.hauled) / 1000); this.goal = null; this.view.x += dx; this.view.z += dz; this.bound(); this.settle();
+    if (dt < 0.2) { const k = Math.min(1, dt * 18); this.vel = [this.vel[0] + (dx / dt - this.vel[0]) * k, this.vel[1] + (dz / dt - this.vel[1]) * k]; const v = Math.hypot(...this.vel), most = 20 / Math.max(1, this.view.zoom * 0.7); if (v > most) this.vel = [this.vel[0] * most / v, this.vel[1] * most / v]; } this.hauled = now;
+  }
+  /** Rückt die Kamera sofort nach, damit der nächste Strahl vom Zeiger stimmt. */
+  private settle() { this.place(this.clock); this.cam.updateMatrixWorld(); }
+  private bound() { const m = Math.max(0.3, 1 - 1 / this.view.zoom + 0.4), { hx, hz } = this.world; this.view.x = Math.max(-m * hx, Math.min(m * hx, this.view.x)); this.view.z = Math.max(-m * hz, Math.min(m * hz, this.view.z)); }
+  /** Rad und Schwung: läuft weich nach. */
+  private glide(dt: number) {
+    if (this.zoomTo) { const p = this.zoomAt && this.ground(this.zoomAt), z = this.view.zoom, n = Math.abs(this.zoomTo - z) < z * 0.002 ? this.zoomTo : z + (this.zoomTo - z) * (1 - Math.exp(-dt * 13)); this.view.zoom = n; this.settle(); const q = this.zoomAt && this.ground(this.zoomAt); if (p && q) { this.view.x += p.x - q.x; this.view.z += p.z - q.z; } if (n === this.zoomTo) { this.zoomTo = 0; this.zoomAt = null; } }
+    if (!this.hand && (this.vel[0] || this.vel[1])) { this.view.x += this.vel[0] * dt; this.view.z += this.vel[1] * dt; const k = Math.exp(-dt * 5.5); this.vel = Math.hypot(...this.vel) < 0.15 ? [0, 0] : [this.vel[0] * k, this.vel[1] * k]; }
+  }
+  private dirt: THREE.Mesh; private flashEl = document.createElement('div');
   private blockRocks() { return (this.blocked = this.map.base.slice()); }
   private findRoutes() { const d = flow(this.blocked, [this.map.exit]); return this.map.gates.map((_, i) => pathCells(this.blocked, this.map, i, d)); }
   /** Höhe des Bodens unter einem Feld. */
@@ -133,14 +168,14 @@ export class Board {
   /** Fährt zur eigenen Bahn samt Anfang des gemeinsamen Feldes, oder zeigt mit -1 die ganze Karte. */
   focus(slot: number, now = false) {
     const m = this.map, g = m.gates[slot]; let to = { x: 0, z: 0, zoom: 1 }; if (g) { const [c0, r0, c1, r1] = g.rect, x0 = X(r0) - (g.side > 0 ? 1.5 : 0.5), x1 = X(r1) + (g.side < 0 ? 1.5 : 0.5), { hx, hz } = extent(m); to = { x: (x0 + x1) / 2, z: Z((c0 + c1) / 2), zoom: this.reach(hx, hz) / this.reach((x1 - x0) / 2 - 1.4, (c1 - c0) / 2 + 0.6) }; }
-    if (now) { Object.assign(this.view, to); this.goal = null; } else this.goal = to;
+    this.zoomTo = 0; this.vel = [0, 0]; this.view.yaw = 0; if (now) { Object.assign(this.view, to); this.goal = null; } else this.goal = to;
   }
   /** Zum Beginn: erst das ganze Land, dann langsam hinunter zur eigenen Bahn. */
   arrive(slot: number) { this.view = { x: 0, z: 0, zoom: 0.92, yaw: 0 }; this.focus(slot); this.goal!.slow = true; }
   get wide() { const v = this.goal ?? this.view; return v.zoom < 1.12; }
   /** Sichtbarer Ausschnitt in Zeilen und Spalten: links oben, rechts unten. */
   frameOn() { const h = this.el.clientHeight || innerHeight, w = this.el.clientWidth || innerWidth, u = this.unit(), a = (w / 2) * u, b = ((h - this.insets.top - this.insets.bottom) / 2) * u * 1.28, r = -X(0), c = -Z(0); return [this.view.x - a + r, this.view.z - b + c, this.view.x + a + r, this.view.z + b + c]; }
-  look(x: number, z: number) { this.goal = { x, z, zoom: Math.max(this.view.zoom, 1.5) }; }
+  look(x: number, z: number) { this.zoomTo = 0; this.vel = [0, 0]; this.goal = { x, z, zoom: Math.max(this.view.zoom, 1.5) }; }
   /** Übersetzt alle Effekte im Voraus, sonst ruckelt die erste Spezialattacke. */
   async warm() { const g = this.fx.samples(); g.add(new THREE.Mesh(this.iceG, this.iceM), new THREE.Mesh(this.pad.geometry, energyMat(1))); g.position.y = -60; this.scene.add(g); g.updateMatrixWorld(true); try { await this.renderer.compileAsync(this.scene, this.cam); } catch { /* dann eben beim ersten Einsatz */ } this.scene.remove(g); }
   /** Stellt Auflösung, Schatten, Leuchten und Teilchenmenge ein. */
@@ -342,7 +377,7 @@ export class Board {
     if (this.testing) { this.renderer.info.reset(); let i = 0; for (const o of this.staged) o.children[1].rotation.y += Math.sin(now / 600 + i++) * 0.01; }
     const dt = dtFix ?? Math.min(0.1, (now - this.last) / 1000), t = now / 1000; this.last = now; this.clock = t; this.blastT += dt; uTime.value = t; this.dimNext -= dt; this.dimT -= dt; this.dayK += ((this.dimT > 0 ? 0.3 : 1) - this.dayK) * Math.min(1, dt * (this.dimT > 0 ? 9 : 3.5)); this.lights.day(this.dayK); (this.scene.fog as THREE.Fog).color.copy(this.fogC).multiplyScalar(this.dayK); this.frames++;
     if (this.q.every > 1) this.renderer.shadowMap.needsUpdate = this.frames % this.q.every === 0;
-    if (!this.menu) { const k = (dt * 9 * this.vast()) / this.view.zoom; if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) this.view.x -= k; if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) this.view.x += k; if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) this.view.z -= k; if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) this.view.z += k; if (this.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].some(q => this.keys.has(q))) this.goal = null; if (this.goal) { const g = this.goal, f = 1 - Math.exp(-dt * (g.slow ? 1.9 : 6)); this.view.x += (g.x - this.view.x) * f; this.view.z += (g.z - this.view.z) * f; this.view.zoom += (g.zoom - this.view.zoom) * f; if (Math.abs(g.zoom - this.view.zoom) + Math.abs(g.x - this.view.x) + Math.abs(g.z - this.view.z) < 0.01) this.goal = null; } const m = Math.max(0.15, 1 - 1 / this.view.zoom + 0.15), { hx, hz } = this.world; this.view.x = Math.max(-m * hx, Math.min(m * hx, this.view.x)); this.view.z = Math.max(-m * hz, Math.min(m * hz, this.view.z)); }
+    if (!this.menu) { const k = (dt * 15 * this.vast()) / this.view.zoom; if (document.fullscreenElement && this.mouse[0] >= 0) { const [mx, my] = this.mouse, w = innerWidth, h = innerHeight; if (mx < 4) this.shift(-k, 0); else if (mx > w - 5) this.shift(k, 0); if (my < 4) this.shift(0, -k); else if (my > h - 5) this.shift(0, k); if (mx < 4 || mx > w - 5 || my < 4 || my > h - 5) this.goal = null; } if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) this.shift(-k, 0); if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) this.shift(k, 0); if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) this.shift(0, -k); if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) this.shift(0, k); if (this.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].some(q => this.keys.has(q))) this.goal = null; if (this.goal) { const g = this.goal, f = 1 - Math.exp(-dt * (g.slow ? 1.9 : 6)); this.view.x += (g.x - this.view.x) * f; this.view.z += (g.z - this.view.z) * f; this.view.zoom += (g.zoom - this.view.zoom) * f; if (Math.abs(g.zoom - this.view.zoom) + Math.abs(g.x - this.view.x) + Math.abs(g.z - this.view.z) < 0.01) this.goal = null; } this.glide(dt); this.bound(); }
     this.shake *= Math.exp(-dt * 5); this.place(t); this.findEdges();
     // Gegner zwischen zwei Spielständen weich bewegen
     const at = now - this.interval * 1.35; let a = this.snaps[0], b = this.snaps[0]; for (const s of this.snaps) { if (s.at <= at) a = s; b = s; if (s.at > at) break; } const f = a && b && b.at > a.at ? Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))) : 1;

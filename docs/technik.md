@@ -14,14 +14,15 @@ Der Server rechnet die Partie in Schritten zu 0,05 Sekunden und schickt zehnmal 
 
 ## Karten
 
-Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 59 Feldern. Ein Feld hat darum auf jeder Karte dieselbe Nummer: `Spalte + Zeile * W`. Was nicht zur Karte gehört, ist gesperrt.
+Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67 Feldern. Ein Feld hat darum auf jeder Karte dieselbe Nummer: `Spalte + Zeile * W`. Was nicht zur Karte gehört, ist gesperrt.
 
 | Feld | Bedeutung |
 | --- | --- |
 | `base` | hier geht nie jemand durch: Landschaft, Felsen, Grat |
 | `keep` | begehbar, aber nicht bebaubar: Tore und Quelle |
-| `zone` | wem das Feld gehört: 0 bis 3 eine Bahn, `SHARED` alle, `VOID` niemand |
+| `zone` | wem das Feld gehört: 0 bis 7 eine Bahn, `SHARED` alle, `VOID` niemand |
 | `high` | Felsvorsprung: nur Leute, keine Palisaden. Bringt mehr Schaden und Reichweite, siehe `HIGH`. |
+| `mud` | Sumpf: Wer zu Fuss geht, kommt langsamer voran, siehe `MUD`. Bebaubar. |
 | `gates` | ein Tor je Bahn, mit der Seite, von der die Gegner kommen, und der Schlucht dahinter |
 
 `MAPS[n]` ist die Karte für n Personen. `Sim.lay` legt sie beim Start aus, `Board.lay` baut dazu die Landschaft. Wer bauen darf, entscheidet allein `mayBuild`. Server, Oberfläche und Bots benutzen dieselbe Funktion.

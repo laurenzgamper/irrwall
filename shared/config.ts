@@ -54,26 +54,28 @@ const NO_ULT: UltDef = { name: '', info: '', from: 99, aim: 'target', hits: 0, e
 const PLAIN = { cone: 0, nova: false, summon: false, harvest: 0 };
 // Grundwerte je Rang. Jedes Volk weicht in ein, zwei Punkten davon ab.
 const BASE: Omit<UnitDef, 'name' | 'race' | 'info' | 'ult'>[] = [
-  { rank: 0, cost: 12,  dmg: 7,   cd: 0.95, range: 2.2, air: false, ground: true, splash: 0,   chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0,   execute: 0, airBonus: 0,   ...PLAIN, flight: 0.3 },
-  { rank: 1, cost: 28,  dmg: 11,  cd: 0.75, range: 3.1, air: true,  ground: true, splash: 0,   chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0,   execute: 0, airBonus: 1.0, ...PLAIN, flight: 0.16 },
-  { rank: 2, cost: 50,  dmg: 31,  cd: 1.5,  range: 1.9, air: false, ground: true, splash: 1.2, chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.5, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.1 },
-  { rank: 3, cost: 65,  dmg: 40,  cd: 2.5,  range: 4.0, air: false, ground: true, splash: 1.3, chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.6, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.65 },
-  { rank: 4, cost: 80,  dmg: 18,  cd: 1.2,  range: 2.9, air: true,  ground: true, splash: 0,   chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.3, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.1 },
-  { rank: 5, cost: 300, dmg: 120, cd: 1.25, range: 3.6, air: true,  ground: true, splash: 1.3, chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.8, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.12 },
-  { rank: 6, cost: 60,  dmg: 0,   cd: 1,    range: 1.6, air: false, ground: false, splash: 0,  chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0,   execute: 0, airBonus: 0,   ...PLAIN, flight: 0 },
+  { rank: 0, cost: 10,  dmg: 7,   cd: 0.95, range: 2.2, air: false, ground: true, splash: 0,   chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0,   execute: 0, airBonus: 0,   ...PLAIN, flight: 0.3 },
+  { rank: 1, cost: 30,  dmg: 11,  cd: 0.75, range: 3.1, air: true,  ground: true, splash: 0,   chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0,   execute: 0, airBonus: 1.0, ...PLAIN, flight: 0.16 },
+  { rank: 2, cost: 75,  dmg: 31,  cd: 1.5,  range: 1.9, air: false, ground: true, splash: 1.2, chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.5, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.1 },
+  { rank: 3, cost: 100,  dmg: 40,  cd: 2.5,  range: 4.0, air: false, ground: true, splash: 1.3, chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.6, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.65 },
+  { rank: 4, cost: 140,  dmg: 18,  cd: 1.2,  range: 2.9, air: true,  ground: true, splash: 0,   chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.3, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.1 },
+  { rank: 5, cost: 450, dmg: 120, cd: 1.25, range: 3.6, air: true,  ground: true, splash: 1.3, chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0.8, execute: 0, airBonus: 0,   ...PLAIN, flight: 0.12 },
+  { rank: 6, cost: 70,  dmg: 0,   cd: 1,    range: 1.6, air: false, ground: false, splash: 0,  chain: 0, slow: 0, slowTime: 0, burn: 0, pierce: 0,   execute: 0, airBonus: 0,   ...PLAIN, flight: 0 },
 ];
 type Extra = Partial<Omit<UnitDef, 'ult'>> & { ult?: Partial<UltDef> & Pick<UltDef, 'name' | 'info' | 'aim' | 'hits' | 'dmg' | 'radius'> };
+/** Schlagkraft je Rang: Bauern füllen Lücken, Ritter, Geräte, Magier und Könige sind ihr Geld mehr als wert. */
+const PUNCH = [0.72, 1, 1.7, 1.8, 3.4, 1.8, 1];
 const folk = (race: RaceId, rank: Rank, name: string, info: string, x: Extra = {}): UnitDef => {
-  const { ult, ...rest } = x; return { ...BASE[rank], ...rest, name, race, rank, info, ult: ult ? { ...NO_ULT, from: rank === 5 ? 1 : 3, every: 0.12, delay: 0.55, ...ult } : NO_ULT };
+  const { ult, ...rest } = x, d = { ...BASE[rank], ...rest }, k = PUNCH[rank]; return { ...d, dmg: Math.round(d.dmg * k * 2) / 2, burn: Math.round(d.burn * k * 2) / 2, name, race, rank, info, ult: ult ? { ...NO_ULT, from: rank === 5 ? 1 : 3, every: 0.12, delay: 0.55, ...ult } : NO_ULT };
 };
 export const UNITS: Record<UnitKind, UnitDef> = {
-  wall: { ...BASE[0], name: 'Palisade', race: -1, rank: -1, cost: 2, dmg: 0, range: 0, ground: false, info: 'Lenkt den Weg um. Du kannst später jemanden daraufstellen.', ult: NO_ULT },
+  wall: { ...BASE[0], name: 'Palisade', race: -1, rank: -1, cost: 3, dmg: 0, range: 0, ground: false, info: 'Lenkt den Weg um. Du kannst später jemanden daraufstellen.', ult: NO_ULT },
   // Glutklan
   coal:   folk(0, 0, 'Köhler', 'Wirft glühende Kohlen aus dem Eimer.', { burn: 1.5 }),
   cannon: folk(0, 1, 'Kanonierin', 'Holt mit der Schulterkanone vor allem Fliegende vom Himmel.', { dmg: 14, cd: 0.95, splash: 0.6 }),
   hammer: folk(0, 2, 'Hammerritter', 'Schlägt auf den Boden und trifft ganze Gruppen.', { dmg: 36, cd: 1.6, burn: 2,
     ult: { name: 'Meteorregen', info: 'Glühende Felsen stürzen vom Himmel.', aim: 'scatter', hits: 12, every: 0.16, delay: 0.8, radius: 1.2, dmg: 22 } }),
-  pipe:   folk(0, 3, 'Flammenrohr', 'Zwei Schmiede pumpen am Blasebalg, vorne kommt Feuer heraus. Trifft alles im Kegel.', { cost: 70, dmg: 8, cd: 0.4, range: 2.4, splash: 0, cone: 0.5, burn: 7, pierce: 0.4, flight: 0.1 }),
+  pipe:   folk(0, 3, 'Flammenrohr', 'Zwei Schmiede pumpen am Blasebalg, vorne kommt Feuer heraus. Trifft alles im Kegel.', { cost: 105, dmg: 8, cd: 0.4, range: 2.4, splash: 0, cone: 0.5, burn: 7, pierce: 0.4, flight: 0.1 }),
   ember:  folk(0, 4, 'Glutmagierin', 'Setzt Gegner in Brand. Rüstung hilft nicht gegen Feuer.', { dmg: 16, splash: 1.0, burn: 12, flight: 0.3,
     ult: { name: 'Vulkan', info: 'Unter den Gegnern bricht ein Vulkan aus.', aim: 'target', hits: 9, every: 0.28, delay: 0.6, radius: 1.7, dmg: 17, burn: 13 } }),
   kingF:  folk(0, 5, 'Vulkankönig', 'Sein Flammenschwert spaltet den Boden. Wer neben ihm steht, kämpft schneller.', { burn: 24,
@@ -92,11 +94,11 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   inn: folk(1, 6, 'Wirtshaus', 'Satte Leute arbeiten schneller. Gilt für alle, die nahe genug zum Riechen stehen.', { aura: { dmg: 0, haste: 0.22, reach: 0, charge: 0 } }),
   // Firnvolk
   fish:   folk(2, 0, 'Eisfischer', 'Wirft gefrorene Fische. Die Getroffenen rutschen langsamer weiter.', { dmg: 8, slow: 0.15, slowTime: 1.2 }),
-  spear:  folk(2, 1, 'Eisspeerin', 'Ihre Speere durchbohren Rüstung und holen Fliegende herunter.', { dmg: 21, cd: 1.1, pierce: 0.6, slow: 0.15, slowTime: 1.2 }),
-  bear:   folk(2, 2, 'Bärenritter', 'Sein Prankenhieb trifft und bremst Gruppen.', { dmg: 27, cd: 1.4, slow: 0.3, slowTime: 1.4,
+  spear:  folk(2, 1, 'Eisspeerin', 'Ihre Speere durchbohren Rüstung und holen Fliegende herunter.', { dmg: 24, cd: 1.05, pierce: 0.6, slow: 0.15, slowTime: 1.2 }),
+  bear:   folk(2, 2, 'Bärenritter', 'Sein Prankenhieb trifft und bremst Gruppen.', { dmg: 32, cd: 1.4, slow: 0.3, slowTime: 1.4,
     ult: { name: 'Lawine', info: 'Eine Lawine rollt über den Weg.', aim: 'path', hits: 12, every: 0.11, delay: 0.6, radius: 1.4, dmg: 17, slow: 0.6, slowTime: 3 } }),
-  mammoth: folk(2, 3, 'Mammutreiter', 'Das Mammut stampft und wirft alle um sich herum aus dem Tritt. Der Reiter hält sich fest.', { cost: 80, dmg: 36, cd: 2.1, range: 2.2, splash: 0, nova: true, slow: 0.4, slowTime: 1.6, flight: 0.1 }),
-  aurora: folk(2, 4, 'Nordlichtschamanin', 'Bremst grosse Gruppen stark.', { dmg: 17, splash: 1.6, slow: 0.45, slowTime: 2.2, flight: 0.25,
+  mammoth: folk(2, 3, 'Mammutreiter', 'Das Mammut stampft und wirft alle um sich herum aus dem Tritt. Der Reiter hält sich fest.', { cost: 120, dmg: 42, cd: 2.0, range: 2.2, splash: 0, nova: true, slow: 0.4, slowTime: 1.6, flight: 0.1 }),
+  aurora: folk(2, 4, 'Nordlichtschamanin', 'Bremst grosse Gruppen stark.', { dmg: 20, splash: 1.6, slow: 0.45, slowTime: 2.2, flight: 0.25,
     ult: { name: 'Himmelslanze', info: 'Eine turmhohe Lanze aus Eis schlägt ein.', aim: 'target', hits: 1, delay: 0.9, radius: 1.8, dmg: 140, stun: 1.4 } }),
   kingI:  folk(2, 5, 'Eiskönig', 'Unter seinem Dreizack gefriert der Boden. Wer neben ihm steht, kämpft schneller.', { slow: 0.4, slowTime: 2,
     ult: { name: 'Weisser Sturm', info: 'Nordlichter leuchten auf und alle Gegner weitherum erstarren.', aim: 'all', hits: 5, every: 0.4, delay: 0.8, radius: 0, dmg: 56, stun: 0.5, slow: 0.5, slowTime: 3 } }),
@@ -106,7 +108,7 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   soul:   folk(3, 1, 'Seelenjägerin', 'Ihre Sensenklingen treffen Fliegende und Geschwächte viel härter.', { dmg: 17, cd: 1.05, execute: 0.6 }),
   bone:   folk(3, 2, 'Knochenritter', 'Zerschmettert Rüstungen und trifft Gruppen.', { dmg: 42, cd: 1.75, pierce: 0.8,
     ult: { name: 'Totenhand', info: 'Eine Knochenhand bricht aus der Erde und zerdrückt Gegner.', aim: 'target', hits: 1, delay: 0.9, radius: 1.7, dmg: 150, stun: 1.7 } }),
-  crypt:  folk(3, 3, 'Beinhaus', 'Alle paar Sekunden geht die Tür auf und ein Skelett läuft den Gegnern entgegen.', { cost: 75, dmg: 50, cd: 3.4, range: 0.1, splash: 0, summon: true, flight: 0.1 }),
+  crypt:  folk(3, 3, 'Beinhaus', 'Alle paar Sekunden geht die Tür auf und ein Skelett läuft den Gegnern entgegen.', { cost: 110, dmg: 50, cd: 3.4, range: 0.1, splash: 0, summon: true, flight: 0.1 }),
   void:   folk(3, 4, 'Leerenweberin', 'Ihr Seelenstrahl springt auf drei Gegner über.', { dmg: 31, chain: 3, execute: 0.4,
     ult: { name: 'Seelensense', info: 'Eine riesige Sense mäht dreimal durch die Gegner.', aim: 'target', hits: 3, every: 0.32, delay: 0.6, radius: 2.1, dmg: 50 } }),
   kingS:  folk(3, 5, 'Schattenkönig', 'Seine Geisterhände greifen aus dem Nichts. Wer neben ihm steht, kämpft schneller.', { execute: 0.5,
@@ -121,6 +123,10 @@ export const FREEZE = { hits: 5, time: 1.4 };                // Firnvolk: Treffe
 export const RISE = { every: 3, share: 0.5, speed: 1.9, cap: 24, hits: [2, 3, 4] };  // Schattenhof: Skelette
 export const KING_CAP = 1;         // Könige pro Person
 export const KING_AURA = { range: 2.3, haste: 0.25 };   // Wer so nah bei einem König steht, greift so viel schneller an
+/** So viel langsamer geht es durch den Sumpf. */
+export const MUD = 0.35;
+/** So weit wirft ein Ritter kleine Gegner zurück, in Feldern. */
+export const SHOVE = 0.45;
 /** Wer auf einem Felsvorsprung steht, sieht weiter und trifft von oben härter. */
 export const HIGH = { reach: 1, dmg: 0.25 };
 export const UP_AURA = [1, 1.6, 2.3];                    // Häuser: Wirkung je Stufe
@@ -166,7 +172,7 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 ];
 export const HP_GROWTH = 1.232;             // Lebenspunkte pro Welle
 export const ARMOR_GROWTH = 0.45;         // Rüstung pro Welle, nur bei gerüsteten Gegnern
-export const LANE_HP = [0.83, 0.82, 0.8, 0.79, 0.79, 0.78, 0.78, 0.77];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const LANE_HP = [0.72, 0.75, 0.73, 0.72, 0.72, 0.73, 0.73, 0.73];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const LANE_SWARM = (n: number) => (n > 24 ? 24 + Math.round((n - 24) * 0.35) : n);   // Zu mehreren schickt jedes Tor kleinere Schwärme, dafür zähere
 export const WAVE_GOLD = (wave: number) => 12 + 4 * wave;
 

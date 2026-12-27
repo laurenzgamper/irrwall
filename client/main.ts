@@ -54,7 +54,7 @@ function attract(solo = -1) {
 }
 
 // ---------- Sitzung ----------
-function begin(s: Session) { ses?.leave(); ses = s; $('speed').textContent = '1×'; $('speed').classList.remove('on'); snap = null; demo++; lastPhase = ''; board.clearBoard(); board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
+function begin(s: Session) { ses?.leave(); ses = s; tempo = 1; $('speed').textContent = '1×'; $('speed').classList.remove('on'); $('pause').classList.remove('on'); show('pauseSign', false); snap = null; demo++; lastPhase = ''; board.clearBoard(); board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
 let page = '-';
 function section(id: 'home' | 'lobby' | 'end' | '') { if (id === page) return; page = id; feedOpen(false); show('menu', !!id); for (const k of ['home', 'lobby', 'end']) show(k, k === id); show('hud', !id); }
 function home() { if (speaker.s) speaker.s.mood = { ...speaker.s.mood, phase: 'menu', boss: false }; tonPhase = ''; ses?.leave(); ses = null; snap = null; setTool(null); section('home'); attract(); }
@@ -62,7 +62,7 @@ let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, last
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('speed', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); toast(s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : 'Klicke neben den Weg und stelle deine ersten Leute auf.'); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('speed', ses.kind === 'solo'); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); toast(s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : 'Klicke neben den Weg und stelle deine ersten Leute auf.'); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph;
@@ -140,6 +140,7 @@ function drawMap(s: Snapshot) {
   const at = (row: number, col: number) => [ox + (row - r0 + 0.5) * K, oy + (col - c0 + 0.5) * K], P = (cell: number) => at(rowOf(cell), colOf(cell));
   for (let q = 0; q < W * H; q++) if (!m.base[q]) { const [x, y] = P(q); c.fillStyle = '#3f8a34'; c.fillRect(x - K / 2 - 0.3, y - K / 2 - 0.3, K + 0.6, K + 0.6); if (m.gates.length > 1 && m.zone[q] >= 0) { c.globalAlpha = 0.24; c.fillStyle = COLORS[m.zone[q]]; c.fillRect(x - K / 2, y - K / 2, K, K); c.globalAlpha = 1; } }
   c.fillStyle = 'rgba(255,255,180,.07)'; for (let q = 0; q < W * H; q++) if (!m.base[q] && (colOf(q) + rowOf(q)) & 1) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); }
+  c.fillStyle = '#4a4a2a'; for (let q = 0; q < W * H; q++) if (m.mud[q]) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); }
   c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#c49458'; c.lineWidth = K * 0.55; for (const way of board.routes) { c.beginPath(); way.forEach((q, i) => { const [x, y] = P(q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
   c.fillStyle = '#8f86a8'; for (let q = 0; q < W * H; q++) if (m.high[q]) { const [x, y] = P(q); c.fillStyle = '#a89a90'; c.fillRect(x - K / 2, y - K / 2, K, K); } { const [x, y] = at(m.well[1], m.well[0]); c.strokeStyle = '#2f9fc4'; c.lineWidth = K * 1.6; c.beginPath(); c.arc(x, y, K * 3.6, 0, 7); c.stroke(); } c.fillStyle = '#b87848'; for (const [a0, b0, a1, b1] of m.bridges) { const [x, y] = at(b0 - 0.8, a0 - 0.5); c.fillRect(x, y, (b1 - b0 + 1.6) * K, (a1 - a0 + 1) * K); }
   for (const t of board.units) { const [x, y] = P(t.cell); if (t.kind === 'wall') { c.fillStyle = '#5a3418'; c.fillRect(x - K * 0.45, y - K * 0.45, K * 0.9, K * 0.9); } else { c.fillStyle = '#120a24'; c.fillRect(x - K / 2, y - K / 2, K, K); const q = K * (0.22 + UNITS[t.kind].rank * 0.055); c.fillStyle = COLORS[t.owner & 7]; c.fillRect(x - q, y - q, q * 2, q * 2); } }
@@ -166,7 +167,8 @@ function toast(t: string, bad = false) { const e = $('toast'); e.textContent = t
 
 // ---------- Eingaben ----------
 const send = (c: Command) => ses?.send(c);
-function setTool(t: Tool) { if (!board) return; moving = -1; board.tool = t; if (t) board.selected = -1; board.aim(); if (snap && ses && !$('hud').hidden) { const g = me()?.[1] ?? 0; drawInfo(snap, g); drawCard(snap, g); } if (t === 'ping') toast('Klicke auf die Stelle, die du zeigen willst.'); }
+let lastTool: Tool = null;
+function setTool(t: Tool) { if (!board) return; if (t && t !== 'ping') lastTool = t; moving = -1; board.tool = t; if (t) board.selected = -1; board.aim(); if (snap && ses && !$('hud').hidden) { const g = me()?.[1] ?? 0; drawInfo(snap, g); drawCard(snap, g); } if (t === 'ping') toast('Klicke auf die Stelle, die du zeigen willst.'); }
 const check = new Sim();
 const isMine = (cell: number) => mayBuild(board.map, cell, ses!.slot, i => !!snap?.p[i]?.[3]);
 /** Wessen Bahn ist das? */
@@ -204,8 +206,12 @@ $('copy').onclick = async () => { const v = isServer ? `${location.origin}/?raum
 $('startBtn').onclick = () => send({ k: 'start', diff }); $('backBtn').onclick = $('homeBtn').onclick = $('menuBtn').onclick = home; $('againBtn').onclick = () => send({ k: 'again' }); $('go').onclick = () => send({ k: 'ready' });
 const view = () => board.focus(board.wide ? (ses!.slot < board.map.gates.length ? ses!.slot : 0) : -1); $('viewBtn').onclick = view;
 { const cv = $<HTMLCanvasElement>('map'); let on = false; const go = (e: PointerEvent) => { if (!board) return; const b = cv.getBoundingClientRect(), { K, ox, oy } = mapScale(), { rect: [c0, r0, c1, r1] } = board.map; board.look((((e.clientX - b.left) / b.width) * 300 - ox) / K - (r1 - r0 + 1) / 2, (((e.clientY - b.top) / b.height) * 220 - oy) / K - (c1 - c0 + 1) / 2); }; cv.addEventListener('pointerdown', e => { on = true; cv.setPointerCapture(e.pointerId); go(e); }); cv.addEventListener('pointermove', e => { if (on) go(e); }); cv.addEventListener('pointerup', () => (on = false)); }
-$('speed').onclick = () => { if (!ses) return; ses.speed = ses.speed === 1 ? 2 : ses.speed === 2 ? 3 : 1; $('speed').textContent = ses.speed + '×'; $('speed').classList.toggle('on', ses.speed > 1); };
-addEventListener('keydown', e => { if (e.key === 'Escape') feedOpen(false); if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
+let tempo = 1;
+/** Allein lässt sich das Spiel anhalten. Bauen geht auch in der Pause. */
+function pause(on: boolean) { if (ses?.kind !== 'solo' || testing || !$('feed').hidden) return; ses.speed = on ? 0 : tempo; $('pause').classList.toggle('on', on); show('pauseSign', on); }
+$('speed').onclick = () => { if (!ses) return; tempo = tempo === 1 ? 2 : tempo === 2 ? 3 : 1; pause(false); $('speed').textContent = tempo + '×'; $('speed').classList.toggle('on', tempo > 1); };
+$('pause').onclick = $('pauseSign').onclick = () => pause(!!ses?.speed);
+addEventListener('keydown', e => { if (e.key === 'Escape') feedOpen(false); if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
 
 // ---------- Klang ----------
 const speaker = new Speaker(); try { Object.assign(speaker.vol, JSON.parse(store.get('ton') || '{}')); } catch { /* Vorgaben gelten */ }
@@ -262,7 +268,7 @@ function drawGfx() {
 }
 $('gfxSet').append(...['Automatisch', ...LEVELS.map(l => l.name).reverse()].map((t, i) => { const b = el('button', '', t) as HTMLButtonElement; b.onclick = () => { gov.choose(i ? LEVELS.length - i : -1); keepLevel(); drawGfx(); }; return b; }));
 for (const id of ['full', 'fullMenu']) { show(id, document.fullscreenEnabled); $(id).onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Dein Browser erlaubt hier kein Vollbild.', true)); }
-$('fps').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; setInterval(() => board && !$('hud').hidden && drawGfx(), 1000);
+$('fps').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; $('gfxMenu').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; setInterval(() => board && (!$('hud').hidden || !$('gfx').hidden) && drawGfx(), 1000);
 
 // ---------- Leistungstest ----------
 const fein = /^([0-3]):([1-3])$/.exec(store.get('fein')); let wasMenu = false, testPause = 0;
@@ -280,12 +286,12 @@ async function testRun() {
   board.finest = v.finest; board.gain = v.gain; store.set('fein', `${v.finest}:${v.gain}`); text($('benchText'), `${v.end === 'eingebrochen' ? `Dein Computer schafft ${mio(v.most)} Millionen Dreiecke pro Bild mit ${v.fps} FPS.` : `Dein Computer hielt jede Belastung aus, bis ${mio(v.most)} Millionen Dreiecke pro Bild.`} ${v.finest ? `Die Figuren sind ab jetzt bis zu «${FINE_NAMES[v.finest]}», je näher du heranzoomst, desto feiner.` : 'Damit es flüssig läuft, bleiben die Figuren grob.'}`);
   const b = await mailbox(isServer).catch(() => null); try { if (!b?.note) throw 0; await b.note({ karte: card(gl), fenster: `${innerWidth}×${innerHeight}`, dichte: devicePixelRatio, stufe: LEVELS[gov.level].name, fassung: __BUILD__, feinheit: v.finest, naehe: v.gain, werte: v.readings.map(x => `${x.count}×${x.fine}: ${mio(x.tris)} Mio, ${x.fps} FPS (tief ${x.low}), ${x.gpu ?? '?'} ms`).join(' | ') }); text($('benchNote'), 'Danke, das Ergebnis ist angekommen.'); } catch { text($('benchNote'), 'Das Ergebnis blieb auf deinem Computer.'); }
 }
-$('testBtn').onclick = $('testMenu').onclick = testOpen; $('benchGo').onclick = () => void testRun(); $('benchEnd').onclick = testClose;
+$('testBtn').onclick = testOpen; $('benchGo').onclick = () => void testRun(); $('benchEnd').onclick = testClose;
 
 addEventListener('resize', () => { inset(); board?.fit(); });
 requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
-  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) chores.push(() => icon(k, 1, 0)); attract();
+  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) chores.push(() => icon(k, 1, 0)); attract();
   const c = new URLSearchParams(location.search).get('raum'); if (isServer && c && /^[A-Za-z]{4}$/.test(c)) code.value = c.toUpperCase();
   let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) gov.push(t - before); } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
 }, 30));

@@ -39,6 +39,7 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 
 - Das Land soll weit wirken. Dafür sorgen der flache Blick (48 Grad), der weite Winkel, Wald bis zum Rand, ziehende Wolkenschatten und kleine Vögel.
 - Zum Start zeigt die Kamera das ganze Land und gleitet dann zur eigenen Bahn.
+- Sümpfe sind ausgefranste Tümpel mit Moos, Schlamm und Wasserlinsen, nie Rechtecke.
 - Zwischen zwei Bahnen liegt ein Felsgrat, drei Felder breit und niedrig genug, dass er niemanden verdeckt.
 - Fahnen und gestrichelte Linien in der Farbe der Person zeigen, wo eine Bahn aufhört. Das Raster erscheint nur dort, wo man bauen darf.
 - Die Quelle steht immer frei. Auf ihr und direkt daneben baut niemand.

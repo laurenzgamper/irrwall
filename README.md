@@ -45,9 +45,12 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 | F | alle bereiten Spezialattacken auslösen |
 | G | den anderen eine Stelle zeigen |
 | C | ganze Karte oder eigene Bahn |
-| Mausrad | zoomen |
+| Mausrad | auf die Stelle unter dem Zeiger zoomen |
 | W A S D oder Pfeiltasten | Kamera verschieben |
-| rechte und mittlere Maustaste | drehen, verschieben |
+| Karte greifen und ziehen | verschieben, mit jeder Maustaste. Hältst du eine Palisade in der Hand, malt die linke Taste |
+| Umschalttaste und rechte Maustaste | drehen |
+| Rechtsklick oder Esc | Auswahl aufheben |
+| P | Pause, nur wer allein spielt. Bauen geht weiter |
 
 ## Balance und Tests
 
