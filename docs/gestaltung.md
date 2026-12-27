@@ -42,6 +42,8 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 - Sümpfe sind ausgefranste Tümpel mit Moos, Schlamm und Wasserlinsen, nie Rechtecke.
 - Zwischen zwei Bahnen liegt ein Felsgrat, drei Felder breit und niedrig genug, dass er niemanden verdeckt.
 - Fahnen und gestrichelte Linien in der Farbe der Person zeigen, wo eine Bahn aufhört. Das Raster erscheint nur dort, wo man bauen darf.
+- Winterthur ist eine ganze Stadt. Rund um die Baufelder stehen dichte Quartiere mit Strassen, dazu Wahrzeichen mit Ortsschild. Wald gibt es nur auf den Hügeln. Die Baufelder bleiben frei, gemalte Gärten und Pflaster stören niemanden.
+- Wahrzeichen sind vereinfacht nachgebaut, ohne Logos und Firmennamen.
 - Die Quelle steht immer frei. Auf ihr und direkt daneben baut niemand.
 
 ## Persönlichkeit

@@ -173,6 +173,10 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 export const HP_GROWTH = 1.232;             // Lebenspunkte pro Welle
 export const ARMOR_GROWTH = 0.45;         // Rüstung pro Welle, nur bei gerüsteten Gegnern
 export const LANE_HP = [0.72, 0.75, 0.73, 0.72, 0.72, 0.73, 0.73, 0.73];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
+/** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */
+export const TOWN_PAY = (wave: number) => 40 + 14 * wave;
+export const TOWN_HP = [0.48, 0.5, 0.58, 0.68, 0.72, 0.76, 0.78, 0.8];           // dasselbe für die Stadt: Dort muss man mehrere Tore hüten
 export const LANE_SWARM = (n: number) => (n > 24 ? 24 + Math.round((n - 24) * 0.35) : n);   // Zu mehreren schickt jedes Tor kleinere Schwärme, dafür zähere
 export const WAVE_GOLD = (wave: number) => 12 + 4 * wave;
 

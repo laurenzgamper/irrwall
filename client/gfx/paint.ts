@@ -49,7 +49,7 @@ export const hide = () => tex(128, 128, (c, r) => { c.fillStyle = '#c9c9c9'; c.f
 export const metal = () => tex(128, 128, (c, r) => { const g = c.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#a8a8a8'); g.addColorStop(0.55, '#f4f4f4'); g.addColorStop(1, '#6e6e6e'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); strokes(c, r, 128, 128, 90, 18, 2, () => (r() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(40,20,40,.4)'), () => r() * 6); });
 export const crystal = () => tex(128, 128, (c, r) => { const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#fff'); g.addColorStop(1, '#8a8a8a'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 26; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(60,60,60,.28)'; const x = r() * 128; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 10 + r() * 24, 0); c.lineTo(x + (r() - 0.5) * 60, 128); c.fill(); } });
 export const glow = () => tex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }, 1, false);
-export interface Plot { field: number[][]; pass: number[][]; bog: number[][]; ledge: number[][]; isle: [x: number, y: number, r0: number, r1: number] }
+export interface Plot { field: number[][]; pass: number[][]; bog: number[][]; ledge: number[][]; isle: [x: number, y: number, r0: number, r1: number]; roads: number[][][] }
 /** Der Boden einer Karte: Wiesen mit Klee, Moos und Blumen, Schotter in der Schlucht, Steinplatten auf der Insel. Der Rand läuft weich aus. */
 export function turf(w: number, h: number, K: number, base: HTMLCanvasElement, plot: Plot) {
   return tex(w, h, (c, r) => {
@@ -70,6 +70,22 @@ export function turf(w: number, h: number, K: number, base: HTMLCanvasElement, p
       for (let i = 0; i < (w0 + h0) / K * 2.4; i++) { const e = r(), x = r() < 0.5 ? (r() < 0.5 ? x0 : x1) + (r() - 0.5) * K : x0 + e * w0, y = x === x0 + e * w0 ? (r() < 0.5 ? y0 : y1) + (r() - 0.5) * K : y0 + r() * h0; for (let k = 0; k < 6; k++) blob(x + (r() - 0.5) * K * 0.6, y + (r() - 0.5) * K * 0.6, K * (0.12 + r() * 0.26), any(['#5f9a3a', '#7fb04a', '#4a7f3c', '#96b45a']), 0.6); }
       // Risse
       c.strokeStyle = 'rgba(60,46,48,.45)'; for (let i = 0; i < m * 0.35; i++) { let x = x0 + r() * w0, y = y0 + r() * h0, a = r() * 6.3; c.lineWidth = K * (0.02 + r() * 0.025); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * K * 0.18; y += Math.sin(a) * K * 0.18; c.lineTo(x, y); } c.stroke(); }
+    }
+    // Stadt: Schrebergärten und Rasenplätze, dazwischen Kieswege, darüber gepflasterte Strassen
+    if (plot.roads.length) {
+      // Zufällig geteilt: Kein Garten ist gleich gross wie der nächste, viele liegen einfach als Wiese da
+      const cut = (x0: number, y0: number, x1: number, y1: number, deep: number): number[][] => { const w = x1 - x0, h = y1 - y0, wide = w > h * (0.8 + r() * 0.5); if (deep > 6 || Math.max(w, h) < K * (2.4 + r() * 2.6)) return [[x0, y0, x1, y1]]; const t = 0.32 + r() * 0.36; return wide ? [...cut(x0, y0, x0 + w * t, y1, deep + 1), ...cut(x0 + w * t, y0, x1, y1, deep + 1)] : [...cut(x0, y0, x1, y0 + h * t, deep + 1), ...cut(x0, y0 + h * t, x1, y1, deep + 1)]; };
+      for (const b of plot.field) for (const [ax, ay, bx, by] of cut(b[0], b[1], b[2], b[3], 0)) {
+        const v = r(); if (v < 0.36) continue; const cx = (ax + bx) / 2, cy = (ay + by) / 2, w = bx - ax - K * (0.3 + r() * 0.4), h = by - ay - K * (0.3 + r() * 0.4); c.save(); c.translate(cx, cy); c.rotate((r() - 0.5) * 0.09); const box = [-w / 2, -h / 2, w / 2, h / 2];
+        c.globalAlpha = 0.5; c.strokeStyle = '#d6c49c'; c.lineWidth = K * 0.16; c.fillStyle = v < 0.6 ? any(['#7fbf4a', '#96cc5c', '#6fae44']) : v < 0.86 ? any(['#8a6238', '#7a5630', '#946c40']) : v < 0.94 ? '#cdbb96' : '#b4d264'; rag(c, box, 0, K * 0.3); if (v > 0.6) { c.globalAlpha = 0.35; c.stroke(); } 
+        if (v >= 0.6 && v < 0.86) { const up = r() < 0.4, L = up ? h : w, S = up ? w : h, rows = Math.max(2, Math.round(S / (K * 0.42))); for (let q = 0; q < rows; q++) { const g = any(['#4f9a34', '#86c23c', '#b0d050', '#d8643a', '#9a6ad0', '#5fae48']), y = -S / 2 + ((q + 0.5) * S) / rows; if (r() < 0.12) continue; for (let x = -L / 2 + K * 0.2; x < L / 2 - K * 0.15; x += K * (0.15 + r() * 0.09)) { if (r() < 0.08) continue; c.fillStyle = r() < 0.85 ? g : '#eef0a0'; c.globalAlpha = 0.85; const e = y + (r() - 0.5) * K * 0.09; c.beginPath(); c.ellipse(up ? e : x, up ? x : e, K * (0.045 + r() * 0.05), K * (0.04 + r() * 0.04), r() * 3, 0, 7); c.fill(); } } }
+        c.restore();
+      }
+      c.globalAlpha = 1;
+      const line = (l: number[][]) => { c.beginPath(); c.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length - 1; i++) c.quadraticCurveTo(l[i][0], l[i][1], (l[i][0] + l[i + 1][0]) / 2, (l[i][1] + l[i + 1][1]) / 2); c.lineTo(l[l.length - 1][0], l[l.length - 1][1]); }; c.lineCap = c.lineJoin = 'round';
+      const [ix, iy, , ir] = plot.isle; for (const [wd, col] of [[2.0, '#d8cbb4'], [1.66, '#77706e'], [1.5, '#8d8682']] as const) { c.strokeStyle = col; c.lineWidth = wd * K; for (const l of plot.roads) { line(l); c.stroke(); } c.beginPath(); c.arc(ix, iy, ir + K * 0.95, 0, 7); c.stroke(); }
+      const stone = (x: number, y: number, t: number) => { const l = 44 + r() * 24; c.fillStyle = `hsl(${20 + r() * 30},${4 + r() * 6}%,${l}%)`; c.save(); c.translate(x, y); c.rotate(t); c.fillRect(-K * 0.085, -K * 0.055, K * 0.17, K * 0.11); c.restore(); };
+      for (const l of plot.roads) for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], [bx, by] = l[i], d = Math.hypot(bx - ax, by - ay), t = Math.atan2(by - ay, bx - ax), straight = Math.abs(by - ay) < K * 0.5; if (!straight) continue; for (let q = 0; q < d; q += K * 0.2) for (let e = -0.68; e < 0.7; e += 0.135) stone(ax + ((bx - ax) * q) / d + (Math.round(e / 0.135) & 1) * K * 0.1, ay + ((by - ay) * q) / d + e * K, t + (r() - 0.5) * 0.15); }
     }
     // Sumpf: ein ausgefranster Tümpel. Moosiger Rand, Schlamm, in der Mitte stehendes Wasser mit Linsen
     for (const b of plot.bog) {

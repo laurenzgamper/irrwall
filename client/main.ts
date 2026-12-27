@@ -12,8 +12,8 @@ import { solo, server, room, newCode } from './net.ts';
 import type { Session, RoomApi } from './net.ts';
 import { Sim, encode, isBoss, unitDamage, ultDamage, unitRange, upgradeCost, buffsAt, colOf, rowOf } from '../shared/sim.ts';
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
-import { UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM } from '../shared/config.ts';
-import { W, H, MAPS, mayBuild, solo as spot } from '../shared/maps.ts';
+import { UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
+import { W, H, MAPS, TOWN, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
 import type { UnitKind, FolkKind, CreepKind, Difficulty } from '../shared/config.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -62,16 +62,22 @@ let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, last
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('speed', ses.kind === 'solo'); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); toast(s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : 'Klicke neben den Weg und stelle deine ersten Leute auf.'); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('speed', ses.kind === 'solo'); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : 'Klicke neben den Weg und stelle deine ersten Leute auf.'); }
   else board.apply(s); overflow(s);
-  if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; }
+  if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph;
 }
 /** Meldet einmal pro Welle und Bahn, dass Gegner ins gemeinsame Feld kommen. */
-let warned = 0;
+let warned = 0, doors = 0;
+/** Was auf dieser Karte verteidigt wird. */
+const home1 = () => (board.map.town ? 'Altstadt' : 'Quelle'), und = (l: string[]) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l.at(-1) : l[0] ?? '');
+const gatesOf = (og: number) => (board.map.town?.gates ?? []).filter((_, i) => og & (1 << i));
+/** Auf einer Stadtkarte gehen mit der Zeit weitere Tore auf. Das kündigt das Spiel in der Baupause an. */
+function newDoors(s: Snapshot) { const more = gatesOf(s.og & ~doors); if (doors && more.length && s.mp === TOWN && s.w > 1) toast(`Achtung, jetzt kommen sie auch aus ${und(more)}!`, true); else if (s.mp === TOWN && s.w % TOWN_EVERY === 0) { const m = MAPS[TOWN], next = laterGates(m, m.gates.map((_, i) => i).filter(i => s.p[i]?.[3])).find(i => !(s.og & (1 << i))); if (next !== undefined) toast(`Ab Welle ${s.w + 1} kommen sie auch aus ${m.town!.gates[next]}. Die Stadt zahlt allen ${TOWN_PAY(s.w)} Gold.`, true); }
+  doors = s.mp === TOWN ? s.og : 0; }
 function overflow(s: Snapshot) {
   if (s.ph !== 'wave') { warned = 0; return; } if (s.mp < 2) return;
-  s.p.forEach((p, i) => { if (!p[7] || warned & (1 << i)) return; warned |= 1 << i; toast(i === ses!.slot ? 'Bei dir kommen Gegner durch. Fangt sie vor der Quelle ab!' : `Bei ${p[0]} kommen Gegner durch. Fangt sie vor der Quelle ab!`, true); });
+  s.p.forEach((p, i) => { if (!p[7] || warned & (1 << i)) return; warned |= 1 << i; toast(i === ses!.slot ? `Bei dir kommen Gegner durch. Fangt sie vor der ${home1()} ab!` : `Bei ${p[0]} kommen Gegner durch. Fangt sie vor der ${home1()} ab!`, true); });
 }
 function inset() { if (!board) return; board.insets = $('hud').hidden ? { top: 0, bottom: 0 } : { top: innerWidth > 760 ? 74 : 120, bottom: $('console').getBoundingClientRect().height - 6 }; }
 
@@ -102,8 +108,10 @@ function drawInfo(s: Snapshot, gold: number) {
     const d = UNITS[t.kind], p = el('div', 'port', pic(t.kind, t.level, t.owner)), folk = t.kind !== 'wall'; p.style.setProperty('--pc', bg(t.kind)); const who = s.p.length > 1 && t.owner !== ses!.slot ? `Gehört ${s.p[t.owner]?.[0]}. ` : '', has = t.level >= d.ult.from;
     if (has) p.append(el('div', 'bar', el('div', 'fill'))); box.replaceChildren(p, el('div', '', el('div', 'name', ...(folk ? [el('span', 'rank', `Stufe ${t.level} von ${MAX_LEVEL}`), `${firstName(t)}, ${d.name}`] : [d.name])), el('div', 'desc', who + d.info), stats(t.kind, t.level, true), ...buffLine(t), ...(has ? ultLine(t.kind, t.level) : []))); return;
   }
-  const w = WAVES[s.w - 1]; box.replaceChildren(el('div', '', el('div', 'name', (s.ph === 'build' ? 'Nächste Welle' : 'Im Anmarsch') + (s.mp > 1 ? ' aus jedem Tor' : '')), (() => { const n = el('div', 'next'); n.style.marginTop = '9px'; const many = s.mp > 1 && s.p.filter((p, i) => p[3] && i < MAPS[s.mp].gates.length).length > 1; for (const g of w.groups) n.append(el('div', 'foe', el('div', '', pic(g.kind, 1, 0), el('b', '', '×' + (many ? LANE_SWARM(g.n) : g.n))), el('strong', '', g.n > 1 ? plural(g.kind) : CREEPS[g.kind].name), el('small', '', trait(g.kind)))); return n; })()));
+  const w = WAVES[s.w - 1]; box.replaceChildren(el('div', '', el('div', 'name', (s.ph === 'build' ? 'Nächste Welle' : 'Im Anmarsch') + (s.mp === TOWN ? (s.og === 63 ? ' aus allen Stadtteilen' : ` aus ${und(gatesOf(s.og))}`) : s.mp > 1 ? ' aus jedem Tor' : '')), (() => { const n = el('div', 'next'); n.style.marginTop = '9px'; const many = s.mp > 1 && s.p.filter((p, i) => p[3] && i < MAPS[s.mp].gates.length).length > 1; for (const g of w.groups) n.append(el('div', 'foe', el('div', '', pic(g.kind, 1, 0), el('b', '', '×' + (s.mp === TOWN ? townHeads(s, g.n) : many ? LANE_SWARM(g.n) : g.n))), el('strong', '', g.n > 1 ? plural(g.kind) : CREEPS[g.kind].name), el('small', '', trait(g.kind)))); return n; })()));
 }
+/** So viele kommen auf der Stadtkarte insgesamt, verteilt auf alle offenen Tore. */
+function townHeads(s: Snapshot, n: number) { const on = Math.max(1, s.p.filter(p => p[3]).length); return on * (on > 1 ? LANE_SWARM(n) : n); }
 function sellFor(t: UnitView) { let v = UNITS[t.kind].cost; for (let l = 1; l < t.level; l++) v += upgradeCost(t.kind, l); return t.fresh ? v : Math.floor(v * SELL_RATE); }
 function drawCard(s: Snapshot, gold: number) {
   const t = board.units.find(q => q.cell === board.selected), up = t ? upgradeCost(t.kind, t.level) : 0, own = t && (t.owner === ses!.slot || !s.p[t.owner]?.[3]), mine = board.units.filter(u => u.owner === ses!.slot), ready = mine.filter(u => u.energy > 0.99).length, crowned = mine.some(u => UNITS[u.kind].rank === 5), K = kit();
@@ -130,7 +138,7 @@ function place(cell: number, kind: UnitKind, gold: number, quiet = false) {
   const say = (m: string) => { if (!quiet) toast(m, true); }, cost = UNITS[kind].cost;
   if (UNITS[kind].rank === 5 && board.units.some(u => u.owner === ses!.slot && UNITS[u.kind].rank === 5)) return say('Du hast schon einen König. Zwei vertragen sich nicht.');
   if (gold < cost) return say(`Dafür fehlen dir ${cost - gold} Gold.`); const no = allowed(cell, kind, gold);
-  if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der Quelle.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Felsen kommt kein Gegner. Stell dort lieber jemanden hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : 'Hier kannst du nicht bauen.');
+  if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der ${home1()}.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Felsen kommt kein Gegner. Stell dort lieber jemanden hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : 'Hier kannst du nicht bauen.');
   send({ k: 'build', cell, kind }); if (kind !== 'wall') setTimeout(() => speak(cell, kind), 180); if (UNITS[kind].rank === 5) setTool(null);
 }
 function tip(n: Node[] | null) { show('tip', !!n); if (n) $('tip').replaceChildren(...n); }
@@ -140,9 +148,9 @@ function drawMap(s: Snapshot) {
   const at = (row: number, col: number) => [ox + (row - r0 + 0.5) * K, oy + (col - c0 + 0.5) * K], P = (cell: number) => at(rowOf(cell), colOf(cell));
   for (let q = 0; q < W * H; q++) if (!m.base[q]) { const [x, y] = P(q); c.fillStyle = '#3f8a34'; c.fillRect(x - K / 2 - 0.3, y - K / 2 - 0.3, K + 0.6, K + 0.6); if (m.gates.length > 1 && m.zone[q] >= 0) { c.globalAlpha = 0.24; c.fillStyle = COLORS[m.zone[q]]; c.fillRect(x - K / 2, y - K / 2, K, K); c.globalAlpha = 1; } }
   c.fillStyle = 'rgba(255,255,180,.07)'; for (let q = 0; q < W * H; q++) if (!m.base[q] && (colOf(q) + rowOf(q)) & 1) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); }
-  c.fillStyle = '#4a4a2a'; for (let q = 0; q < W * H; q++) if (m.mud[q]) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); }
-  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#c49458'; c.lineWidth = K * 0.55; for (const way of board.routes) { c.beginPath(); way.forEach((q, i) => { const [x, y] = P(q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
-  c.fillStyle = '#8f86a8'; for (let q = 0; q < W * H; q++) if (m.high[q]) { const [x, y] = P(q); c.fillStyle = '#a89a90'; c.fillRect(x - K / 2, y - K / 2, K, K); } { const [x, y] = at(m.well[1], m.well[0]); c.strokeStyle = '#2f9fc4'; c.lineWidth = K * 1.6; c.beginPath(); c.arc(x, y, K * 3.6, 0, 7); c.stroke(); } c.fillStyle = '#b87848'; for (const [a0, b0, a1, b1] of m.bridges) { const [x, y] = at(b0 - 0.8, a0 - 0.5); c.fillRect(x, y, (b1 - b0 + 1.6) * K, (a1 - a0 + 1) * K); }
+  c.fillStyle = '#4a4a2a'; for (let q = 0; q < W * H; q++) if (m.mud[q]) { const [x, y] = P(q); c.fillStyle = m.keep[q] ? '#2f9fc4' : '#4a4a2a'; c.fillRect(x - K / 2, y - K / 2, K, K); }
+  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#c49458'; c.lineWidth = K * 0.55; board.routes.forEach((way, gi) => { if (!(s.og & (1 << gi))) return; c.beginPath(); way.forEach((q, i) => { const [x, y] = P(q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
+  c.fillStyle = '#8f86a8'; for (let q = 0; q < W * H; q++) if (m.high[q]) { const [x, y] = P(q); c.fillStyle = '#a89a90'; c.fillRect(x - K / 2, y - K / 2, K, K); } { const [x, y] = at(m.well[1], m.well[0]); c.strokeStyle = '#2f9fc4'; c.lineWidth = K * 1.6; c.beginPath(); c.arc(x, y, (K * (m.isle + m.moat)) / 2, 0, 7); c.stroke(); if (m.town) { c.fillStyle = '#d8b088'; c.beginPath(); c.arc(x, y, K * (m.isle - 0.3), 0, 7); c.fill(); c.fillStyle = '#3f8a34'; } } c.fillStyle = '#b87848'; for (const [a0, b0, a1, b1] of m.bridges) { const [x, y] = at(b0 - 0.8, a0 - 0.5); c.fillRect(x, y, (b1 - b0 + 1.6) * K, (a1 - a0 + 1) * K); }
   for (const t of board.units) { const [x, y] = P(t.cell); if (t.kind === 'wall') { c.fillStyle = '#5a3418'; c.fillRect(x - K * 0.45, y - K * 0.45, K * 0.9, K * 0.9); } else { c.fillStyle = '#120a24'; c.fillRect(x - K / 2, y - K / 2, K, K); const q = K * (0.22 + UNITS[t.kind].rank * 0.055); c.fillStyle = COLORS[t.owner & 7]; c.fillRect(x - q, y - q, q * 2, q * 2); } }
   c.fillStyle = '#ff4ad0'; for (const g of m.gates) { const [x, y] = P(g.cell); c.fillRect(Math.max(0, Math.min(293, x + g.side * K * 0.7 - 3)), y - K * 1.1, 7, K * 2.2); } { const [x, y] = at(m.well[1], m.well[0]); c.fillStyle = '#5ff4ff'; if (m.well[1] > rowOf(m.exit)) c.fillRect(Math.min(293, x - K * 0.75), y - K * 1.1, 7, K * 2.2); else { c.beginPath(); c.arc(x, y, K * 0.9, 0, 7); c.fill(); } }
   for (const o of board.creeps.values()) { const [x, y] = at(o.y, o.x), r = (isBig(o.view.kind) ? 0.45 : 0.23) * K + (big ? 0 : 0.9); c.fillStyle = '#2a0008'; c.beginPath(); c.arc(x, y, r + (big ? 1.8 : 1), 0, 7); c.fill(); c.fillStyle = CREEPS[o.view.kind].fly ? '#ffb0ff' : '#ff3a24'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
@@ -151,15 +159,16 @@ function drawMap(s: Snapshot) {
 /** Grösse und Lage der Karte im kleinen Bild. */
 function mapScale() { const [c0, r0, c1, r1] = board.map.rect, K = Math.min(300 / (r1 - r0 + 1), 220 / (c1 - c0 + 1)); return { K, ox: (300 - (r1 - r0 + 1) * K) / 2, oy: (220 - (c1 - c0 + 1) * K) / 2 }; }
 function drawLobby(s: Snapshot) {
-  if (s.p.length !== laid) { laid = s.p.length; clearTimeout(layT); if (laid > 1) layT = window.setTimeout(() => { const n = laid; chores.unshift(() => board.ready(n)); if (!busy) { busy = true; idle(chore); } }, 1500); }      // erst wenn niemand mehr dazukommt, eine grosse Karte braucht Zeit
+  const land = s.ld ? TOWN : s.p.length; if (land !== laid) { laid = land; clearTimeout(layT); if (laid > 1) layT = window.setTimeout(() => { const n = laid; chores.unshift(() => board.ready(n)); if (!busy) { busy = true; idle(chore); } }, 1500); }      // erst wenn niemand mehr dazukommt, eine grosse Karte braucht Zeit
   section('lobby'); const multi = ses!.kind !== 'solo'; show('codebox', multi); show('seats', multi); text($('roomCode'), ses!.code);
   $('seats').replaceChildren(...Array.from({ length: Math.min(MAX_PLAYERS, Math.max(4, s.p.length + 2 - (s.p.length % 2))) }, (_, i) => { const p = s.p[i], li = el('li', p ? '' : 'free', el('i'), p ? p[0] + (i === ses!.slot ? ' (du)' : '') : 'Frei', ...(p ? [el('small', '', RACES[p[6]].name)] : [])); li.style.setProperty('--c', COLORS[i]); return li; }));
   const mine = s.p[ses!.slot]?.[6] ?? 0, rk = mine + ':' + s.p.map(p => p[6]).join(); if (rk !== keyRace) { if (!keyRace.startsWith(mine + ':')) attract(mine); keyRace = rk; $('races').replaceChildren(...RACES.map((r, i) => { const b = el('button', i === mine ? 'on' : '', pic(r.units[2], 1, ses!.slot), el('span', '', r.name)) as HTMLButtonElement; b.type = 'button'; b.style.setProperty('--rc', r.color); b.onclick = () => { store.set('volk', String(i)); send({ k: 'race', r: i }); }; return b; })); $('parade').replaceChildren(...[0, 1, 2, 3, 4, 6, 5].map(q => RACES[mine].units[q]).map((k, i) => { const d = el('div', '', pic(k, 1, ses!.slot), el('small', '', UNITS[k].name)); d.style.setProperty('--h', [38, 45, 58, 56, 60, 62, 92][i] + 'px'); return d; })); $('raceInfo').replaceChildren(RACES[mine].info + ' ', el('b', '', RACES[mine].trait)); }
-  text($('mapInfo'), multi ? [ 'Allein gibt es ein Tor. Sobald jemand dazukommt, wird die Karte grösser.', 'Jeder hat eine eigene Bahn mit eigenem Tor. Vor der Quelle kommen beide zusammen, dort baut ihr gemeinsam.', 'Jeder hat eine eigene Bahn mit eigenem Tor. In der Mitte steht die Quelle, dort baut ihr gemeinsam.'][Math.min(2, s.p.length - 1)] : '');
+  $('maps').hidden = !ses!.host; $('maps').querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s.ld));
+  text($('mapInfo'), s.ld ? 'Sechs Tore, eines je Stadtteil. Ihr verteidigt die Altstadt mit der Stadtkirche. Alle fünf Wellen geht ein weiteres Tor auf.' : multi ? [ 'Allein gibt es ein Tor. Sobald jemand dazukommt, wird die Karte grösser.', 'Jeder hat eine eigene Bahn mit eigenem Tor. Vor der Quelle kommen beide zusammen, dort baut ihr gemeinsam.', 'Jeder hat eine eigene Bahn mit eigenem Tor. In der Mitte steht die Quelle, dort baut ihr gemeinsam.'][Math.min(2, s.p.length - 1)] : '');
   const st = $<HTMLButtonElement>('startBtn'); st.disabled = !ses!.host; text(st, ses!.host ? 'Spiel starten' : `Warte auf ${s.p[0]?.[0] ?? 'den Gastgeber'}`); $('diff').hidden = !ses!.host;
 }
 function drawEnd(s: Snapshot) {
-  const won = s.ph === 'won', many = s.p.length > 1; setTool(null); board.selected = -1; board.aim(); section('end'); text($('endTitle'), won ? 'Die Quelle ist sicher' : 'Die Quelle ist versiegt'); text($('endText'), won ? `Alle ${WAVES.length} Wellen geschafft, ${s.lv} Leben übrig.` : `${many ? 'Ihr habt' : 'Du hast'} Welle ${s.w} von ${WAVES.length} erreicht.`);
+  const won = s.ph === 'won', many = s.p.length > 1; setTool(null); board.selected = -1; board.aim(); section('end'); text($('endTitle'), s.mp === TOWN ? (won ? 'Die Altstadt ist sicher' : 'Die Altstadt ist gefallen') : won ? 'Die Quelle ist sicher' : 'Die Quelle ist versiegt'); text($('endText'), won ? `Alle ${WAVES.length} Wellen geschafft, ${s.lv} Leben übrig.` : `${many ? 'Ihr habt' : 'Du hast'} Welle ${s.w} von ${WAVES.length} erreicht.`);
   const sum = s.p.reduce((a, p) => a + p[4], 0) || 1; $('score').replaceChildren(...s.p.map((p, i) => { const li = el('li', '', el('i'), p[0], el('em', '', `${Math.round((p[4] / sum) * 100)} % Schaden, ${p[5]} besiegt`)); li.style.setProperty('--c', COLORS[i]); return li; })); $('againBtn').hidden = !ses?.host;
 }
 let toastT = 0, hurtT = 0;
@@ -203,6 +212,7 @@ async function coop(c: string, create: boolean) {
 $('hostBtn').onclick = () => coop(newCode(), true);
 $('joinForm').onsubmit = e => { e.preventDefault(); const c = code.value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { $('note').textContent = 'Der Code hat vier Buchstaben.'; return; } coop(c, false); };
 $('copy').onclick = async () => { const v = isServer ? `${location.origin}/?raum=${ses?.code}` : ses?.code ?? ''; try { await navigator.clipboard.writeText(v); $('copy').textContent = 'Kopiert'; setTimeout(() => ($('copy').textContent = 'Kopieren'), 1500); } catch { toast('Kopieren geht hier nicht. Lies den Code vor.', true); } };
+['Lichtung', 'Winterthur'].forEach((name, i) => { const b = el('button', '', name) as HTMLButtonElement; b.type = 'button'; b.onclick = () => send({ k: 'map', m: i }); $('maps').append(b); });
 $('startBtn').onclick = () => send({ k: 'start', diff }); $('backBtn').onclick = $('homeBtn').onclick = $('menuBtn').onclick = home; $('againBtn').onclick = () => send({ k: 'again' }); $('go').onclick = () => send({ k: 'ready' });
 const view = () => board.focus(board.wide ? (ses!.slot < board.map.gates.length ? ses!.slot : 0) : -1); $('viewBtn').onclick = view;
 { const cv = $<HTMLCanvasElement>('map'); let on = false; const go = (e: PointerEvent) => { if (!board) return; const b = cv.getBoundingClientRect(), { K, ox, oy } = mapScale(), { rect: [c0, r0, c1, r1] } = board.map; board.look((((e.clientX - b.left) / b.width) * 300 - ox) / K - (r1 - r0 + 1) / 2, (((e.clientY - b.top) / b.height) * 220 - oy) / K - (c1 - c0 + 1) / 2); }; cv.addEventListener('pointerdown', e => { on = true; cv.setPointerCapture(e.pointerId); go(e); }); cv.addEventListener('pointermove', e => { if (on) go(e); }); cv.addEventListener('pointerup', () => (on = false)); }

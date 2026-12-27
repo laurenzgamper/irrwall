@@ -52,6 +52,10 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 | Rechtsklick oder Esc | Auswahl aufheben |
 | P | Pause, nur wer allein spielt. Bauen geht weiter |
 
+## Karten
+
+In der Wartehalle wählt der Gastgeber die Lichtung oder Winterthur. In Winterthur kommt jede Bahn aus einem Stadtteil, alle zusammen verteidigen die Altstadt.
+
 ## Balance und Tests
 
 ```sh

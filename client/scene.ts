@@ -47,7 +47,7 @@ const WORLD_FINE = 1;
 export class Board {
   tool: Tool = null; selected = -1; mySlot = 0; insets = { top: 0, bottom: 0 }; interval = 50; menu = true; private q: Level = LEVELS[3];
   onTap: (cell: number, paint: boolean) => void = () => {}; onLeak: () => void = () => {}; onHover: (cell: number) => void = () => {}; onCancel: () => void = () => {};
-  units: UnitView[] = []; blocked = new Uint8Array(W * H); routes: number[][] = []; map: GameMap = MAPS[1]; private online: boolean[] = [true];
+  units: UnitView[] = []; blocked = new Uint8Array(W * H); routes: number[][] = []; map: GameMap = MAPS[1]; private online: boolean[] = [true]; private open = -1;
   el: HTMLElement; renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(FOV, 1, 2, 170); world!: World; private lights: Lights; private worlds = new Map<number, World>();
   private composer: EffectComposer; private bloom: UnrealBloomPass; private snaps: { at: number; c: Map<number, CreepView> }[] = [];
   creeps = new Map<number, CreepObj>(); private folk = new Map<number, FolkObj>(); fx: FX;
@@ -138,12 +138,12 @@ export class Board {
   private lay(id: number) {
     this.ready(id); if (this.world) this.scene.remove(this.world.group); const old = this.world; this.world = this.worlds.get(id)!; this.world.detail(this.lush); this.map = MAPS[id]; center(this.map); this.scene.add(this.world.group); this.world.tufts.visible = this.world.air.visible = this.q.grass; this.lights.place(this.world, this.mySlot); if (old !== this.world) this.renderer.shadowMap.needsUpdate = true;
     const { hx, hz } = extent(this.map), w = hx * 2 + 1, h = hz * 2 + 1, K = w * h > 2500 ? 32 : w > 20 ? 50 : 84; this.crowd.cull = w > 20; this.dirtC.width = w * K; this.dirtC.height = h * K; this.dirtT.dispose(); this.dirt.scale.set(w, h, 1); this.gridM.scale.set(w, h, 1); this.gridKey = '';
-    this.blockRocks(); this.routes = this.findRoutes(); this.paintPath(); this.view = { x: 0, z: 0, zoom: 1, yaw: 0 }; this.goal = null; this.plant();
+    this.blockRocks(); this.routes = this.findRoutes(); this.open = -1; this.world.swirls.forEach(q => (q.visible = true)); this.paintPath(); this.view = { x: 0, z: 0, zoom: 1, yaw: 0 }; this.goal = null; this.plant();
   }
   /** Fahnen in der Farbe der Person, dort wo ihre Bahn ins gemeinsame Feld mündet. */
   private plant() {
     for (const o of [...this.signs.children]) { this.crowd.remove(o); this.signs.remove(o); } if (this.map.gates.length < 2) return;
-    this.map.gates.forEach((g, i) => { const [c0, r0, c1, r1] = g.rect, x = g.side < 0 ? X(r1) + 0.5 : X(r0) - 0.5; for (const z of [Z(c0) - 0.42, Z(c1) + 0.42]) { const f = laneFlag(i); f.position.set(x, 0, z); f.rotation.y = -1.45; f.scale.setScalar(1.2); this.signs.add(f); this.crowd.add(f); } for (const z of [g.cell]) { const f = laneFlag(i); f.position.set(X(rowOf(z)) + g.side * 0.55, 0, Z(colOf(z)) - 1.5); f.rotation.y = -1.45; f.scale.setScalar(1.45); this.signs.add(f); this.crowd.add(f); } });
+    this.map.gates.forEach((g, i) => { if (this.map.town && !this.online[i]) return; const [c0, r0, c1, r1] = g.rect, x = g.side < 0 ? X(r1) + 0.5 : X(r0) - 0.5; for (const z of [Z(c0) - 0.42, Z(c1) + 0.42]) { const f = laneFlag(i); f.position.set(x, 0, z); f.rotation.y = -1.45; f.scale.setScalar(1.2); this.signs.add(f); this.crowd.add(f); } for (const z of [g.cell]) { const f = laneFlag(i); f.position.set(X(rowOf(z)) + g.side * 0.55, 0, Z(colOf(z)) - 1.5); f.rotation.y = -1.45; f.scale.setScalar(1.45); this.signs.add(f); this.crowd.add(f); } });
   }
   /** Raster nur dort, wo ich bauen darf, die Ränder der Bahnen in ihrer Farbe. */
   private paintGrid() {
@@ -229,20 +229,21 @@ export class Board {
   private showPerk(cell: number) { this.perkAt = cell; this.perk.hidden = false; this.placePerk(); }
   private placePerk() { if (this.perk.hidden) return; const v = this.tmp.set(X(rowOf(this.perkAt)), LEDGE + 1.7, Z(colOf(this.perkAt))).project(this.cam); this.perk.style.left = (v.x * 0.5 + 0.5) * 100 + '%'; this.perk.style.top = (0.5 - v.y * 0.5) * 100 + '%'; }
   private paintPath() {
-    const c = this.dirtC.getContext('2d')!, m = this.map, [c0, r0] = m.rect, { hx, hz } = extent(m), w = this.dirtC.width, h = this.dirtC.height, K = w / (hx * 2 + 1), q = K / 100; void hz; c.clearRect(0, 0, w, h); const ways = this.findRoutes().filter(r => r.length), at = (row: number, col: number): [number, number] => [(row - r0 + 0.5) * K, (col - c0 + 0.5) * K];
-    const lines = ways.map((r, i) => { const g = m.gates[i], p = r.map(z => at(rowOf(z), colOf(z))), [ex, ey] = at(m.well[1], m.well[0]); p.unshift([p[0][0] + g.side * 1.1 * K, p[0][1]]); if (m.well[1] > rowOf(m.exit)) p.push([ex + K, ey]); return p; });
+    const c = this.dirtC.getContext('2d')!, m = this.map, [c0, r0] = m.rect, { hx, hz } = extent(m), w = this.dirtC.width, h = this.dirtC.height, K = w / (hx * 2 + 1), q = K / 100; void hz; c.clearRect(0, 0, w, h); const ways = this.findRoutes().flatMap((r, i) => (r.length && this.open & (1 << i) ? [{ r, i }] : [])), at = (row: number, col: number): [number, number] => [(row - r0 + 0.5) * K, (col - c0 + 0.5) * K];
+    const lines = ways.map(({ r, i }) => { const g = m.gates[i], p = r.map(z => at(rowOf(z), colOf(z))), [ex, ey] = at(m.well[1], m.well[0]); p.unshift([p[0][0] + g.side * 1.1 * K, p[0][1]]); if (m.well[1] > rowOf(m.exit)) p.push([ex + K, ey]); return p; });
     // Ausgetreten statt gezogen: Der Weg schlängelt sich leicht und wird mal breiter, mal schmaler.
     const wave = (x: number, y: number) => Math.sin(x * 1.9 + Math.sin(y * 2.3) * 1.4) * 0.6 + Math.sin(x * 4.7 - y * 3.9 + 1) * 0.4, dots: [number, number, number][] = [];
     for (const p of lines) { let [px, py] = p[0]; for (let i = 1; i < p.length; i++) { const end = i === p.length - 1, [qx, qy] = p[i], nx = end ? qx : (qx + p[i + 1][0]) / 2, ny = end ? qy : (qy + p[i + 1][1]) / 2, n = Math.max(2, Math.ceil((Math.hypot(nx - px, ny - py) / K) * 6)); for (let j = 0; j < n; j++) { const t = j / n, u = 1 - t, x = u * u * px + 2 * u * t * qx + t * t * nx, y = u * u * py + 2 * u * t * qy + t * t * ny, a = x / K, b = y / K; dots.push([x + wave(b, a) * 0.07 * K, y + wave(a + 9, b) * 0.07 * K, 1 + wave(a * 0.8, b * 0.8 + 4) * 0.2]); } px = nx; py = ny; } }
     c.filter = `blur(${5 * q}px)`; for (const [wd, col] of [[74, 'rgba(74,52,24,.42)'], [57, 'rgba(150,104,54,.92)'], [33, 'rgba(196,148,84,.8)']] as const) { c.fillStyle = col; c.beginPath(); for (const [x, y, k] of dots) { const R = (wd / 2) * q * k; c.moveTo(x + R, y); c.arc(x, y, R, 0, 6.29); } c.fill(); } c.filter = 'none';
     let s = 7; const rn = () => (s = (s * 16807) % 2147483647) / 2147483647; for (const p of lines) for (const [x, y] of p) for (let k = 0; k < 9; k++) { const a = rn() * 6.28, d = (12 + rn() * 24) * q, z = (2 + rn() * 5) * q; c.fillStyle = rn() < 0.5 ? 'rgba(98,64,34,.6)' : 'rgba(232,196,138,.7)'; c.beginPath(); c.ellipse(x + Math.cos(a) * d + (rn() * 40 - 20) * q, y + Math.sin(a) * d, z, z * 0.7, a, 0, 7); c.fill(); }
     // Rand jeder Bahn in der Farbe ihrer Person
-    if (m.gates.length > 1) m.gates.forEach((g, i) => { const [a0, b0, a1, b1] = g.rect, [x0, y0] = at(b0, a0), [x1, y1] = at(b1, a1), k = K * 0.5, t = '#' + new THREE.Color(TEAM[i]).getHexString(); c.lineWidth = K * 0.11; c.strokeStyle = t; c.globalAlpha = 0.55; c.setLineDash([K * 0.42, K * 0.3]); const x = g.side < 0 ? x1 + k : x0 - k; c.beginPath(); c.moveTo(x, y0 - k); c.lineTo(x, y1 + k); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; });
+    if (m.gates.length > 1) m.gates.forEach((g, i) => { if (m.town && !this.online[i]) return; const [a0, b0, a1, b1] = g.rect, [x0, y0] = at(b0, a0), [x1, y1] = at(b1, a1), k = K * 0.5, t = '#' + new THREE.Color(TEAM[i]).getHexString(); c.lineWidth = K * 0.11; c.strokeStyle = t; c.globalAlpha = 0.55; c.setLineDash([K * 0.42, K * 0.3]); const x = g.side < 0 ? x1 + k : x0 - k; c.beginPath(); c.moveTo(x, y0 - k); c.lineTo(x, y1 + k); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; });
     this.dirtT.needsUpdate = true;
   }
 
   apply(s: Snapshot) {
-    const now = performance.now(); if (s.mp !== this.map.id) this.lay(s.mp); const on = s.p.map(p => !!p[3]); if (on.join() !== this.online.join()) { this.online = on; this.paintGrid(); }
+    const now = performance.now(); if (s.mp !== this.map.id) this.lay(s.mp); const on = s.p.map(p => !!p[3]); if (on.join() !== this.online.join()) { this.online = on; this.paintGrid(); this.plant(); this.paintPath(); }
+    if (s.og !== this.open) { this.open = s.og; this.world.swirls.forEach((q, i) => (q.visible = !!(s.og & (1 << i)))); this.paintPath(); }
     if (s.un + s.wl !== this.lastUn) {
       const first = this.lastUn === '-'; this.lastUn = s.un + s.wl; this.units = [...decodeUnits(s.un), ...decodeWalls(s.wl)]; this.blockRocks(); const keep = new Set<number>();
       for (const t of this.units) this.blocked[t.cell] = 1;
@@ -375,7 +376,7 @@ export class Board {
   /** Ein Bild. Wird von main.ts aufgerufen, für Aufnahmen auch mit fester Zeit. */
   frame(now = performance.now(), dtFix?: number) {
     if (this.testing) { this.renderer.info.reset(); let i = 0; for (const o of this.staged) o.children[1].rotation.y += Math.sin(now / 600 + i++) * 0.01; }
-    const dt = dtFix ?? Math.min(0.1, (now - this.last) / 1000), t = now / 1000; this.last = now; this.clock = t; this.blastT += dt; uTime.value = t; this.dimNext -= dt; this.dimT -= dt; this.dayK += ((this.dimT > 0 ? 0.3 : 1) - this.dayK) * Math.min(1, dt * (this.dimT > 0 ? 9 : 3.5)); this.lights.day(this.dayK); (this.scene.fog as THREE.Fog).color.copy(this.fogC).multiplyScalar(this.dayK); this.frames++;
+    const dt = dtFix ?? Math.min(0.1, (now - this.last) / 1000), t = now / 1000; this.last = now; this.clock = t; this.blastT += dt; uTime.value = t; this.world.tick?.(t); this.dimNext -= dt; this.dimT -= dt; this.dayK += ((this.dimT > 0 ? 0.3 : 1) - this.dayK) * Math.min(1, dt * (this.dimT > 0 ? 9 : 3.5)); this.lights.day(this.dayK); (this.scene.fog as THREE.Fog).color.copy(this.fogC).multiplyScalar(this.dayK); this.frames++;
     if (this.q.every > 1) this.renderer.shadowMap.needsUpdate = this.frames % this.q.every === 0;
     if (!this.menu) { const k = (dt * 15 * this.vast()) / this.view.zoom; if (document.fullscreenElement && this.mouse[0] >= 0) { const [mx, my] = this.mouse, w = innerWidth, h = innerHeight; if (mx < 4) this.shift(-k, 0); else if (mx > w - 5) this.shift(k, 0); if (my < 4) this.shift(0, -k); else if (my > h - 5) this.shift(0, k); if (mx < 4 || mx > w - 5 || my < 4 || my > h - 5) this.goal = null; } if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) this.shift(-k, 0); if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) this.shift(k, 0); if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) this.shift(0, -k); if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) this.shift(0, k); if (this.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].some(q => this.keys.has(q))) this.goal = null; if (this.goal) { const g = this.goal, f = 1 - Math.exp(-dt * (g.slow ? 1.9 : 6)); this.view.x += (g.x - this.view.x) * f; this.view.z += (g.z - this.view.z) * f; this.view.zoom += (g.zoom - this.view.zoom) * f; if (Math.abs(g.zoom - this.view.zoom) + Math.abs(g.x - this.view.x) + Math.abs(g.z - this.view.z) < 0.01) this.goal = null; } this.glide(dt); this.bound(); }
     this.shake *= Math.exp(-dt * 5); this.place(t); this.findEdges();

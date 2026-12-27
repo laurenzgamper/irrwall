@@ -2,10 +2,10 @@
 // auf dem Cloudflare-Server, im Browser (Einzelspiel) und in den Balance-Bots.
 import {
   W, H, TICK, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, GIFT, FIRST_BREAK, BREAK,
-  UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, ARMOR_GROWTH, LANE_HP, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
+  UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, ARMOR_GROWTH, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
   MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_AURA, KING_CAP, KING_AURA, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME, BLAST, GROWTH, FREEZE, RISE,
 } from './config.ts';
-import { MAPS, mayBuild } from './maps.ts';
+import { MAPS, TOWN, laterGates, mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
 import type { UnitKind, CreepKind, Difficulty, UnitDef, Aura } from './config.ts';
 
@@ -36,6 +36,7 @@ export type Command =
   | { k: 'ready' }
   | { k: 'gift'; to: number }
   | { k: 'ping'; cell: number }
+  | { k: 'map'; m: number }
   | { k: 'start'; diff: Difficulty }
   | { k: 'again' };
 
@@ -116,6 +117,7 @@ export class Sim {
   timer = 0;
   lives = START_LIVES[0];
   map: GameMap = MAPS[1];
+  site = 0;                        // Wahl in der Wartehalle: 0 die Lichtung, 1 Winterthur
   diff: Difficulty = 1;
   tick = 0;
   players: Player[] = [];
@@ -145,7 +147,7 @@ export class Sim {
 
   constructor() { this.lay(1); }
   /** Legt die Karte für so viele Personen aus. */
-  lay(n: number) { this.map = MAPS[Math.max(1, Math.min(MAPS.length - 1, n))]; this.blocked = this.map.base.slice(); this.units = new Map(); this.open = this.map.gates.map((_, i) => i); this.reflow(); this.lives = START_LIVES[this.map.gates.length - 1]; }
+  lay(n: number) { this.map = MAPS[Math.max(1, Math.min(MAPS.length - 1, n))]; this.blocked = this.map.base.slice(); this.units = new Map(); this.open = this.map.gates.map((_, i) => i); this.reflow(); this.lives = START_LIVES[(this.map.town ? Math.max(1, Math.min(MAX_PLAYERS, this.players.length)) : this.map.gates.length) - 1]; }
   private reflow() { this.dist = flow(this.blocked, [this.map.exit]); this.back = flow(this.blocked, this.open.map(i => this.map.gates[i].cell)); this.buildVersion++; }
   /** Die Wege aller Tore, neu berechnet nach jedem Umbau. */
   get routes(): number[][] { if (this.ways.v !== this.buildVersion) this.ways = { v: this.buildVersion, r: this.map.gates.map((_, i) => pathCells(this.blocked, this.map, i, this.dist)) }; return this.ways.r; }
@@ -179,6 +181,7 @@ export class Sim {
     // Befehle kommen aus fremden Browsern: Zahlen müssen ganze Zahlen sein, Einheiten müssen existieren.
     for (const [k, v] of Object.entries(c)) if (k === 'kind' ? !Object.hasOwn(UNITS, String(v)) : k !== 'k' && !Number.isInteger(v)) return 'phase';
     switch (c.k) {
+      case 'map': if (this.phase === 'lobby') this.site = c.m === 1 ? 1 : 0; return '';
       case 'start': if (this.phase === 'lobby') { this.diff = c.diff === 0 || c.diff === 2 ? c.diff : 1; this.begin(); } return '';
       case 'again': if (this.phase === 'won' || this.phase === 'lost') this.reset(); return '';
       case 'ready': if (this.phase === 'build') p.ready = !p.ready; return '';
@@ -285,25 +288,34 @@ export class Sim {
   }
 
   // ---------- Ablauf ----------
-  private begin() { this.lay(this.players.length); this.phase = 'build'; this.wave = 1; this.timer = FIRST_BREAK; this.breakNo = 1; }
+  private begin() { this.wave = 1; this.lay(this.site ? TOWN : Math.min(MAX_PLAYERS, this.players.length)); this.warn(); this.phase = 'build'; this.timer = FIRST_BREAK; this.breakNo = 1; }
+  /** Tore, aus denen in dieser Welle jemand kommt. Wer weg ist, dessen Tor bleibt zu. In der Stadt geht alle fünf Wellen ein weiteres auf. */
+  private doors(): number[] {
+    const all = this.map.gates.map((_, i) => i); if (all.length === 1) return all; let own = all.filter(i => this.isOn(i)); if (!own.length) own = [0];
+    return this.map.town ? [...own, ...laterGates(this.map, own).slice(0, Math.floor((this.wave - 1) / TOWN_EVERY))].sort((a, b) => a - b) : own;
+  }
+  /** Zeigt in der Stadt schon in der Baupause, welche Tore als nächstes aufgehen. */
+  private warn() { if (!this.map.town) return; this.open = this.doors(); this.reflow(); if (this.nextDoor >= 0) for (const p of this.players) p.gold += TOWN_PAY(this.wave); }
+  /** Das Tor, das nach dieser Welle aufgeht, sonst -1. */
+  get nextDoor() { if (!this.map.town || this.wave % TOWN_EVERY || this.wave >= WAVES.length) return -1; const own = this.map.gates.map((_, i) => i).filter(i => this.isOn(i)); return laterGates(this.map, own).find(i => !this.open.includes(i)) ?? -1; }
+  /** Für so viele Bahnen reicht eine Welle. In der Stadt zählen die Leute, auch wenn sich die Gegner auf mehr Tore verteilen. */
+  get load() { return this.map.town ? Math.max(1, this.players.filter(p => p.online).length) : this.open.length; }
   private reset() {
     const keep = this.players.filter(p => p.online);
     const fresh = new Sim();
-    Object.assign(this, fresh, { tick: this.tick, buildVersion: this.buildVersion + 1, shotSeq: this.shotSeq, castSeq: this.castSeq });
+    Object.assign(this, fresh, { site: this.site, tick: this.tick, buildVersion: this.buildVersion + 1, shotSeq: this.shotSeq, castSeq: this.castSeq });
     keep.forEach((p, i) => this.players.push({ slot: i, name: p.name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: p.race, souls: 0, over: 0 }));
   }
   /** Lebenspunkte eines Gegners in dieser Welle, mit Schwierigkeit und Spielerzahl. */
   creepHp(kind: CreepKind) {
-    return CREEPS[kind].hp * Math.pow(HP_GROWTH, this.wave - 1) * DIFFICULTY[this.diff].hp * LANE_HP[this.open.length - 1];
+    return CREEPS[kind].hp * Math.pow(HP_GROWTH, this.wave - 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
   }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = [];
-    // Wer weg ist, dessen Tor bleibt zu. Seine Leute stehen noch da, aber niemand muss seine Bahn mitverteidigen.
-    this.open = this.map.gates.map((_, i) => i).filter(i => this.map.gates.length === 1 || this.isOn(i)); if (!this.open.length) this.open = [0]; this.reflow();
-    const many = this.open.length > 1;
+    this.open = this.doors(); this.reflow(); const load = this.load, extra = this.map.town ? this.open.filter(i => this.isOn(i)) : [], turn = extra.length && extra.length < this.open.length ? [...this.open, ...extra] : this.open, gates = turn.length;      // die eigenen Tore sind doppelt so oft dran wie die später geöffneten
     for (const g of WAVES[this.wave - 1].groups) {
-      const n = many ? LANE_SWARM(g.n) : g.n, k = g.n / n;                  // weniger Köpfe, dafür zäher und wertvoller
-      for (const gate of this.open) for (let i = 0; i < n; i++) this.queue.push({ at: (g.delay ?? 0) + i * g.gap * k, kind: g.kind, gate, gold: k });
+      const n = load > 1 ? LANE_SWARM(g.n) : g.n, all = n * load, laps = Math.ceil(all / gates);                  // weniger Köpfe, dafür zäher und wertvoller
+      for (let i = 0; i < all; i++) this.queue.push({ at: (g.delay ?? 0) + (Math.floor(i / gates) + (i % gates >= this.open.length ? 0.5 : 0)) * g.gap * (g.n / laps), kind: g.kind, gate: turn[(i + this.wave * +(all % gates > 0)) % gates], gold: g.n / n });
     }
     this.queue.sort((a, b) => a.at - b.at);
     for (const p of this.players) { p.ready = false; p.over = 0; }
@@ -312,7 +324,7 @@ export class Sim {
     const def = CREEPS[kind], hp = this.creepHp(kind) * worth, id = this.nextId++, G = this.map.gates[gate], ex = this.map.exit, one = this.map.gates.length === 1;
     const lane = def.fly ? [-2, 2, 0][id % 3] : 0, gx = G.cell % W, gy = (G.cell / W) | 0;
     this.creeps.push({
-      id, kind, x: gx + lane, y: gy + G.side, tx: def.fly ? (ex % W) + (one ? lane : lane * 0.4) : gx, ty: def.fly ? (ex / W) | 0 : gy, hp, max: hp, gate, out: one, gold: def.gold * worth / this.open.length,
+      id, kind, x: gx + lane, y: gy + G.side, tx: def.fly ? (ex % W) + (one ? lane : lane * 0.4) : gx, ty: def.fly ? (ex / W) | 0 : gy, hp, max: hp, gate, out: one, gold: def.gold * worth / this.load,
       armor: def.armor ? def.armor + ARMOR_GROWTH * (this.wave - 1) : 0, slow: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burner: null, frost: 0, iceT: 0, steady: 0,
     });
   }
@@ -343,7 +355,7 @@ export class Sim {
       if (this.wave >= WAVES.length) { this.phase = 'won'; return; }
       for (const p of this.players) p.gold += WAVE_GOLD(this.wave);
       for (const u of this.units.values()) { const h = UNITS[u.kind].harvest * u.level, p = this.players[u.owner]; if (h && p) p.gold += h; }
-      this.wave++; this.breakNo++; this.phase = 'build'; this.timer = BREAK;
+      this.wave++; this.breakNo++; this.phase = 'build'; this.timer = BREAK; this.warn();
     }
   }
 
@@ -612,7 +624,7 @@ const FINE = 13, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Ma
 const IDS = B * B;
 
 export interface Snapshot {
-  t: number; mp: number; ph: Phase; w: number; tm: number; lv: number; df: Difficulty; bv: number;
+  t: number; mp: number; ld: number; og: number; ph: Phase; w: number; tm: number; lv: number; df: Difficulty; bv: number;
   wl: string; un: string; en: string; cr: string; mi: string; sh: string; sq: number; ul: string; uq: number;
   p: [name: string, gold: number, ready: 0 | 1, online: 0 | 1, dmg: number, kills: number, race: number, over: number][];
   pg: [slot: number, cell: number, tick: number][];
@@ -640,7 +652,7 @@ export function encode(s: Sim): Snapshot {
   for (const q of s.shots) sh += put(q.from, 2) + put(q.to % IDS, 2);
   for (const q of s.casts) ul += put(q.cell, 2) + put(q.kind * 4 + q.level, 2) + put(q.pts.length / 2, 1) + Array.from({ length: q.pts.length / 2 }, (_, i) => putAt(q.pts[i * 2], q.pts[i * 2 + 1])).join('');
   return {
-    t: s.tick, mp: s.map.id, ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
+    t: s.tick, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
     p: s.players.map(p => [p.name, p.gold, p.ready ? 1 : 0, p.online ? 1 : 0, Math.round(p.dmg), p.kills, p.race, p.over]),
     pg: s.pings.filter(q => s.tick - q.tick < 60).map(q => [q.slot, q.cell, q.tick]),
   };

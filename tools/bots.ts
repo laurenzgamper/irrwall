@@ -79,8 +79,8 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
     // Wer etwas kann, spart auf teure Leute, statt alles sofort für billige auszugeben. Neulinge kaufen, was gerade geht.
     const left = budget - used, soon = st.sloppy < 0.5 && s.wave > 2 ? left + 26 * s.wave : left; if (left < 10) break;
     // Wer etwas kann, sieht auch die Wege der anderen: Im gemeinsamen Feld trifft eine Figur mehrere Bahnen.
-    const path = st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
-    const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy ? [...maze, ...ALL.filter(c => ledge(c) || (st.sloppy < 0.5 && m.gates.length > 1 && m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)))] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
+    const path = m.town ? [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])].flatMap(i => s.routes[i]) : st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
+    const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy && !(m.town && (s.open.length > s.players.length || s.nextDoor >= 0)) ? [...maze, ...ALL.filter(c => ledge(c) || (st.sloppy < 0.5 && m.gates.length > 1 && m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)))] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
     RACES[me.race].units.forEach((kind, hi) => {
       const like = pl.w[hi] * (rich && hi === 5 ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
       if (cost <= soon && !s.allowed(slot, kind)) {
@@ -133,11 +133,11 @@ function danger(s: Sim, ahead: number): number {
 }
 export interface Result { won: boolean; wave: number; lives: number; leaks: number[]; byKind: Record<string, number>; spentKind: Record<string, number>; secs: number; path: number; gold: number }
 export type Log = { tick: number; wave: number; slot: number; c: Command }[];
-export function play(style: Style, n: number, diff: Difficulty, seed: number, log?: Log): Result {
+export function play(style: Style, n: number, diff: Difficulty, seed: number, log?: Log, land = 0): Result {
   const s = new Sim(), rand = rng(seed);
   if (log) { const cmd = s.command.bind(s); s.command = (slot, c) => { const no = cmd(slot, c); if (!no) log.push({ tick: s.tick, wave: s.wave, slot, c }); return no; }; }
   for (let i = 0; i < n; i++) { s.join('Bot' + i); s.command(i, { k: 'race', r: style.race ?? (seed + i) % 4 }); }
-  s.command(0, { k: 'start', diff });
+  if (land) s.command(0, { k: 'map', m: land }); s.command(0, { k: 'start', diff });
   let planned = 0, late = 0;
   while (s.running) {
     if (s.phase === 'build' && planned !== s.wave) {

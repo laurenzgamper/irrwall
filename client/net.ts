@@ -82,7 +82,7 @@ export async function room(api: RoomApi, name: string, code: string, create: boo
           else { const pl = sim.join(str(p.presence.n)); if (!pl) continue; seats.set(p.peer, { slot: pl.slot, seq: 0, id }); }
         }
         const seat = seats.get(p.peer)!, list = Array.isArray(p.presence.c) ? (p.presence.c as Sent[]) : [];
-        for (const it of list) { if (!Array.isArray(it) || typeof it[0] !== 'number' || it[0] <= seat.seq || !it[1]) continue; seat.seq = it[0]; if (it[1].k !== 'start' && it[1].k !== 'again') sim.command(seat.slot, it[1]); }
+        for (const it of list) { if (!Array.isArray(it) || typeof it[0] !== 'number' || it[0] <= seat.seq || !it[1]) continue; seat.seq = it[0]; if (!['start', 'again', 'map'].includes(it[1].k)) sim.command(seat.slot, it[1]); }
       }
       for (const [peer, seat] of seats) if (!here.has(peer)) { sim.leave(seat.slot); seats.delete(peer); if (sim.phase === 'lobby') for (const q of seats.values()) if (q.slot > seat.slot) q.slot--; }
     }, () => s.onStatus('Der Raum ist nicht mehr erreichbar.', true));

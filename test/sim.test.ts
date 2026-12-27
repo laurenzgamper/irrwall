@@ -1,7 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
-import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD } from '../shared/config.ts';
-import { W, H, MAPS, SHARED, mayBuild, solo } from '../shared/maps.ts';
+import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY } from '../shared/config.ts';
+import type { CreepKind } from '../shared/config.ts';
+import { W, H, MAPS, SHARED, TOWN, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
 import { play, STYLES, rng } from '../tools/bots.ts';
 /** Feld der Einzelkarte, zeilenweise gezählt. */
@@ -32,7 +33,7 @@ test('Gold wird nie negativ, Verkauf in der Baupause erstattet alles', () => {
 });
 test('Unsinnige Befehle ändern nichts', () => {
   const s = crowd(2), before = JSON.stringify(encode(s));
-  for (const c of [{ k: 'build', cell: -1, kind: 'coal' }, { k: 'build', cell: 1.5, kind: 'coal' }, { k: 'build', cell: f(60), kind: 'star' }, { k: 'move', cell: f(60), to: f(61) }, { k: 'race', r: 2 }, { k: 'ult', cell: f(60) }, { k: 'build', cell: f(60), kind: 'x' }, { k: 'build', cell: MAPS[1].gates[0].cell, kind: 'wall' }, { k: 'gift', to: 9 }, { k: 'up', cell: f(3) }, { k: 'sell' }, { k: 'zzz' }, { k: 'ping', cell: 1e9 }, { k: 'gift', to: 'length' }, { k: 'build', cell: f(60), kind: 'toString' }, { k: 'build', cell: f(60), kind: '__proto__' }, { k: 'move', cell: '60', to: null }, {}] as never[]) s.command(0, c);
+  for (const c of [{ k: 'build', cell: -1, kind: 'coal' }, { k: 'build', cell: 1.5, kind: 'coal' }, { k: 'build', cell: f(60), kind: 'star' }, { k: 'move', cell: f(60), to: f(61) }, { k: 'race', r: 2 }, { k: 'map', m: 1 }, { k: 'ult', cell: f(60) }, { k: 'build', cell: f(60), kind: 'x' }, { k: 'build', cell: MAPS[1].gates[0].cell, kind: 'wall' }, { k: 'gift', to: 9 }, { k: 'up', cell: f(3) }, { k: 'sell' }, { k: 'zzz' }, { k: 'ping', cell: 1e9 }, { k: 'gift', to: 'length' }, { k: 'build', cell: f(60), kind: 'toString' }, { k: 'build', cell: f(60), kind: '__proto__' }, { k: 'move', cell: '60', to: null }, {}] as never[]) s.command(0, c);
   s.command(7, { k: 'ready' }); assert.equal(JSON.stringify(encode(s)), before);
 });
 test('Unsinnige Völkerwahl wird abgelehnt', () => { const s = new Sim(); s.join('A'); for (const r of ['length', -1, 9, 1.5, null]) s.command(0, { k: 'race', r } as never); assert.equal(s.players[0].race, 0); s.command(0, { k: 'race', r: 3 }); assert.equal(s.players[0].race, 3); });
@@ -122,4 +123,22 @@ test('Felsvorsprung: Leute dürfen hinauf und sehen weiter, Palisaden nicht, der
 });
 test('Jede Figur hat drei gesprochene Sprüche, jede Spezialattacke einen Ruf', async () => {
   for (let r = 0; r < 4; r++) { const { plan, ton } = await import(`../client/stimmen/${r}.ts`) as { plan: Record<string, [number, number]>; ton: string }; assert.ok(ton.length > 1e5); for (const k of RACES[r].units) { for (let i = 0; i < VOICES[k].length; i++) assert.ok(plan[k + i]?.[1] > 0.2, `${k}: Spruch ${i + 1} fehlt, npm run stimmen`); if (UNITS[k].ult.hits) assert.ok(plan['ult-' + k], `${k}: Ruf fehlt`); } }
+});
+
+test('Winterthur: jedes Tor führt zur Altstadt, Furten bremsen und bleiben frei', () => {
+  const m = MAPS[TOWN]; assert.equal(m.gates.length, 6); assert.equal(m.town!.gates.length, 6); assert.equal(new Set(m.town!.gates).size, 6);
+  m.gates.forEach((g, i) => { const w = pathCells(m.base, m, i); assert.equal(w[0], g.cell); assert.equal(w.at(-1), m.exit, m.town!.gates[i]); });
+  const ford = m.mud.reduce((a, v, c) => a + +(v && m.keep[c] && !m.base[c]), 0); assert.ok(ford > 20); const s = new Sim(); s.join('A'); s.command(0, { k: 'map', m: 1 }); s.command(0, { k: 'start', diff: 1 }); s.players[0].gold = 999;
+  const wet = m.mud.findIndex((v, c) => !!v && !!m.keep[c]); assert.notEqual(s.command(0, { k: 'build', cell: wet, kind: 'wall' }), ''); assert.equal(encode(s).mp, TOWN); assert.equal(encode(s).ld, 1);
+});
+test('Winterthur: später gehen weitere Tore auf, die Menge der Gegner und das Gold bleiben gleich', () => {
+  for (const n of [1, 3, 8]) {
+    const s = new Sim(); for (let i = 0; i < n; i++) s.join('P' + i); s.command(0, { k: 'map', m: 1 }); s.command(0, { k: 'start', diff: 1 }); const own = Math.min(6, n); assert.equal(s.open.length, own);
+    for (const wave of [1, TOWN_EVERY + 1, 11, WAVES.length]) {
+      s.wave = wave; s.phase = 'build'; s.timer = 0; s.creeps = []; s.step(); const extra = Math.floor((wave - 1) / TOWN_EVERY); assert.equal(s.open.length, Math.min(6, own + extra), `${n} Leute, Welle ${wave}`);
+      const q = (s as unknown as { queue: { kind: CreepKind; gate: number; gold: number }[] }).queue, all = q.reduce((a, e) => a + e.gold, 0) + s.creeps.length * 0, want = WAVES[wave - 1].groups.reduce((a, g) => a + g.n, 0) * n; assert.ok(Math.abs(all + s.creeps.length - want) <= want * 0.02 + 1.5, `${all} statt ${want}`);
+      assert.deepEqual([...new Set(q.map(e => e.gate))].sort(), q.length > 12 ? [...s.open].sort() : [...new Set(q.map(e => e.gate))].sort());
+    }
+  }
+  assert.deepEqual(laterGates(MAPS[TOWN], [0]).slice(0, 2).map(i => MAPS[TOWN].gates[i].side), [-1, -1]);       // zuerst auf der Seite, die schon jemand hütet
 });

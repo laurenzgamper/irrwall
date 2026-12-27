@@ -20,10 +20,14 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S13 | Wer auf einem Felsvorsprung steht, trifft härter und schiesst weiter. Das Spiel zeigt den Vorteil schon beim Zielen. | Test «Felsvorsprung» |
 | S15 | Das gemeinsame Feld hat Gelände: vier Felsen zum Besetzen, Sümpfe, die alle zu Fuss bremsen. | Test «Sumpf» |
 | S16 | Teure Leute sind ihr Geld wert: Magier und Könige machen pro Gold mehr Schaden als Bauern, Ritter werfen kleine Gegner zurück. | Balance-Bots, Test «Sumpf» |
+| S17 | In der Wartehalle wählt der Gastgeber die Karte: Lichtung oder Winterthur. | Test «Winterthur» |
+| S18 | Winterthur ist schematisch, aber richtig ausgerichtet: Norden ist oben, Stadtteile und Wahrzeichen liegen von der Altstadt aus gesehen in der echten Himmelsrichtung. Es gibt immer sechs Tore. Offen sind die der Mitspielenden, alle fünf Wellen kommt eines dazu. Eine Welle vorher sagt das Spiel an, woher, und die Stadt zahlt allen Gold. | Test «Winterthur» |
 | S14 | Spezialattacken wenden einen Kampf, gewinnen ihn aber nicht allein. | Balance-Bots |
 | S12 | Niemand kann Gegner dauerhaft festhalten. Nach jeder Betäubung sind sie kurz dagegen gefeit. | Test «festhalten» |
 
 Zielwerte der Bots auf «Normal»: enges Labyrinth 90 bis 100 % Siege, geübt nach Gefühl 50 bis 75 %, Neulinge mit halbem Labyrinth 65 bis 95 %, ganz ohne Labyrinth höchstens 25 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
+
+Auf der Karte Winterthur gilt das nur zum Teil: Ab dem zweiten Tor nützt ein Labyrinth in der eigenen Bahn weniger, dafür zählt die Verteidigung vor der Altstadt. Bots ohne Labyrinth gewinnen dort allein in rund drei von vier Partien, Bots mit Labyrinth in der eigenen Bahn selten.
 
 Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, Könige rund 2. Sonst lohnt es sich, nur Bauern aufzustellen.
 

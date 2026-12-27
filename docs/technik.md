@@ -27,7 +27,9 @@ Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67
 
 `MAPS[n]` ist die Karte für n Personen. `Sim.lay` legt sie beim Start aus, `Board.lay` baut dazu die Landschaft. Wer bauen darf, entscheidet allein `mayBuild`. Server, Oberfläche und Bots benutzen dieselbe Funktion.
 
-Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Karte, Kamera, Bots und Tests richten sich danach. Danach die Balance prüfen: `LANE_HP` in `config.ts` gleicht aus, wie zäh Gegner je nach Zahl der Bahnen sind.
+`MAPS[TOWN]` ist Winterthur. Karten nach echten Orten tragen zusätzlich `town`: Namen der Tore, Hügel, Bäche. Den Grundriss ringsum (Strassen, Parzellen, Hügel) rechnet `client/gfx/city.ts` aus, die Bauten stehen in `client/gfx/town.ts`, aufgestellt werden sie in `settle` (`world.ts`). Die vielen Häuser sind Instanzen von vierzehn Formen. Wer die Karte wählt, schickt den Befehl `map`, das Feld `ld` im Spielstand sagt es allen, `og` nennt die offenen Tore.
+
+Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Karte, Kamera, Bots und Tests richten sich danach. Danach die Balance prüfen: `LANE_HP` in `config.ts` gleicht aus, wie zäh Gegner je nach Zahl der Bahnen sind, `TOWN_HP` gilt für die Stadt.
 
 ## Leistung
 

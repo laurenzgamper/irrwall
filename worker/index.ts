@@ -43,7 +43,7 @@ export class GameRoom extends DurableObject<Env> {
     if (m.a === 'join' && c.slot < 0) return this.seat(c, String(m.name ?? '').trim().slice(0, 12) || 'Gast', String(m.pid ?? '').slice(0, 40));
     if (m.a !== 'cmd' || c.slot < 0 || !m.c || typeof m.c !== 'object') return;
     this.idleSince = Date.now();
-    if ((m.c.k === 'start' || m.c.k === 'again') && c.slot !== this.hostSlot()) return;
+    if ((m.c.k === 'start' || m.c.k === 'again' || m.c.k === 'map') && c.slot !== this.hostSlot()) return;
     const before = this.sim.phase;
     try { this.sim.command(c.slot, m.c); } catch (e) { console.error('Befehl abgelehnt', e); return; }
     if (before !== this.sim.phase && this.sim.phase === 'lobby') this.reseat();
