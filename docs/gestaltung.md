@@ -21,7 +21,7 @@ Die Formensprache steckt in den Grundkörpern `ball`, `cyl`, `cone`, `box` und `
 
 ## Ränge
 
-Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 2,5. Jede Stufe macht grösser und fügt etwas Sichtbares hinzu, nie nur Zahlen.
+Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,5. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
 
 | Rang | Aufgabe | Effekte |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 | Eigenart | was nur dieses Volk kann | je nach Gerät |
 | Magier | Kontrolle, Ketten | Licht, ab Stufe 3 Spezialattacke |
 | Haus | verstärkt Nachbarn | leiser Runenkreis |
-| König | Höhepunkt | völlig übertrieben: Himmel wird dunkel, Boden bricht auf, Gegner fliegen |
+| König | Höhepunkt | völlig übertrieben: Boden bricht auf, Gegner fliegen |
 
 Übertreiben ist den Mächtigen vorbehalten. Wenn schon der Bauer den Bildschirm füllt, bleibt für den König nichts übrig.
 
@@ -41,7 +41,7 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 - Zum Start zeigt die Kamera das ganze Land und gleitet dann zur eigenen Bahn.
 - Sümpfe sind ausgefranste Tümpel mit Moos, Schlamm und Wasserlinsen, nie Rechtecke.
 - Zwischen zwei Bahnen liegt ein Felsgrat, drei Felder breit und niedrig genug, dass er niemanden verdeckt.
-- Fahnen und gestrichelte Linien in der Farbe der Person zeigen, wo eine Bahn aufhört. Das Raster erscheint nur dort, wo man bauen darf.
+- Fahnen und gestrichelte Linien in der Farbe der Person zeigen, wo eine Bahn aufhört. Das Raster erscheint nur dort, wo man bauen darf. Wer etwas in der Hand hält, sieht freie Felder hell: Wiese grün, Sumpf kräftiger, Felsvorsprünge golden.
 - Winterthur ist eine ganze Stadt. Rund um die Baufelder stehen dichte Quartiere mit Strassen, dazu Wahrzeichen mit Ortsschild. Wald gibt es nur auf den Hügeln. Die Baufelder bleiben frei, gemalte Gärten und Pflaster stören niemanden.
 - Wahrzeichen sind vereinfacht nachgebaut, ohne Logos und Firmennamen.
 - Die Quelle steht immer frei. Auf ihr und direkt daneben baut niemand.
@@ -58,8 +58,8 @@ Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, h
 
 ## Licht und Lesbarkeit
 
-- Bei Spezialattacken sinkt das Tageslicht auf 30 %. So bleiben die Farben satt und überstrahlen nicht zu Weiss.
-- Blitze über den ganzen Bildschirm höchstens alle 0,45 Sekunden und nie stärker als 34 %. Wer im System weniger Bewegung wünscht, bekommt keine Blitze und kaum Wackeln.
+- Das Tageslicht bleibt immer gleich hell, auch bei Spezialattacken. Die Kamera wackelt nie.
+- Blitze über den ganzen Bildschirm höchstens alle 1,2 Sekunden und nie stärker als 12 %. Wer im System weniger Bewegung wünscht, bekommt keine.
 - Der Umhang und der Ring am Boden tragen die Farbe der Spielerin.
 
 ## Klang

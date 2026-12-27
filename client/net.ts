@@ -91,7 +91,7 @@ export async function room(api: RoomApi, name: string, code: string, create: boo
       const snap = encode(sim); s.onSnap(snap);
       if (++n % 3) return; const k = Object.fromEntries([...seats].map(([p, q]) => [p, [q.slot, q.seq]]));
       // Der Raum trägt 4 KB. Wird es enger, gehen die Teile des Spielstands reihum hinaus.
-const list = parcels(snap, 3900 - JSON.stringify({ h: 1, k }).length), out = list[(n / 3) % list.length];
+      const list = parcels(snap, 3900 - JSON.stringify({ h: 1, k }).length), out = list[(n / 3) % list.length];
       r.presence({ h: 1, s: out, k }).catch(noop);
     }, () => 1);
     s.leave = () => { off(); loop.stop(); r.leave().catch(noop); }; (s as { sim?: Sim }).sim = sim;
@@ -107,7 +107,7 @@ const list = parcels(snap, 3900 - JSON.stringify({ h: 1, k }).length), out = lis
     seen = true; clearTimeout(lost); lost = undefined;
     const ack = me && (h.presence.k as Record<string, [number, number]> | undefined)?.[me.peer];
     if (ack) { s.slot = ack[0]; const left = open.filter(o => o[0] > ack[1]); if (left.length !== open.length) { open = left; push(); } }
-    const part = h.presence.s as Partial<Snapshot> | undefined; if (!part) return; const snap = (last = { ...last, ...part } as Snapshot);
+    const part = h.presence.s as Partial<Snapshot> | undefined; if (!part) return; const snap = (last = { ...last, ...part } as Snapshot); if (snap.ph !== 'won' && snap.ph !== 'lost') delete snap.st;
     if (s.slot < 0 && snap.p.length >= MAX_PLAYERS && ++full > 25) return s.onStatus('Dieser Raum ist voll.', true);
     if (s.slot >= 0) s.onSnap(snap);
   }, () => s.onStatus('Der Raum ist nicht mehr erreichbar.', true));

@@ -1,8 +1,8 @@
 // Die Spielregeln. Keine Grafik, kein Netzwerk, kein Zufall: dieselbe Datei läuft
 // auf dem Cloudflare-Server, im Browser (Einzelspiel) und in den Balance-Bots.
 import {
-  W, H, TICK, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, GIFT, FIRST_BREAK, BREAK,
-  UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, ARMOR_GROWTH, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
+  W, H, TICK, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, FIRST_BREAK, BREAK, HURRY,
+  UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, EARLY, ARMOR_GROWTH, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
   MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_AURA, KING_CAP, KING_AURA, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME, BLAST, GROWTH, FREEZE, RISE,
 } from './config.ts';
 import { MAPS, TOWN, laterGates, mayBuild } from './maps.ts';
@@ -11,11 +11,15 @@ import type { UnitKind, CreepKind, Difficulty, UnitDef, Aura } from './config.ts
 
 export type Phase = 'lobby' | 'build' | 'wave' | 'won' | 'lost';
 
-export interface Player { slot: number; name: string; gold: number; ready: boolean; online: boolean; dmg: number; kills: number; race: number; souls: number; over: number }
+export interface Player { slot: number; name: string; gold: number; ready: boolean; online: boolean; dmg: number; kills: number; race: number; souls: number; over: number; log: Log }
+/** Was eine Person in der Partie getan hat, für die Auswertung am Schluss. */
+export interface Log { spent: number; given: number; got: number; folk: number; walls: number; ups: number; ults: number; over: number; best: Hero | null; ranks: number[] }
+export interface Hero { kind: UnitKind; who: number; level: number; dmg: number }
+const blank = (): Log => ({ spent: 0, given: 0, got: 0, folk: 0, walls: 0, ups: 0, ults: 0, over: 0, best: null, ranks: [0, 0, 0, 0, 0, 0, 0] });
 /** `energy` läuft von 0 bis 1; `full` zählt die Sekunden, seit die Spezialattacke bereit ist. */
 export interface Unit { cell: number; kind: UnitKind; level: number; owner: number; cd: number; spent: number; born: number; dmg: number; onWall: boolean; energy: number; full: number; want: boolean; buff: Aura; who: number }
 export interface Creep {
-  id: number; kind: CreepKind; x: number; y: number; tx: number; ty: number;
+  id: number; kind: CreepKind; x: number; y: number; tx: number; ty: number; leg: number;             // leg: 1 heisst, wer fliegt, folgt noch der Bahn
   hp: number; max: number; armor: number; slow: number; slowT: number; gate: number; out: boolean; gold: number;   // out: ist aus seiner Bahn herausgekommen
   stunT: number; burn: number; burnT: number; burner: Unit | null; frost: number; iceT: number; steady: number;
 }
@@ -34,7 +38,7 @@ export type Command =
   | { k: 'ult'; cell?: number }
   | { k: 'race'; r: number }
   | { k: 'ready' }
-  | { k: 'gift'; to: number }
+  | { k: 'gift'; to: number; n: number }
   | { k: 'ping'; cell: number }
   | { k: 'map'; m: number }
   | { k: 'start'; diff: Difficulty }
@@ -86,6 +90,12 @@ export function pathCells(blocked: Uint8Array, m: GameMap, gate = 0, d = flow(bl
   return out;
 }
 
+/** Führen zwei Brücken zur Mitte, muss jede Seite über ihre eigene hineinkommen. Sonst liesse sich ein Stadttor einfach zumauern. */
+export function bridgeShut(m: GameMap, blocked: Uint8Array): boolean {
+  if (m.sides.length < 2) return false;
+  return m.sides.some((side, i) => { const b = blocked.slice(); m.bridges.forEach(([c0, r0, c1, r1], k) => { if (k !== i) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) b[c + r * W] = 1; }); const d = flow(b, [m.exit]); return m.gates.some(g => g.side === side && d[g.cell] >= FAR); });
+}
+
 export const unitCost = (kind: UnitKind) => UNITS[kind].cost;
 export const upgradeCost = (kind: UnitKind, level: number) =>
   kind === 'wall' || level >= MAX_LEVEL ? 0 : Math.round(UNITS[kind].cost * UP_COST[level]);
@@ -109,7 +119,7 @@ export function buffsAt(cell: number, units: Iterable<{ cell: number; kind: Unit
   return out;
 }
 
-export type Refusal = '' | 'gold' | 'occupied' | 'path' | 'creep' | 'phase' | 'king' | 'race' | 'zone';
+export type Refusal = '' | 'gold' | 'occupied' | 'path' | 'bridge' | 'creep' | 'phase' | 'king' | 'race' | 'zone';
 
 export class Sim {
   phase: Phase = 'lobby';
@@ -158,7 +168,7 @@ export class Sim {
     const gone = this.players.find(p => !p.online && p.name === name);
     if (gone) { gone.online = true; return gone; }
     if (this.players.length >= MAX_PLAYERS) return null;
-    const p: Player = { slot: this.players.length, name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: this.freeRace(), souls: 0, over: 0 };
+    const p: Player = { slot: this.players.length, name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: this.freeRace(), souls: 0, over: 0, log: blank() };
     if (this.phase === 'build' || this.phase === 'wave') p.gold += Math.round(60 * (this.wave - 1));
     this.players.push(p);
     return p;
@@ -184,14 +194,14 @@ export class Sim {
       case 'map': if (this.phase === 'lobby') this.site = c.m === 1 ? 1 : 0; return '';
       case 'start': if (this.phase === 'lobby') { this.diff = c.diff === 0 || c.diff === 2 ? c.diff : 1; this.begin(); } return '';
       case 'again': if (this.phase === 'won' || this.phase === 'lost') this.reset(); return '';
-      case 'ready': if (this.phase === 'build') p.ready = !p.ready; return '';
+      case 'ready': if (this.running) p.ready = !p.ready; return '';
       case 'ping':
         if (valid(c.cell)) { this.pings = this.pings.filter(q => this.tick - q.tick < 60 && q.slot !== slot); this.pings.push({ slot, cell: c.cell, tick: this.tick }); }
         return '';
       case 'gift': {
         const q = this.players[c.to];
-        if (!q || q === p || p.gold < GIFT || !this.running) return 'gold';
-        p.gold -= GIFT; q.gold += GIFT; return '';
+        if (!q || q === p || !(c.n > 0) || p.gold < c.n || !this.running) return 'gold';
+        p.gold -= c.n; q.gold += c.n; p.log.given += c.n; q.log.got += c.n; return '';
       }
       case 'build': return this.build(p, c.cell, c.kind);
       case 'up': return this.upgrade(p, c.cell);
@@ -221,9 +231,9 @@ export class Sim {
       if (cellAt(c.x, c.y) === cell || c.tx + c.ty * W === cell) return 'creep';
     }
     this.blocked[cell] = 1;
-    const d = flow(this.blocked, [this.map.exit]);
+    const d = flow(this.blocked, [this.map.exit]), shut = bridgeShut(this.map, this.blocked);
     this.blocked[cell] = 0;
-    for (const g of this.map.gates) if (d[g.cell] >= FAR) return 'path';
+    for (const g of this.map.gates) if (d[g.cell] >= FAR) return 'path'; if (shut) return 'bridge';
     for (const c of this.creeps) if (!CREEPS[c.kind].fly && c.tx >= 0 && c.ty >= 0 && c.ty < H && d[c.tx + c.ty * W] >= FAR) return 'path';
     return '';
   }
@@ -239,7 +249,7 @@ export class Sim {
     if (no) return no;
     const old = this.units.get(cell);
     const cost = UNITS[kind].cost;
-    p.gold -= cost;
+    p.gold -= cost; p.log.spent += cost; if (kind === 'wall') p.log.walls++; else p.log.folk++;
     this.units.set(cell, { cell, kind, level: 1, owner: p.slot, cd: 0.3, spent: cost, born: this.breakNo, dmg: 0, onWall: !!old, energy: 0, full: 0, want: false, buff: NO_AURA, who: this.nextId++ % 8 });
     this.rewire(cell, 1);
     return '';
@@ -271,7 +281,7 @@ export class Sim {
     if (!this.running || !t || t.kind === 'wall' || t.level >= MAX_LEVEL) return 'occupied';
     const cost = upgradeCost(t.kind, t.level);
     if (p.gold < cost) return 'gold';
-    p.gold -= cost; t.spent += cost; t.level++;
+    p.gold -= cost; p.log.spent += cost; p.log.ups++; t.spent += cost; t.level++;
     this.buildVersion++; this.crown();
     return '';
   }
@@ -282,10 +292,15 @@ export class Sim {
     const t = this.units.get(cell);
     if (!this.running || !t) return 'occupied';
     if (t.owner !== p.slot && this.players[t.owner]?.online) return 'occupied';
-    p.gold += this.sellValue(t);
+    const back = this.sellValue(t); p.gold += back; p.log.spent -= back; this.rate(t);
     this.vacate(t);
     return '';
   }
+
+  /** Merkt sich die stärkste Figur einer Person. */
+  private rate(t: Unit) { const p = this.players[t.owner]; if (p && t.kind !== 'wall' && t.dmg > (p.log.best?.dmg ?? 0)) p.log.best = { kind: t.kind, who: t.who, level: t.level, dmg: Math.round(t.dmg) }; }
+  /** So viele Sekunden wurde gespielt. */
+  time = 0;
 
   // ---------- Ablauf ----------
   private begin() { this.wave = 1; this.lay(this.site ? TOWN : Math.min(MAX_PLAYERS, this.players.length)); this.warn(); this.phase = 'build'; this.timer = FIRST_BREAK; this.breakNo = 1; }
@@ -304,11 +319,11 @@ export class Sim {
     const keep = this.players.filter(p => p.online);
     const fresh = new Sim();
     Object.assign(this, fresh, { site: this.site, tick: this.tick, buildVersion: this.buildVersion + 1, shotSeq: this.shotSeq, castSeq: this.castSeq });
-    keep.forEach((p, i) => this.players.push({ slot: i, name: p.name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: p.race, souls: 0, over: 0 }));
+    keep.forEach((p, i) => this.players.push({ slot: i, name: p.name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: p.race, souls: 0, over: 0, log: blank() }));
   }
   /** Lebenspunkte eines Gegners in dieser Welle, mit Schwierigkeit und Spielerzahl. */
   creepHp(kind: CreepKind) {
-    return CREEPS[kind].hp * Math.pow(HP_GROWTH, this.wave - 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
+    return CREEPS[kind].hp * Math.pow(HP_GROWTH, this.wave - 1) * (EARLY[this.wave - 1] ?? 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
   }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = [];
@@ -322,19 +337,20 @@ export class Sim {
   }
   private spawn(kind: CreepKind, gate = 0, worth = 1) {
     const def = CREEPS[kind], hp = this.creepHp(kind) * worth, id = this.nextId++, G = this.map.gates[gate], ex = this.map.exit, one = this.map.gates.length === 1;
+    // Wer fliegt, folgt zuerst der Bahn bis ans Ende und dreht erst dort zur Mitte ab.
     const lane = def.fly ? [-2, 2, 0][id % 3] : 0, gx = G.cell % W, gy = (G.cell / W) | 0;
     this.creeps.push({
-      id, kind, x: gx + lane, y: gy + G.side, tx: def.fly ? (ex % W) + (one ? lane : lane * 0.4) : gx, ty: def.fly ? (ex / W) | 0 : gy, hp, max: hp, gate, out: one, gold: def.gold * worth / this.load,
+      id, kind, x: gx + lane, y: gy + G.side, tx: gx + lane, ty: def.fly ? (G.side < 0 ? G.rect[3] : G.rect[1]) : gy, leg: def.fly ? 1 : 0, hp, max: hp, gate, out: one, gold: def.gold * worth / this.load,
       armor: def.armor ? def.armor + ARMOR_GROWTH * (this.wave - 1) : 0, slow: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burner: null, frost: 0, iceT: 0, steady: 0,
     });
   }
 
   step() {
-    this.tick++;
+    this.tick++; if (this.running) this.time += TICK;
     if (this.phase === 'build') {
       this.timer -= TICK;
       const on = this.players.filter(p => p.online);
-      const all = on.length > 0 && on.every(p => p.ready);
+      const ready = on.filter(p => p.ready).length, all = on.length > 0 && ready === on.length; if (ready * 2 > on.length) this.timer = Math.min(this.timer, HURRY);
       if (all) { const bonus = Math.floor(Math.max(0, this.timer) / 4); for (const p of on) p.gold += bonus; }
       if (all || this.timer <= 0) this.startWave();
       return;
@@ -349,10 +365,10 @@ export class Sim {
     this.fire();
     this.land();
     this.landUlts();
-    if (this.lives <= 0) { this.lives = 0; this.phase = 'lost'; return; }
+    if (this.lives <= 0) { this.lives = 0; this.phase = 'lost'; for (const u of this.units.values()) this.rate(u); return; }
     if (!this.queue.length && !this.creeps.length) {
       this.hits = []; this.blows = []; this.bangs = []; this.minions = [];
-      if (this.wave >= WAVES.length) { this.phase = 'won'; return; }
+      if (this.wave >= WAVES.length) { this.phase = 'won'; for (const u of this.units.values()) this.rate(u); return; }
       for (const p of this.players) p.gold += WAVE_GOLD(this.wave);
       for (const u of this.units.values()) { const h = UNITS[u.kind].harvest * u.level, p = this.players[u.owner]; if (h && p) p.gold += h; }
       this.wave++; this.breakNo++; this.phase = 'build'; this.timer = BREAK; this.warn();
@@ -369,7 +385,7 @@ export class Sim {
       if (c.steady > 0) c.steady -= TICK;
       let go = def.speed * (1 - c.slow) * TICK * (!def.fly && this.map.mud[cellAt(c.x, c.y)] ? 1 - MUD : 1);
       if (def.fly) {
-        const dx = c.tx - c.x, dy = c.ty - c.y, l = Math.hypot(dx, dy); if (l <= go) { this.leak(c); leaked = true; continue; }
+        const dx = c.tx - c.x, dy = c.ty - c.y, l = Math.hypot(dx, dy); if (l <= go) { if (c.leg) { const ex = this.map.exit, lane = c.tx - (this.map.gates[c.gate].cell % W); c.leg = 0; c.tx = (ex % W) + (this.map.gates.length === 1 ? lane : lane * 0.4); c.ty = (ex / W) | 0; } else { this.leak(c); leaked = true; } continue; }
         c.x += (dx / l) * go; c.y += (dy / l) * go; if (!c.out) this.escape(c); continue;
       }
       while (go > 0) {
@@ -387,11 +403,11 @@ export class Sim {
     if (leaked) this.creeps = this.creeps.filter(c => c.hp > 0);
   }
   /** Zählt, wie viele Gegner aus einer Bahn ins gemeinsame Feld gelangen. */
-  private escape(c: Creep) { const x = Math.round(c.x), y = Math.round(c.y); if (x < 0 || y < 0 || x >= W || y >= H || this.map.zone[x + y * W] !== -1) return; c.out = true; const p = this.players[c.gate]; if (p) p.over++; }
+  private escape(c: Creep) { const x = Math.round(c.x), y = Math.round(c.y); if (x < 0 || y < 0 || x >= W || y >= H || this.map.zone[x + y * W] !== -1) return; c.out = true; const p = this.players[c.gate]; if (p) { p.over++; p.log.over++; } }
   private leak(c: Creep) { this.lives -= CREEPS[c.kind].lives; this.leaks[this.wave] = (this.leaks[this.wave] ?? 0) + CREEPS[c.kind].lives; c.hp = 0; }
   /** Restweg bis zum Brunnen. Alle zielen auf den Gegner, der am weitesten ist. */
   private remaining(c: Creep) {
-    if (CREEPS[c.kind].fly) return Math.hypot(c.tx - c.x, c.ty - c.y);
+    if (CREEPS[c.kind].fly) return Math.hypot(c.tx - c.x, c.ty - c.y) + (c.leg ? Math.hypot(c.tx - (this.map.exit % W), c.ty - ((this.map.exit / W) | 0)) : 0);
     return this.dist[c.tx + c.ty * W] + Math.abs(c.tx - c.x) + Math.abs(c.ty - c.y);
   }
 
@@ -451,7 +467,7 @@ export class Sim {
       const end = Math.min(route.length - 1, Math.max(at + 1, ult.hits - 1));
       for (let i = 0; i < ult.hits; i++) { const c = route[Math.max(0, end - i)]; pts.push(c % W, (c / W) | 0); }
     } else pts = [u.cell % W, (u.cell / W) | 0];
-    u.energy = 0; u.full = 0; u.want = false; u.cd = Math.max(u.cd, ult.delay);
+    { const p = this.players[u.owner]; if (p) p.log.ults++; } u.energy = 0; u.full = 0; u.want = false; u.cd = Math.max(u.cd, ult.delay);
     for (let i = 0; i < ult.hits; i++) this.blows.push({ at: this.tick + Math.round((ult.delay + i * ult.every) / TICK), i, unit: u, level: u.level, pts });
     this.casts.push({ seq: ++this.castSeq, cell: u.cell, kind: UNIT_KINDS.indexOf(u.kind), level: u.level, tick: this.tick, pts });
     return true;
@@ -594,7 +610,7 @@ export class Sim {
     const dealt = Math.min(c.hp, raw);
     c.hp -= dealt; t.dmg += dealt;
     const p = this.players[t.owner];
-    if (p) p.dmg += dealt;
+    if (p) { p.dmg += dealt; p.log.ranks[UNITS[t.kind].rank] += dealt; }
     if (c.hp > 0.01) return false;
     c.hp = 0;
     if (p) p.kills++;
@@ -628,6 +644,8 @@ export interface Snapshot {
   wl: string; un: string; en: string; cr: string; mi: string; sh: string; sq: number; ul: string; uq: number;
   p: [name: string, gold: number, ready: 0 | 1, online: 0 | 1, dmg: number, kills: number, race: number, over: number][];
   pg: [slot: number, cell: number, tick: number][];
+  /** Auswertung, nur am Schluss der Partie: Sekunden, verlorene Leben je Welle und je Person ihr Tun. */
+  st?: { t: number; lk: number[]; p: Log[] };
 }
 export interface UnitView { cell: number; kind: UnitKind; level: number; owner: number; fresh: boolean; energy: number; grown: number; who: number }
 export interface MinionView { id: number; x: number; y: number }
@@ -655,12 +673,13 @@ export function encode(s: Sim): Snapshot {
     t: s.tick, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
     p: s.players.map(p => [p.name, p.gold, p.ready ? 1 : 0, p.online ? 1 : 0, Math.round(p.dmg), p.kills, p.race, p.over]),
     pg: s.pings.filter(q => s.tick - q.tick < 60).map(q => [q.slot, q.cell, q.tick]),
+    ...(s.phase === 'won' || s.phase === 'lost' ? { st: { t: Math.round(s.time), lk: Array.from({ length: s.wave }, (_, i) => s.leaks[i + 1] ?? 0), p: s.players.map(p => ({ ...p.log, ranks: p.log.ranks.map(Math.round) })) } } : {}),
   };
 }
 /** Teilt einen Spielstand in Pakete auf, die höchstens `room` Zeichen lang sind. Jedes trägt die wichtigsten Werte, der Empfänger behält den Rest vom letzten Mal. */
 export function parcels(s: Snapshot, room: number): Partial<Snapshot>[] {
-  const { un, en, wl, cr, mi, sh, sq, ul, uq, ...head } = s, base = JSON.stringify(head).length, out: { o: Partial<Snapshot>; n: number }[] = [];
-  for (const q of [{ un, en }, { cr }, { wl }, { mi }, { sh, sq }, { ul, uq }] as Partial<Snapshot>[]) { const n = JSON.stringify(q).length, into = out.find(x => x.n + n <= room); if (into) { Object.assign(into.o, q); into.n += n; } else out.push({ o: { ...head, ...q }, n: base + n }); }
+  const { un, en, wl, cr, mi, sh, sq, ul, uq, st, ...head } = s, base = JSON.stringify(head).length, out: { o: Partial<Snapshot>; n: number }[] = [];
+  for (const q of [{ un, en }, { cr }, { wl }, { mi }, { sh, sq }, { ul, uq }, ...(st ? [{ st }] : [])] as Partial<Snapshot>[]) { const n = JSON.stringify(q).length, into = out.find(x => x.n + n <= room); if (into) { Object.assign(into.o, q); into.n += n; } else out.push({ o: { ...head, ...q }, n: base + n }); }
   return out.map(x => x.o);
 }
 export function decodeUnits(un: string, en = ''): UnitView[] {

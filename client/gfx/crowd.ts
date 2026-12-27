@@ -3,6 +3,7 @@
 // ihre Netze ausgeblendet und als Teile zweier Sammelnetze gezeichnet: fest und leuchtend.
 import * as THREE from 'three';
 import { mats, uber } from './models.ts';
+import { alike } from './multidraw.ts';
 import type { Shape } from './models.ts';
 
 interface Part { o: THREE.Mesh; id: number }
@@ -11,7 +12,7 @@ const MOST = 3_500_000, WHITE = new THREE.Color(1, 1, 1);
 class Batch {
   mesh: THREE.BatchedMesh; private geo = new Map<THREE.BufferGeometry, number>(); private verts: number; private index: number; private usedV = 0; private usedI = 0; private slots: number; private used = 0;
   constructor(material: THREE.Material, slots: number, verts: number, index: number) {
-    this.slots = slots; this.verts = verts; this.index = index; this.mesh = new THREE.BatchedMesh(slots, verts, index, material); this.mesh.sortObjects = false; this.mesh.perObjectFrustumCulled = false; this.mesh.frustumCulled = false;
+    this.slots = slots; this.verts = verts; this.index = index; this.mesh = new THREE.BatchedMesh(slots, verts, index, material); this.mesh.sortObjects = false; this.mesh.perObjectFrustumCulled = false; this.mesh.frustumCulled = false; alike(this.mesh);
     // Schatten wirft immer die grobe Form. Das spart bei feinen Figuren fast die Hälfte der Dreiecke.
     const m = this.mesh, cast = m.onBeforeShadow; m.onBeforeShadow = (...a: Parameters<typeof cast>) => { for (const [id, l] of this.fine) m.setGeometryIdAt(id, l[0]); cast.apply(m, a); for (const [id, l] of this.fine) m.setGeometryIdAt(id, l[1]); };
   }
@@ -25,6 +26,8 @@ class Batch {
     return id;
   }
   get full() { return this.usedV > MOST; }
+  /** Schafft auf Vorrat Platz, sonst stockt das Spiel mitten in der Welle beim Umziehen in ein grösseres Netz. */
+  reserve(verts: number) { if (verts <= this.verts) return; this.index = Math.ceil((this.index * verts) / this.verts); this.verts = verts; this.mesh.setGeometrySize(this.verts, this.index); }
   swap(at: number, g: THREE.BufferGeometry, plain: THREE.BufferGeometry) { const a = this.shape(g), b = this.shape(plain); this.mesh.setGeometryIdAt(at, a); if (a === b) this.fine.delete(at); else this.fine.set(at, [b, a]); }
   add(g: THREE.BufferGeometry): number {
     const id = this.shape(g); if (this.used >= this.slots) { this.slots = Math.ceil(this.slots * 1.6); this.mesh.setInstanceCount(this.slots); }
@@ -37,6 +40,8 @@ export class Crowd {
   constructor(scene: THREE.Scene) { this.solid.mesh.castShadow = this.solid.mesh.receiveShadow = true; this.light.mesh.renderOrder = 4; scene.add(this.solid.mesh, this.light.mesh); }
   /** Auf grossen Karten lohnt es sich, Teile ausserhalb des Bildes wegzulassen. */
   set cull(on: boolean) { this.solid.mesh.perObjectFrustumCulled = this.light.mesh.perObjectFrustumCulled = on; }
+  /** Platz für so viele Leute. */
+  reserve(people: number) { this.solid.reserve(300_000 + 170_000 * people); }
   /** Übernimmt alle Netze eines Modells. Das Modell muss selbst in der Szene hängen. */
   add(root: THREE.Object3D, tint = WHITE) {
     const e = { solid: [] as Part[], light: [] as Part[], on: true };

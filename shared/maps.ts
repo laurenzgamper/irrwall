@@ -15,7 +15,8 @@ export interface Gate { cell: number; side: -1 | 1; rect: Rect; fields: Rect[]; 
 export interface GameMap {
   id: number; rect: Rect; rects: Rect[]; gates: Gate[]; exit: number; well: [col: number, row: number];
   ledges: Rect[]; ridge: Rect[]; bogs: Rect[];
-  bridges: Rect[];
+  bridges: Rect[];                 // in der Reihenfolge der Seiten, siehe `sides`
+  sides: (-1 | 1)[];               // Seiten, von denen jemand kommt
   base: Uint8Array;                // 1 = hier geht nie jemand durch
   keep: Uint8Array;                // 1 = begehbar, aber nicht bebaubar: Tore, Brücken, Quelle
   high: Uint8Array;                // 1 = Felsvorsprung: Gegner kommen nicht hinauf, Leute dürfen dort stehen und sehen weiter
@@ -42,13 +43,13 @@ function make(id: number, lanes: ReturnType<typeof lane>[], yard: Rect, well: [n
   // Quelle auf der Insel, Graben ringsum, eine Brücke von jeder Seite, von der jemand kommt
   each(yard, (cell, c, r) => { const d = Math.hypot(c - wc, r - wr); if (d > ISLE && d <= MOAT) return; base[cell] = 0; zone[cell] = SHARED; if (Math.max(Math.abs(c - wc), Math.abs(r - wr)) <= 1) keep[cell] = 1;
     if (town && d <= ISLE) { keep[cell] = 1; if (Math.abs(c - wc) > 1) base[cell] = 1; } });                          // in der Altstadt führt nur die Marktgasse zur Kirche
-  const bridges = [...new Set(lanes.map(l => l.gate.side))].map((s): Rect => (s < 0 ? [wc - 1, wr - Math.floor(MOAT), wc + 1, wr - Math.ceil(ISLE)] : [wc - 1, wr + Math.ceil(ISLE), wc + 1, wr + Math.floor(MOAT)])); for (const b of bridges) each(b, c => { base[c] = 0; keep[c] = 1; zone[c] = SHARED; });
+  const sides = [...new Set(lanes.map(l => l.gate.side))], bridges = sides.map((s): Rect => (s < 0 ? [wc - 1, wr - Math.floor(MOAT), wc + 1, wr - Math.ceil(ISLE)] : [wc - 1, wr + Math.ceil(ISLE), wc + 1, wr + Math.floor(MOAT)])); for (const b of bridges) each(b, c => { base[c] = 0; keep[c] = 1; zone[c] = SHARED; });
   // Gelände: Felsen im gemeinsamen Feld, Sumpf vor der Quelle und auf dem Grund jeder Schlucht
   bogs = [...bogs, ...lanes.map(({ gate: { pass: [c0, r0, c1, r1] } }): Rect => [c0, r0 + 1, c1, r1 - 1])]; for (const r of hills) each(r, c => { base[c] = high[c] = 1; }); for (const r of bogs) each(r, c => { if (!base[c]) mud[c] = 1; });
   // Ein Bach im gemeinsamen Feld ist eine Furt: Man watet durch, aber niemand baut darin
   for (const s of town?.streams ?? []) { const p = bend(s); each(yard, (cell, c, r) => { if (!base[cell] && !keep[cell] && p.some(([x, y]) => (x - c) ** 2 + (y - r) ** 2 < 0.8)) mud[cell] = keep[cell] = 1; }); }
   const rects = [...lanes.flatMap(l => [...l.gate.fields, l.gate.pass]), yard], all = [...lanes.map(l => l.gate.rect), yard, ...ridge], rect: Rect = [Math.min(...all.map(r => r[0])), Math.min(...all.map(r => r[1])), Math.max(...all.map(r => r[2])), Math.max(...all.map(r => r[3]))];
-  return { id, rect, rects, gates: lanes.map(l => l.gate), exit: at(wc, wr), well, ledges: [...lanes.flatMap(l => l.ledges), ...hills], ridge, bogs, bridges, base, keep, high, mud, zone, isle: ISLE, moat: MOAT, town };
+  return { id, rect, rects, gates: lanes.map(l => l.gate), exit: at(wc, wr), well, ledges: [...lanes.flatMap(l => l.ledges), ...hills], ridge, bogs, bridges, sides, base, keep, high, mud, zone, isle: ISLE, moat: MOAT, town };
 }
 /** Zieht eine weiche Linie durch die Punkte eines Bachs. */
 export function bend(l: [number, number][], n = 8): [number, number][] {

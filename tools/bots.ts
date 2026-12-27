@@ -43,17 +43,18 @@ export function clone(s: Sim): Sim {
   });
   return n;
 }
-function cover(path: number[], cell: number, kind: UnitKind, lv: number, airNeed: number, m: GameMap, gate: number) {
+function cover(path: number[], cell: number, kind: UnitKind, lv: number, airNeed: number, m: GameMap, gates: number[]) {
   const r2 = (UNITS[kind].summon ? 1.5 : unitRange(kind, lv)) ** 2, x = colOf(cell), y = rowOf(cell); let n = 0;
   for (const c of path) if ((colOf(c) - x) ** 2 + (rowOf(c) - y) ** 2 <= r2) n++;
-  if (UNITS[kind].air) for (const [ax, ay] of skyway(m, gate)) if ((ax - x) ** 2 + (ay - y) ** 2 <= r2) n += airNeed;
+  if (UNITS[kind].air) for (const g of gates) for (const [ax, ay] of skyway(m, g)) if ((ax - x) ** 2 + (ay - y) ** 2 <= r2) n += airNeed;
   return n;
 }
 /** Punkte unter den drei Flugbahnen eines Tors, etwa ein Feld auseinander. */
 const skies = new Map<string, [number, number][]>();
 function skyway(m: GameMap, gate: number) {
-  const key = m.id + ':' + gate; let l = skies.get(key); if (l) return l; const g = m.gates[gate].cell, sx = colOf(g), sy = rowOf(g), ex = colOf(m.exit), ey = rowOf(m.exit), n = Math.round(Math.hypot(ex - sx, ey - sy)), one = m.gates.length === 1; l = [];
-  for (const o of [-2, 0, 2]) for (let i = 0; i <= n; i++) { const k = i / n; l.push([sx + o + (ex + (one ? o : o * 0.4) - sx - o) * k, sy + (ey - sy) * k]); } skies.set(key, l); return l;
+  const key = m.id + ':' + gate; let l = skies.get(key); if (l) return l; const G = m.gates[gate], sx = colOf(G.cell), sy = rowOf(G.cell), my = G.side < 0 ? G.rect[3] : G.rect[1], ex = colOf(m.exit), ey = rowOf(m.exit), one = m.gates.length === 1, out: [number, number][] = [];
+  const line = (x0: number, y0: number, x1: number, y1: number) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) out.push([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]); };
+  for (const o of [-2, 0, 2]) { line(sx + o, sy, sx + o, my); line(sx + o, my, ex + (one ? o : o * 0.4), ey); } l = out; skies.set(key, l); return l;
 }
 const ALL = Array.from({ length: W * H }, (_, i) => i);
 interface Plan { walls: number; w: Mix; up: number; rows: number[]; noise: number; air: number; keep: number; crown: number }
@@ -79,7 +80,7 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
     // Wer etwas kann, spart auf teure Leute, statt alles sofort für billige auszugeben. Neulinge kaufen, was gerade geht.
     const left = budget - used, soon = st.sloppy < 0.5 && s.wave > 2 ? left + 26 * s.wave : left; if (left < 10) break;
     // Wer etwas kann, sieht auch die Wege der anderen: Im gemeinsamen Feld trifft eine Figur mehrere Bahnen.
-    const path = m.town ? [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])].flatMap(i => s.routes[i]) : st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
+    const sky = m.town ? [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])] : [gate], path = m.town ? sky.flatMap(i => s.routes[i]) : st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
     const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy && !(m.town && (s.open.length > s.players.length || s.nextDoor >= 0)) ? [...maze, ...ALL.filter(c => ledge(c) || (st.sloppy < 0.5 && m.gates.length > 1 && m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)))] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
     RACES[me.race].units.forEach((kind, hi) => {
       const like = pl.w[hi] * (rich && hi === 5 ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
@@ -87,14 +88,14 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
         let bc = -1, bv = 0;
         for (const c of st.throne && hi === 5 && m.gates.length > 1 ? ALL.filter(c => m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)) : cells) {
           const t = s.units.get(c); if (t ? t.kind !== 'wall' : !m.high[c] && (s.blocked[c] || m.keep[c])) continue;
-          const v = UNITS[kind].aura ? helped(s, c, kind, 0, 1, path) / worth(kind, 1) * (1 - pl.noise * rand()) : cover(path, c, kind, 1, pl.air, m, gate) * (m.high[c] ? 1.25 : 1) * (UNITS[kind].rank === 5 ? 1 + 0.1 * [...s.units.values()].filter(q => q.kind !== 'wall' && q.owner === slot && (colOf(q.cell) - colOf(c)) ** 2 + (rowOf(q.cell) - rowOf(c)) ** 2 <= KING_AURA.range ** 2).length : 1) * (1 - pl.noise * rand()); if (v > bv) { bv = v; bc = c; }
+          const v = UNITS[kind].aura ? helped(s, c, kind, 0, 1, path) / worth(kind, 1) * (1 - pl.noise * rand()) : cover(path, c, kind, 1, pl.air, m, sky) * (m.high[c] ? 1.25 : 1) * (UNITS[kind].rank === 5 ? 1 + 0.1 * [...s.units.values()].filter(q => q.kind !== 'wall' && q.owner === slot && (colOf(q.cell) - colOf(c)) ** 2 + (rowOf(q.cell) - rowOf(c)) ** 2 <= KING_AURA.range ** 2).length : 1) * (1 - pl.noise * rand()); if (v > bv) { bv = v; bc = c; }
         }
         if (bc >= 0) opts.push({ v: ((bv * like) / cost) * worth(kind, 1) * (cost > left ? 0.5 : 1), cost, later: cost > left, f: () => !s.command(slot, { k: 'build', cell: bc, kind }) });
       }
       let ut = -1, uv = 0, uc = 0;
       for (const t of s.units.values()) if (t.kind === kind && t.owner === slot && t.level < MAX_LEVEL) {
         const c = upgradeCost(kind, t.level); if (c > soon) continue;
-        const v = (UNITS[kind].aura ? helped(s, t.cell, kind, t.level, t.level + 1, path) : cover(path, t.cell, kind, t.level + 1, pl.air, m, gate) * (worth(kind, t.level + 1) - worth(kind, t.level))) / c * (1 - pl.noise * rand());
+        const v = (UNITS[kind].aura ? helped(s, t.cell, kind, t.level, t.level + 1, path) : cover(path, t.cell, kind, t.level + 1, pl.air, m, sky) * (worth(kind, t.level + 1) - worth(kind, t.level))) / c * (1 - pl.noise * rand());
         if (v > uv) { uv = v; ut = t.cell; uc = c; }
       }
       if (ut >= 0) opts.push({ v: uv * like * pl.up * (uc > left ? 0.5 : 1), cost: uc, later: uc > left, f: () => !s.command(slot, { k: 'up', cell: ut }) });
@@ -108,7 +109,7 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
 /** Mehrwert eines Hauses: Anteil am Schaden aller Nachbarn, die es noch nicht haben. */
 function helped(s: Sim, cell: number, kind: UnitKind, from: number, to: number, path: number[]) {
   const a = UNITS[kind].aura!, k = (a.dmg + a.haste + a.reach * 0.35 + a.charge * 0.25) * ((UP_AURA[to - 1] ?? 0) - (UP_AURA[from - 1] ?? 0)), r2 = unitRange(kind, to) ** 2; let sum = 0;
-  for (const u of s.units.values()) if (UNITS[u.kind].dmg && (colOf(u.cell) - colOf(cell)) ** 2 + (rowOf(u.cell) - rowOf(cell)) ** 2 <= r2 && !(from === 0 && [...s.units.values()].some(h => h.kind === kind && (colOf(h.cell) - colOf(u.cell)) ** 2 + (rowOf(h.cell) - rowOf(u.cell)) ** 2 <= unitRange(kind, h.level) ** 2))) sum += cover(path, u.cell, u.kind, u.level, 0, s.map, 0) * worth(u.kind, u.level);
+  for (const u of s.units.values()) if (UNITS[u.kind].dmg && (colOf(u.cell) - colOf(cell)) ** 2 + (rowOf(u.cell) - rowOf(cell)) ** 2 <= r2 && !(from === 0 && [...s.units.values()].some(h => h.kind === kind && (colOf(h.cell) - colOf(u.cell)) ** 2 + (rowOf(h.cell) - rowOf(u.cell)) ** 2 <= unitRange(kind, h.level) ** 2))) sum += cover(path, u.cell, u.kind, u.level, 0, s.map, [0]) * worth(u.kind, u.level);
   return sum * k;
 }
 /** Grobe Schätzung des Schadens pro Sekunde samt Spezialattacke und Bremswirkung. */
@@ -125,7 +126,7 @@ function danger(s: Sim, ahead: number): number {
     let guard = 0, d = 0; const wave = s.wave;
     while (s.wave === wave && s.running && guard++ < 6000) {
       s.step();
-      if (guard % 10 === 0) { for (const c of s.creeps) { const g = s.map.gates[c.gate].cell, full = s.dist[g], pr = CREEPS[c.kind].fly ? 1 - Math.hypot(c.tx - c.x, c.ty - c.y) / Math.hypot(colOf(g) - colOf(s.map.exit), rowOf(g) - rowOf(s.map.exit)) : 1 - Math.min(1, s.dist[c.tx + c.ty * W] / full); if (pr > 0.5) d += (pr - 0.5) * CREEPS[c.kind].lives * 0.02; } }
+      if (guard % 10 === 0) { for (const c of s.creeps) { const g = s.map.gates[c.gate].cell, full = s.dist[g], pr = CREEPS[c.kind].fly ? 1 - (Math.hypot(c.tx - c.x, c.ty - c.y) + (c.leg ? Math.hypot(c.tx - colOf(s.map.exit), c.ty - rowOf(s.map.exit)) : 0)) / (Math.abs(rowOf(g) - rowOf(s.map.exit)) + Math.abs(colOf(g) - colOf(s.map.exit)) * 0.7) : 1 - Math.min(1, s.dist[c.tx + c.ty * W] / full); if (pr > 0.5) d += (pr - 0.5) * CREEPS[c.kind].lives * 0.02; } }
     }
     sum += ((1000 - s.lives) * 1 + d) * [1, 0.45, 0.2][k];
   }

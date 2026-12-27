@@ -8,8 +8,9 @@ export const START_LIVES = [20, 30, 40, 50, 60, 68, 76, 84];         // Leben je
 export const START_GOLD = 100;
 export const SELL_RATE = 0.75;
 export const GIFT = 20;
-export const FIRST_BREAK = 40;    // Sekunden Bauzeit vor Welle 1
-export const BREAK = 18;          // Sekunden Bauzeit zwischen den Wellen
+export const FIRST_BREAK = 35;    // Sekunden Bauzeit vor Welle 1
+export const BREAK = 14;          // Sekunden Bauzeit zwischen den Wellen
+export const HURRY = 5;           // so viele Sekunden bleiben noch, wenn die Mehrheit bereit ist
 
 
 // ---------- Völker, ihre sechs Ränge und ihr Haus ----------
@@ -147,7 +148,7 @@ export const CREEPS: Record<CreepKind, CreepDef> = {
   imp:    { name: 'Wichtel',   hp: 12,  speed: 1.9,  armor: 0, fly: false, gold: 2,  lives: 1,  r: 0.22 },
   wolf:   { name: 'Wolf',      hp: 26,  speed: 2.99,  armor: 0, fly: false, gold: 4,  lives: 1,  r: 0.30 },
   troll:  { name: 'Troll',     hp: 95, speed: 1.16, armor: 3, fly: false, gold: 9,  lives: 2,  r: 0.40 },
-  harpy:  { name: 'Harpyie',   hp: 27,  speed: 1.7, armor: 0, fly: true,  gold: 5,  lives: 1,  r: 0.32 },
+  harpy:  { name: 'Harpyie',   hp: 23,  speed: 1.7, armor: 0, fly: true,  gold: 5,  lives: 1,  r: 0.32 },
   ogre:   { name: 'Oger',      hp: 540, speed: 1.02, armor: 3, fly: false, gold: 60, lives: 7, r: 0.55 },
   king:   { name: 'Moorkönig', hp: 820, speed: 0.95, armor: 4, fly: false, gold: 0,  lives: 20, r: 0.62 },
 };
@@ -171,18 +172,20 @@ export const WAVES: { title: string; groups: Group[] }[] = [
   { title: 'Der Moorkönig',       groups: [{ kind: 'king', n: 1, gap: 0.74 }, { kind: 'kobold', n: 40, gap: 0.26, delay: 2.2 }, { kind: 'imp', n: 50, gap: 0.15, delay: 6 }, { kind: 'harpy', n: 12, gap: 0.59, delay: 6 }] },
 ];
 export const HP_GROWTH = 1.232;             // Lebenspunkte pro Welle
+/** Die ersten Wellen sind zäher, als die Kurve verlangt, sonst ist der Anfang gemütlich. */
+export const EARLY = [1.3, 1.3, 1.22, 1.08, 1.1, 1.05];
 export const ARMOR_GROWTH = 0.45;         // Rüstung pro Welle, nur bei gerüsteten Gegnern
 export const LANE_HP = [0.72, 0.75, 0.73, 0.72, 0.72, 0.73, 0.73, 0.73];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
 /** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */
 export const TOWN_PAY = (wave: number) => 40 + 14 * wave;
-export const TOWN_HP = [0.48, 0.5, 0.58, 0.68, 0.72, 0.76, 0.78, 0.8];           // dasselbe für die Stadt: Dort muss man mehrere Tore hüten
+export const TOWN_HP = [0.42, 0.43, 0.48, 0.54, 0.57, 0.59, 0.61, 0.63];           // dasselbe für die Stadt: Dort muss man mehrere Tore hüten
 export const LANE_SWARM = (n: number) => (n > 24 ? 24 + Math.round((n - 24) * 0.35) : n);   // Zu mehreren schickt jedes Tor kleinere Schwärme, dafür zähere
 export const WAVE_GOLD = (wave: number) => 12 + 4 * wave;
 
 export type Difficulty = 0 | 1 | 2;
 export const DIFFICULTY = [
-  { name: 'Leicht', hp: 0.75 },
-  { name: 'Normal', hp: 1.0 },
-  { name: 'Schwer', hp: 1.5 },
+  { name: 'Leicht', hp: 0.8 },
+  { name: 'Normal', hp: 1.12 },
+  { name: 'Schwer', hp: 1.55 },
 ];

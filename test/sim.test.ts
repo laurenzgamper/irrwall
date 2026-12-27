@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
-import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY } from '../shared/config.ts';
+import { Sim, bridgeShut, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
+import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
 import type { CreepKind } from '../shared/config.ts';
 import { W, H, MAPS, SHARED, TOWN, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
@@ -33,14 +33,14 @@ test('Gold wird nie negativ, Verkauf in der Baupause erstattet alles', () => {
 });
 test('Unsinnige Befehle ändern nichts', () => {
   const s = crowd(2), before = JSON.stringify(encode(s));
-  for (const c of [{ k: 'build', cell: -1, kind: 'coal' }, { k: 'build', cell: 1.5, kind: 'coal' }, { k: 'build', cell: f(60), kind: 'star' }, { k: 'move', cell: f(60), to: f(61) }, { k: 'race', r: 2 }, { k: 'map', m: 1 }, { k: 'ult', cell: f(60) }, { k: 'build', cell: f(60), kind: 'x' }, { k: 'build', cell: MAPS[1].gates[0].cell, kind: 'wall' }, { k: 'gift', to: 9 }, { k: 'up', cell: f(3) }, { k: 'sell' }, { k: 'zzz' }, { k: 'ping', cell: 1e9 }, { k: 'gift', to: 'length' }, { k: 'build', cell: f(60), kind: 'toString' }, { k: 'build', cell: f(60), kind: '__proto__' }, { k: 'move', cell: '60', to: null }, {}] as never[]) s.command(0, c);
+  for (const c of [{ k: 'build', cell: -1, kind: 'coal' }, { k: 'build', cell: 1.5, kind: 'coal' }, { k: 'build', cell: f(60), kind: 'star' }, { k: 'move', cell: f(60), to: f(61) }, { k: 'race', r: 2 }, { k: 'map', m: 1 }, { k: 'ult', cell: f(60) }, { k: 'build', cell: f(60), kind: 'x' }, { k: 'build', cell: MAPS[1].gates[0].cell, kind: 'wall' }, { k: 'gift', to: 9, n: 5 }, { k: 'gift', to: 1 }, { k: 'gift', to: 1, n: 0 }, { k: 'gift', to: 1, n: -20 }, { k: 'gift', to: 1, n: 1.5 }, { k: 'gift', to: 1, n: '50' }, { k: 'up', cell: f(3) }, { k: 'sell' }, { k: 'zzz' }, { k: 'ping', cell: 1e9 }, { k: 'gift', to: 'length' }, { k: 'build', cell: f(60), kind: 'toString' }, { k: 'build', cell: f(60), kind: '__proto__' }, { k: 'move', cell: '60', to: null }, {}] as never[]) s.command(0, c);
   s.command(7, { k: 'ready' }); assert.equal(JSON.stringify(encode(s)), before);
 });
 test('Unsinnige Völkerwahl wird abgelehnt', () => { const s = new Sim(); s.join('A'); for (const r of ['length', -1, 9, 1.5, null]) s.command(0, { k: 'race', r } as never); assert.equal(s.players[0].race, 0); s.command(0, { k: 'race', r: 3 }); assert.equal(s.players[0].race, 3); });
 test('Nur der Besitzer verkauft, Schenken verschiebt Gold', () => {
   const s = crowd(2); s.command(0, { k: 'build', cell: f(60), kind: 'coal' }); assert.equal(s.command(1, { k: 'sell', cell: f(60) }), 'occupied');
   s.leave(0); assert.equal(s.command(1, { k: 'sell', cell: f(60) }), '');
-  s.join('P0'); const g = s.players[1].gold; s.command(0, { k: 'gift', to: 1 }); assert.equal(s.players[1].gold, g + 20);
+  s.join('P0'); const g = s.players[1].gold; s.command(0, { k: 'gift', to: 1, n: 35 }); assert.equal(s.players[1].gold, g + 35); assert.equal(s.players[0].log.given, 35); assert.notEqual(s.command(0, { k: 'gift', to: 1, n: 9999 }), ''); assert.notEqual(s.command(0, { k: 'gift', to: 1, n: -5 }), ''); assert.equal(s.players[1].gold, g + 35);
 });
 test('Ein voller Spielstand passt in 4 KB und lässt sich lesen', () => {
   // Mehr als vier Leute je bezahlen können: 60 Figuren und 150 Palisaden pro Person
@@ -141,4 +141,27 @@ test('Winterthur: später gehen weitere Tore auf, die Menge der Gegner und das G
     }
   }
   assert.deepEqual(laterGates(MAPS[TOWN], [0]).slice(0, 2).map(i => MAPS[TOWN].gates[i].side), [-1, -1]);       // zuerst auf der Seite, die schon jemand hütet
+});
+
+test('Kein Stadttor lässt sich zumauern, auch nicht auf den anderen Karten', () => {
+  for (const id of [2, 3, 6, TOWN]) {
+    const m = MAPS[id]; if (m.sides.length < 2) continue; const s = new Sim(); for (let i = 0; i < (id === TOWN ? 6 : id); i++) s.join('P' + i); if (id === TOWN) s.command(0, { k: 'map', m: 1 }); s.command(0, { k: 'start', diff: 1 }); assert.equal(s.map.id, id);
+    s.players.forEach(p => (p.gold = 99999)); const [c0, r0, c1] = m.bridges[0], out = m.sides[0], row = out < 0 ? r0 - 1 : m.bridges[0][3] + 1; let no = ''; void r0;
+    // Rings um den Brückenkopf bauen: Irgendwann muss das Spiel Nein sagen
+    for (let k = 0; k <= 5; k++) for (const [c, r] of [[c0 - 1 - k, row], [c1 + 1 + k, row], [c0 - 1 - k, row + out], [c1 + 1 + k, row + out], [c0 + k, row + out * 2], [c0 - 1 + k, row + out * 2], [c0 - 2 - k, row + out * 2], [c0 + k, row + out]]) no = s.command(0, { k: 'build', cell: c + r * W, kind: 'wall' }) || no;
+    assert.ok(!bridgeShut(m, s.blocked), `Karte ${id}`); for (let c = 0; c < W; c++) for (let r = 0; r < H; r++) s.command(0, { k: 'build', cell: c + ((r * 7) % H) * W, kind: 'wall' }); assert.ok(!bridgeShut(m, s.blocked), `Karte ${id} ganz voll`);
+  }
+});
+test('Fliegende folgen zuerst der Bahn und drehen erst am Ende zur Mitte ab', () => {
+  const s = start(4); s.wave = 4; s.timer = 0; s.lives = 999; const seen = new Set<number>(); for (let i = 0; i < 1200 && s.phase !== 'lost'; i++) { s.step(); for (const c of s.creeps) { if (c.kind !== 'harpy') continue; const g = s.map.gates[c.gate], [c0, r0, c1, r1] = g.rect; if (c.y >= r0 && c.y <= r1) { assert.ok(c.x >= c0 && c.x <= c1, 'bleibt auf seiner Bahn'); seen.add(c.gate); } } if (s.phase === 'build' && i > 40) break; }
+  assert.equal(seen.size, 4); assert.ok(s.leaks[4] > 0, 'kommt trotzdem an');
+});
+test('Pause: Die Mehrheit drängt, wer schon in der Welle bereit ist, spart allen die Wartezeit', () => {
+  const s = start(4); s.command(0, { k: 'ready' }); s.command(1, { k: 'ready' }); s.step(); assert.ok(s.timer > HURRY); s.command(2, { k: 'ready' }); s.step(); assert.ok(s.timer <= HURRY); s.command(3, { k: 'ready' }); s.step(); assert.equal(s.phase, 'wave');
+  s.players.forEach((_, i) => s.command(i, { k: 'ready' })); s.lives = 999; let n = 0; while (s.wave < 2 && n++ < 4000) s.step(); s.step(); assert.equal(s.phase, 'wave'); assert.equal(s.wave, 2);
+});
+test('Auswertung: Am Schluss stimmen Schaden, Ausgaben und verlorene Leben', () => {
+  const s = crowd(2); s.players[0].gold = 500; s.command(0, { k: 'build', cell: f(58), kind: 'wall' }); s.command(0, { k: 'build', cell: f(60), kind: RACES[s.players[0].race].units[0] }); s.command(0, { k: 'up', cell: f(60) }); assert.equal(encode(s).st, undefined); s.lives = 3; s.timer = 0; let n = 0; while (s.running && n++ < 9000) s.step(); assert.equal(s.phase, 'lost');
+  const st = encode(s).st!; assert.equal(st.p[0].spent, 500 - 500 + UNITS.wall.cost + 10 + 11); assert.deepEqual([st.p[0].walls, st.p[0].folk, st.p[0].ups], [1, 1, 1]); assert.ok(st.lk.reduce((a, b) => a + b, 0) >= 3); assert.ok(Math.abs(st.p[0].ranks.reduce((a, b) => a + b, 0) - s.players[0].dmg) < 8); if (s.players[0].dmg) assert.ok(st.p[0].best!.dmg > 0); assert.ok(st.t > 10);
+  for (const q of parcels(encode(s), 4096)) assert.ok(JSON.stringify(q).length <= 4096);
 });

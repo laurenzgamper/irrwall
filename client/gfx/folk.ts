@@ -48,7 +48,7 @@ export interface FolkModel { root: THREE.Group; body: THREE.Group; J: Partial<Re
 // Leuchtfarben je Volk: Kern, Farbe, tiefer Ton
 export const RACE_GLOW: [number, number, number][] = [[0xffe27a, 0xff7a1e, 0xd82a08], [0xf8ffb0, 0x8cff3a, 0x1f9a2e], [0xf0ffff, 0x5cd8ff, 0x2a6cf0], [0xc8ffd8, 0x5cff9a, 0x8a2cf0]];
 /** Grösse je Rang und Stufe: der Bauer ist ein Winzling, der König überragt alle. */
-const SIZE = [0.7, 0.88, 1.16, 0.98, 1.04, 1.8, 0.98], GROW = [1, 1.17, 1.38];
+const SIZE = [0.7, 0.84, 0.93, 0.88, 0.92, 1.36, 0.9], GROW = [1, 1.05, 1.1];
 
 class Rig {
   k = new Map<Joint | 'hip', Kit>(); at = new Map<string, V3>(); up = new Map<string, string>(); size = new Map<string, number>(); tip: V3 = [0, 1, 0]; tipOn: Joint = 'wpn'; wpnOn: Joint | 'hip' = 'foreR';
@@ -410,12 +410,25 @@ function plinth(race: number, rank: number, L: number, team: number, seed: numbe
   return { k, h };
 }
 
+/** Ein Stern zum Aufnähen, flach in X und Y. */
+const star = (r: number) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, q = i % 2 ? r * 0.44 : r; i ? s.lineTo(Math.cos(a) * q, Math.sin(a) * q) : s.moveTo(Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: r * 0.35, bevelEnabled: false }); g.translate(0, 0, -r * 0.17); return g; };
+/** Rangzeichen am Sockel: Stufe 2 trägt Silber, Stufe 3 Gold mit leuchtenden Steinen und einem Banner. So sieht man den Ausbau, ohne dass die Figur mehr Platz braucht. */
+function insignia(k: Kit, race: number, rank: number, level: number, team: number) {
+  if (level < 2) return; const gold = level > 2, R = [0.41, 0.52, 0.58, 0.58, 0.58, 0.7, 0.58][rank], c = gold ? 0xffc83a : 0xe4ecf8, [core] = RACE_GLOW[race];
+  k.add('metal', torus(R, gold ? 0.045 : 0.034, 7, 34), c, [0, 0.055, 0], [1.57, 0, 0], 1, 1, gold ? 1.35 : 1.15); for (let i = 0; i < (gold ? 8 : 6); i++) { const a = (i / (gold ? 8 : 6)) * Math.PI * 2 + 0.3; k.add(gold ? 'glow' : 'metal', gold ? new THREE.OctahedronGeometry(0.05) : ball(0.042, 8, 6), gold ? core : c, [Math.cos(a) * R, 0.1, Math.sin(a) * R], [0, 0, 0], gold ? [0.8, 1.5, 0.8] : 1, 1, gold ? 2 : 1.1); }
+  if (gold) { k.add('metal', torus(R - 0.075, 0.018, 6, 34), c, [0, 0.085, 0], [1.57, 0, 0], 1, 1, 1.3); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.78; k.add('metal', cone(0.045, 0.26, 5), c, [Math.cos(a) * (R + 0.02), 0.2, Math.sin(a) * (R + 0.02)], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35], 1, 1, 1.3); } }
+  // Sterne vorne am Sockel, zur Kamera geneigt
+  const n = level; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.2; k.add('metal', star(gold ? 0.105 : 0.09), c, [x, 0.13, R + 0.07 - Math.abs(x) * 0.18], [-0.75, 0, 0], 1, 1, 1.5); }
+  // Banner im Rücken in der Farbe der Person
+  const h = gold ? 1.05 : 0.72, bx = -R * 0.72, bz = -R * 0.62; k.add('wood', cyl(0.018, 0.024, h, 6), 0xb88a58, [bx, h / 2 + 0.05, bz]); k.add('metal', ball(0.036, 8, 6), c, [bx, h + 0.08, bz], [0, 0, 0], 1, 1, 1.3); k.add('cloth', box(0.24, gold ? 0.36 : 0.22, 0.016), team, [bx + 0.13, h - (gold ? 0.16 : 0.09), bz], [0, 0.25, 0], 1, 1, 1.3); if (gold) { k.add('metal', box(0.26, 0.03, 0.022), c, [bx + 0.13, h + 0.03, bz], [0, 0.25, 0]); k.add('metal', star(0.06), c, [bx + 0.13, h - 0.15, bz + 0.02], [0, 0.25, 0], 1, 1, 1.5); }
+}
+
 // ---------- Zusammenbau ----------
 const cache = new Map<string, () => FolkModel>();
 export function folk(kind: FolkKind, level: number, owner: number): FolkModel { const key = kind + level + owner; let f = cache.get(key); if (!f) cache.set(key, (f = make(kind, level, owner))); return f(); }
 function draw(kind: FolkKind, level: number, owner: number) {
   const { race, rank } = UNITS[kind], L = (level - 1) * 2, team = TEAM[owner & 7], r = new Rig(), king = rank === 5; F = race;
-  const top = DRAW[kind](r, L, team), base = plinth(race, rank, level - 1, team, kind.length * 7), scale = SIZE[rank] * GROW[level - 1]; if (king && level > 1) wings(r, race, level + 1);
+  const top = DRAW[kind](r, L, team), base = plinth(race, rank, level - 1, team, kind.length * 7), scale = SIZE[rank] * GROW[level - 1]; insignia(base.k, race, rank, level, team); if (king && level > 1) wings(r, race, level + 1);
   if (level === MAX_LEVEL && rank > 0 && rank !== 3 && rank !== 6) r.j('head').add('glow', torus(king ? 0.34 : 0.23, 0.011, 6, 26), RACE_GLOW[race][1], [-0.08, king ? 0.62 : 0.52, 0], [1.4, 0, 0], 1, 1, 1.5);
   return { r, top, h: base.h, scale, race, rank, bg: base.k.figure('fuss'), parts: [...r.k].map(([n, k]) => [n, k.figure(n)] as const) };
 }

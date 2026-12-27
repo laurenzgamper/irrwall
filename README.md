@@ -41,7 +41,7 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 | 1 oder Q | Palisade, mit gedrückter Maustaste ganze Reihen |
 | 2 bis 8 | Bauer, Schütze, Ritter, Eigenart, Magier, Haus, König |
 | Klick auf eine Figur, dann E, G, F oder X | ausbauen, umziehen, Spezialattacke, entlassen |
-| Leertaste | bereit für die nächste Welle |
+| Leertaste | bereit für die nächste Welle, auch schon während der laufenden |
 | F | alle bereiten Spezialattacken auslösen |
 | G | den anderen eine Stelle zeigen |
 | C | ganze Karte oder eigene Bahn |

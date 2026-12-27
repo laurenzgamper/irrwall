@@ -1,6 +1,7 @@
 import { Board } from './scene.ts';
 import type { Tool } from './scene.ts';
 import { icon, stoneUrl } from './gfx/icons.ts';
+import { folk } from './gfx/folk.ts';
 import { VOICES } from './voices.ts';
 import { Governor, LEVELS } from './quality.ts';
 import { bench, card, STAGES, FINE_NAMES } from './bench.ts';
@@ -12,7 +13,7 @@ import { solo, server, room, newCode } from './net.ts';
 import type { Session, RoomApi } from './net.ts';
 import { Sim, encode, isBoss, unitDamage, ultDamage, unitRange, upgradeCost, buffsAt, colOf, rowOf } from '../shared/sim.ts';
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
-import { UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
+import { UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
 import { W, H, MAPS, TOWN, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
 import type { UnitKind, FolkKind, CreepKind, Difficulty } from '../shared/config.ts';
 
@@ -40,7 +41,7 @@ const svg = (d: string) => { const t = document.createElement('template'); t.inn
 let chores: (() => void)[] = [], busy = false; const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
 function chore() { const f = chores.shift(); if (!f) { busy = false; return; } f(); idle(chore); }
 const ready = new Set<string>(); let laid = 0, layT = 0;
-function prepare(race: number, owner: number) { const key = race + ':' + owner; if (ready.has(key)) return; ready.add(key); for (const l of [1, 2, 3]) for (const k of RACES[race].units) chores.push(() => icon(k, l, owner)); if (!busy) { busy = true; idle(chore); } }
+function prepare(race: number, owner: number) { const key = race + ':' + owner; if (ready.has(key)) return; ready.add(key); const own = owner === ses?.slot; for (const l of [1, 2, 3]) for (const k of RACES[race].units) chores.push(() => { if (own) icon(k, l, owner); else folk(k, l, owner); }); if (!busy) { busy = true; idle(chore); } }
 
 // ---------- Startbild: ein Vorführspiel im Hintergrund ----------
 function attract(solo = -1) {
@@ -56,7 +57,7 @@ function attract(solo = -1) {
 // ---------- Sitzung ----------
 function begin(s: Session) { ses?.leave(); ses = s; tempo = 1; $('speed').textContent = '1×'; $('speed').classList.remove('on'); $('pause').classList.remove('on'); show('pauseSign', false); snap = null; demo++; lastPhase = ''; board.clearBoard(); board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
 let page = '-';
-function section(id: 'home' | 'lobby' | 'end' | '') { if (id === page) return; page = id; feedOpen(false); show('menu', !!id); for (const k of ['home', 'lobby', 'end']) show(k, k === id); show('hud', !id); }
+function section(id: 'home' | 'lobby' | 'end' | '') { if (id === page) return; page = id; feedOpen(false); giftClose(); show('menu', !!id); for (const k of ['home', 'lobby', 'end']) show(k, k === id); show('hud', !id); }
 function home() { if (speaker.s) speaker.s.mood = { ...speaker.s.mood, phase: 'menu', boss: false }; tonPhase = ''; ses?.leave(); ses = null; snap = null; setTool(null); section('home'); attract(); }
 let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, lastPhase = '', keyMates = '', keyInfo = '', keyCard = '';
 function onSnap(s: Snapshot) {
@@ -65,7 +66,7 @@ function onSnap(s: Snapshot) {
   if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('speed', ses.kind === 'solo'); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : 'Klicke neben den Weg und stelle deine ersten Leute auf.'); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
-  drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph;
+  drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
 }
 /** Meldet einmal pro Welle und Bahn, dass Gegner ins gemeinsame Feld kommen. */
 let warned = 0, doors = 0;
@@ -86,11 +87,18 @@ const trait = (k: CreepKind) => (CREEPS[k].fly ? 'fliegt' : isBig(k) ? 'Boss' : 
 const plural = (k: CreepKind) => ({ kobold: 'Kobolde', imp: 'Wichtel', wolf: 'Wölfe', troll: 'Trolle', harpy: 'Harpyien', ogre: 'Oger', king: 'Moorkönig' })[k];
 function drawHud(s: Snapshot) {
   const mine = me(), gold = mine?.[1] ?? 0, build = s.ph === 'build', on = s.p.filter(p => p[3]).length, ready = s.p.filter(p => p[2]).length, b = $('go');
-  text($('waveNo'), `Welle ${s.w} von ${WAVES.length}`); text($('waveTitle'), WAVES[s.w - 1].title); text($('lives'), String(s.lv)); text($('gold'), String(gold)); b.hidden = !build; b.classList.toggle('ok', !!mine?.[2]); text($('goText'), mine?.[2] ? (on > 1 ? `Bereit, ${ready} von ${on}` : 'Bereit') : 'Welle starten'); text($('goTime'), String(s.tm));
+  text($('waveNo'), `Welle ${s.w} von ${WAVES.length}`); text($('waveTitle'), WAVES[s.w - 1].title); text($('lives'), String(s.lv)); text($('gold'), String(gold)); b.hidden = !build && (s.ph !== 'wave' || s.w >= WAVES.length); b.classList.toggle('ok', !!mine?.[2]); b.classList.toggle('soft', !build); text($('goText'), mine?.[2] ? (on > 1 ? `Bereit, ${ready} von ${on}` : build ? 'Bereit' : 'Weiter ohne Pause') : build ? 'Welle starten' : 'Danach ohne Pause weiter'); show('goTime', build); text($('goTime'), String(s.tm));
   const km = s.p.length < 2 ? '-' : JSON.stringify(s.p.map(p => [...p.slice(0, 4), p[7]])) + ses!.slot;
-  if (km !== keyMates) { keyMates = km; $('mates').replaceChildren(...(s.p.length < 2 ? [] : s.p.map((p, i) => { const mineToo = i === ses!.slot, bt = el('button', (p[3] ? '' : 'off') + (p[2] ? ' rdy' : ''), el('i'), el('span', '', mineToo ? 'Du' : p[0]), el('em', '', String(p[1])), ...(p[7] ? [el('b', 'over', '+' + p[7])] : [])); bt.style.setProperty('--c', COLORS[i]); if (!mineToo) { bt.title = `Klick: ${GIFT} Gold schenken${p[7] ? `. ${p[7]} Gegner sind hier durchgekommen` : ''}`; bt.onclick = () => { if ((me()?.[1] ?? 0) < GIFT) return toast(`Du brauchst ${GIFT} Gold zum Schenken.`, true); send({ k: 'gift', to: i }); toast(`${GIFT} Gold an ${p[0]} geschenkt`); }; } return el('li', '', bt); }))); }
+  if (km !== keyMates) { keyMates = km; $('mates').replaceChildren(...(s.p.length < 2 ? [] : s.p.map((p, i) => { const mineToo = i === ses!.slot, bt = el('button', (p[3] ? '' : 'off') + (p[2] ? ' rdy' : ''), el('i'), el('span', '', mineToo ? 'Du' : p[0]), el('em', '', String(p[1])), ...(p[7] ? [el('b', 'over', '+' + p[7])] : [])); bt.style.setProperty('--c', COLORS[i]); if (!mineToo) { bt.title = `Gold schenken${p[7] ? `. ${p[7]} Gegner sind hier durchgekommen` : ''}`; bt.onclick = () => giftOpen(i); } return el('li', '', bt); }))); }
   drawInfo(s, gold); drawCard(s, gold); drawMap(s);
 }
+/** Fragt zuerst, wie viel Gold jemand bekommen soll. */
+let giftTo = -1; const giftSum = () => $<HTMLInputElement>('giftSum');
+function giftOpen(to: number) {
+  const p = snap?.p[to], gold = me()?.[1] ?? 0; if (!p) return; if (gold < 1) return toast('Du hast gerade kein Gold zum Schenken.', true); giftTo = to; show('gift', true); text($('giftName'), `Wie viel Gold für ${p[0]}?`); giftSum().max = String(gold); giftSum().value = String(Math.min(GIFT, gold));
+  $('giftQuick').replaceChildren(...[20, 50, 100, 200].map(v => { const b = el('button', '', String(v)) as HTMLButtonElement; b.type = 'button'; b.disabled = v > gold; b.onclick = () => { giftSum().value = String(v); }; return b; }), (() => { const b = el('button', '', 'Alles') as HTMLButtonElement; b.type = 'button'; b.onclick = () => { giftSum().value = String(me()?.[1] ?? 0); }; return b; })()); giftSum().focus(); giftSum().select();
+}
+const giftClose = () => { giftTo = -1; show('gift', false); };
 const nf = (v: number) => v.toFixed(1).replace('.', ',');
 function stats(k: UnitKind, l: number, next = false) {
   const d = UNITS[k], box = el('div', 'st'); if (!d.dmg && !d.aura) return box; const add = (n: string, a: string, b?: string) => box.append(el('span', '', n + ' ', el('b', '', a), ...(b && b !== a ? [' ', el('em', '', '→ ' + b)] : []))), up = next && l < MAX_LEVEL, R = Math.round;
@@ -138,23 +146,30 @@ function place(cell: number, kind: UnitKind, gold: number, quiet = false) {
   const say = (m: string) => { if (!quiet) toast(m, true); }, cost = UNITS[kind].cost;
   if (UNITS[kind].rank === 5 && board.units.some(u => u.owner === ses!.slot && UNITS[u.kind].rank === 5)) return say('Du hast schon einen König. Zwei vertragen sich nicht.');
   if (gold < cost) return say(`Dafür fehlen dir ${cost - gold} Gold.`); const no = allowed(cell, kind, gold);
-  if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der ${home1()}.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Felsen kommt kein Gegner. Stell dort lieber jemanden hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : 'Hier kannst du nicht bauen.');
+  if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der ${home1()}.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Felsen kommt kein Gegner. Stell dort lieber jemanden hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : no === 'bridge' ? shutText() : 'Hier kannst du nicht bauen.');
   send({ k: 'build', cell, kind }); if (kind !== 'wall') setTimeout(() => speak(cell, kind), 180); if (UNITS[kind].rank === 5) setTool(null);
 }
+const shutText = () => (board.map.town ? 'So wäre ein Stadttor zu. Lass davor eine Lücke.' : 'So wäre eine Brücke zu. Lass davor eine Lücke.');
 function tip(n: Node[] | null) { show('tip', !!n); if (n) $('tip').replaceChildren(...n); }
-let mapAt = 0;
+let mapAt = 0, landKey = '', topKey = ''; let topWays: number[][] | null = null; const layer = () => { const c = document.createElement('canvas'); c.width = 300; c.height = 220; return c; }, landC = layer(), topC = layer();
+/** Kleine Karte in drei Schichten: Land, dann Wege und Leute, zuoberst die Gegner. Neu gemalt wird nur, was sich geändert hat. */
 function drawMap(s: Snapshot) {
-  if (performance.now() - mapAt < 90) return; mapAt = performance.now(); const cv = $<HTMLCanvasElement>('map'), c = cv.getContext('2d')!, m = board.map, { K, ox, oy } = mapScale(), [c0, r0] = m.rect, big = K > 14; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#24482a'; c.fillRect(0, 0, 300, 220);
-  const at = (row: number, col: number) => [ox + (row - r0 + 0.5) * K, oy + (col - c0 + 0.5) * K], P = (cell: number) => at(rowOf(cell), colOf(cell));
-  for (let q = 0; q < W * H; q++) if (!m.base[q]) { const [x, y] = P(q); c.fillStyle = '#3f8a34'; c.fillRect(x - K / 2 - 0.3, y - K / 2 - 0.3, K + 0.6, K + 0.6); if (m.gates.length > 1 && m.zone[q] >= 0) { c.globalAlpha = 0.24; c.fillStyle = COLORS[m.zone[q]]; c.fillRect(x - K / 2, y - K / 2, K, K); c.globalAlpha = 1; } }
-  c.fillStyle = 'rgba(255,255,180,.07)'; for (let q = 0; q < W * H; q++) if (!m.base[q] && (colOf(q) + rowOf(q)) & 1) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); }
-  c.fillStyle = '#4a4a2a'; for (let q = 0; q < W * H; q++) if (m.mud[q]) { const [x, y] = P(q); c.fillStyle = m.keep[q] ? '#2f9fc4' : '#4a4a2a'; c.fillRect(x - K / 2, y - K / 2, K, K); }
-  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#c49458'; c.lineWidth = K * 0.55; board.routes.forEach((way, gi) => { if (!(s.og & (1 << gi))) return; c.beginPath(); way.forEach((q, i) => { const [x, y] = P(q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
-  c.fillStyle = '#8f86a8'; for (let q = 0; q < W * H; q++) if (m.high[q]) { const [x, y] = P(q); c.fillStyle = '#a89a90'; c.fillRect(x - K / 2, y - K / 2, K, K); } { const [x, y] = at(m.well[1], m.well[0]); c.strokeStyle = '#2f9fc4'; c.lineWidth = K * 1.6; c.beginPath(); c.arc(x, y, (K * (m.isle + m.moat)) / 2, 0, 7); c.stroke(); if (m.town) { c.fillStyle = '#d8b088'; c.beginPath(); c.arc(x, y, K * (m.isle - 0.3), 0, 7); c.fill(); c.fillStyle = '#3f8a34'; } } c.fillStyle = '#b87848'; for (const [a0, b0, a1, b1] of m.bridges) { const [x, y] = at(b0 - 0.8, a0 - 0.5); c.fillRect(x, y, (b1 - b0 + 1.6) * K, (a1 - a0 + 1) * K); }
-  for (const t of board.units) { const [x, y] = P(t.cell); if (t.kind === 'wall') { c.fillStyle = '#5a3418'; c.fillRect(x - K * 0.45, y - K * 0.45, K * 0.9, K * 0.9); } else { c.fillStyle = '#120a24'; c.fillRect(x - K / 2, y - K / 2, K, K); const q = K * (0.22 + UNITS[t.kind].rank * 0.055); c.fillStyle = COLORS[t.owner & 7]; c.fillRect(x - q, y - q, q * 2, q * 2); } }
-  c.fillStyle = '#ff4ad0'; for (const g of m.gates) { const [x, y] = P(g.cell); c.fillRect(Math.max(0, Math.min(293, x + g.side * K * 0.7 - 3)), y - K * 1.1, 7, K * 2.2); } { const [x, y] = at(m.well[1], m.well[0]); c.fillStyle = '#5ff4ff'; if (m.well[1] > rowOf(m.exit)) c.fillRect(Math.min(293, x - K * 0.75), y - K * 1.1, 7, K * 2.2); else { c.beginPath(); c.arc(x, y, K * 0.9, 0, 7); c.fill(); } }
+  if (performance.now() - mapAt < 90) return; mapAt = performance.now(); const m = board.map, { K, ox, oy } = mapScale(), [c0, r0] = m.rect, big = K > 14, at = (row: number, col: number) => [ox + (row - r0 + 0.5) * K, oy + (col - c0 + 0.5) * K], P = (cell: number) => at(rowOf(cell), colOf(cell));
+  if (landKey !== String(m.id)) {
+    landKey = String(m.id); topKey = ''; const c = landC.getContext('2d')!; c.fillStyle = '#24482a'; c.fillRect(0, 0, 300, 220);
+    for (let q = 0; q < W * H; q++) if (!m.base[q]) { const [x, y] = P(q); c.fillStyle = '#3f8a34'; c.fillRect(x - K / 2 - 0.3, y - K / 2 - 0.3, K + 0.6, K + 0.6); if (m.gates.length > 1 && m.zone[q] >= 0) { c.globalAlpha = 0.24; c.fillStyle = COLORS[m.zone[q]]; c.fillRect(x - K / 2, y - K / 2, K, K); c.globalAlpha = 1; } }
+    c.fillStyle = 'rgba(255,255,180,.07)'; for (let q = 0; q < W * H; q++) if (!m.base[q] && (colOf(q) + rowOf(q)) & 1) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); }
+    for (let q = 0; q < W * H; q++) if (m.mud[q]) { const [x, y] = P(q); c.fillStyle = m.keep[q] ? '#2f9fc4' : '#4a4a2a'; c.fillRect(x - K / 2, y - K / 2, K, K); }
+  }
+  const key = [m.id, s.og, s.bv].join(); if (key !== topKey || topWays !== board.routes) {
+    topKey = key; topWays = board.routes; const c = topC.getContext('2d')!; c.drawImage(landC, 0, 0); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#c49458'; c.lineWidth = K * 0.55; board.routes.forEach((way, gi) => { if (!(s.og & (1 << gi))) return; c.beginPath(); way.forEach((q, i) => { const [x, y] = P(q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
+    c.fillStyle = '#a89a90'; for (let q = 0; q < W * H; q++) if (m.high[q]) { const [x, y] = P(q); c.fillRect(x - K / 2, y - K / 2, K, K); } { const [x, y] = at(m.well[1], m.well[0]); c.strokeStyle = '#2f9fc4'; c.lineWidth = K * 1.6; c.beginPath(); c.arc(x, y, (K * (m.isle + m.moat)) / 2, 0, 7); c.stroke(); if (m.town) { c.fillStyle = '#d8b088'; c.beginPath(); c.arc(x, y, K * (m.isle - 0.3), 0, 7); c.fill(); } } c.fillStyle = '#b87848'; for (const [a0, b0, a1, b1] of m.bridges) { const [x, y] = at(b0 - 0.8, a0 - 0.5); c.fillRect(x, y, (b1 - b0 + 1.6) * K, (a1 - a0 + 1) * K); }
+    for (const t of board.units) { const [x, y] = P(t.cell); if (t.kind === 'wall') { c.fillStyle = '#5a3418'; c.fillRect(x - K * 0.45, y - K * 0.45, K * 0.9, K * 0.9); } else { c.fillStyle = '#120a24'; c.fillRect(x - K / 2, y - K / 2, K, K); const q = K * (0.22 + UNITS[t.kind].rank * 0.055); c.fillStyle = COLORS[t.owner & 7]; c.fillRect(x - q, y - q, q * 2, q * 2); } }
+    c.fillStyle = '#ff4ad0'; for (const g of m.gates) { const [x, y] = P(g.cell); c.fillRect(Math.max(0, Math.min(293, x + g.side * K * 0.7 - 3)), y - K * 1.1, 7, K * 2.2); } { const [x, y] = at(m.well[1], m.well[0]); c.fillStyle = '#5ff4ff'; if (m.well[1] > rowOf(m.exit)) c.fillRect(Math.min(293, x - K * 0.75), y - K * 1.1, 7, K * 2.2); else { c.beginPath(); c.arc(x, y, K * 0.9, 0, 7); c.fill(); } }
+  }
+  const c = $<HTMLCanvasElement>('map').getContext('2d')!; c.drawImage(topC, 0, 0);
   for (const o of board.creeps.values()) { const [x, y] = at(o.y, o.x), r = (isBig(o.view.kind) ? 0.45 : 0.23) * K + (big ? 0 : 0.9); c.fillStyle = '#2a0008'; c.beginPath(); c.arc(x, y, r + (big ? 1.8 : 1), 0, 7); c.fill(); c.fillStyle = CREEPS[o.view.kind].fly ? '#ffb0ff' : '#ff3a24'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-  { const v = board.frameOn(); const [x, y] = at(v[0], v[1]), [x2, y2] = at(v[2], v[3]); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2; c.strokeRect(x, y, x2 - x, y2 - y); } void s;
+  { const v = board.frameOn(); const [x, y] = at(v[0], v[1]), [x2, y2] = at(v[2], v[3]); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2; c.strokeRect(x, y, x2 - x, y2 - y); }
 }
 /** Grösse und Lage der Karte im kleinen Bild. */
 function mapScale() { const [c0, r0, c1, r1] = board.map.rect, K = Math.min(300 / (r1 - r0 + 1), 220 / (c1 - c0 + 1)); return { K, ox: (300 - (r1 - r0 + 1) * K) / 2, oy: (220 - (c1 - c0 + 1) * K) / 2 }; }
@@ -167,9 +182,28 @@ function drawLobby(s: Snapshot) {
   text($('mapInfo'), s.ld ? 'Sechs Tore, eines je Stadtteil. Ihr verteidigt die Altstadt mit der Stadtkirche. Alle fünf Wellen geht ein weiteres Tor auf.' : multi ? [ 'Allein gibt es ein Tor. Sobald jemand dazukommt, wird die Karte grösser.', 'Jeder hat eine eigene Bahn mit eigenem Tor. Vor der Quelle kommen beide zusammen, dort baut ihr gemeinsam.', 'Jeder hat eine eigene Bahn mit eigenem Tor. In der Mitte steht die Quelle, dort baut ihr gemeinsam.'][Math.min(2, s.p.length - 1)] : '');
   const st = $<HTMLButtonElement>('startBtn'); st.disabled = !ses!.host; text(st, ses!.host ? 'Spiel starten' : `Warte auf ${s.p[0]?.[0] ?? 'den Gastgeber'}`); $('diff').hidden = !ses!.host;
 }
+const zahl = (n: number) => Math.round(n).toLocaleString('de-CH');
+/** Auswertung am Schluss: Kennzahlen, Auszeichnungen, Tabelle je Person, dazu zwei kleine Diagramme. */
 function drawEnd(s: Snapshot) {
-  const won = s.ph === 'won', many = s.p.length > 1; setTool(null); board.selected = -1; board.aim(); section('end'); text($('endTitle'), s.mp === TOWN ? (won ? 'Die Altstadt ist sicher' : 'Die Altstadt ist gefallen') : won ? 'Die Quelle ist sicher' : 'Die Quelle ist versiegt'); text($('endText'), won ? `Alle ${WAVES.length} Wellen geschafft, ${s.lv} Leben übrig.` : `${many ? 'Ihr habt' : 'Du hast'} Welle ${s.w} von ${WAVES.length} erreicht.`);
-  const sum = s.p.reduce((a, p) => a + p[4], 0) || 1; $('score').replaceChildren(...s.p.map((p, i) => { const li = el('li', '', el('i'), p[0], el('em', '', `${Math.round((p[4] / sum) * 100)} % Schaden, ${p[5]} besiegt`)); li.style.setProperty('--c', COLORS[i]); return li; })); $('againBtn').hidden = !ses?.host;
+  const won = s.ph === 'won', many = s.p.length > 1; setTool(null); board.selected = -1; board.aim(); section('end'); text($('endTitle'), s.mp === TOWN ? (won ? 'Die Altstadt ist sicher' : 'Die Altstadt ist gefallen') : won ? 'Die Quelle ist sicher' : 'Die Quelle ist versiegt'); text($('endText'), (won ? `Alle ${WAVES.length} Wellen geschafft, ${s.lv} Leben übrig.` : `${many ? 'Ihr habt' : 'Du hast'} Welle ${s.w} von ${WAVES.length} erreicht.`) + ` Schwierigkeit: ${DIFFICULTY[s.df].name}.`); $('againBtn').hidden = !ses?.host;
+  const st = s.st, sum = s.p.reduce((a, p) => a + p[4], 0), all = sum || 1, box = $('stats'); if (!st) { box.replaceChildren(); return; }
+  const dot = (i: number) => { const d = el('i'); d.style.setProperty('--c', COLORS[i]); return d; }, most = (f: (i: number) => number, low = false) => { let b = -1; s.p.forEach((_, i) => { if (b < 0 || (low ? f(i) < f(b) : f(i) > f(b))) b = i; }); return b; }, L = (i: number) => st.p[i], lost = st.lk.reduce((a, b) => a + b, 0), lanes = s.mp > 1;
+  const tile = (n: string, v: string) => el('div', 'tile', el('b', '', v), el('span', '', n)), tiles = el('div', 'tiles', tile('Spielzeit', `${Math.floor(st.t / 60)}:${String(st.t % 60).padStart(2, '0')}`), tile('Gegner besiegt', zahl(s.p.reduce((a, p) => a + p[5], 0))), tile('Schaden', zahl(sum)), tile('Gold ausgegeben', zahl(st.p.reduce((a, p) => a + p.spent, 0))), tile('Leben verloren', zahl(lost)));
+  // Auszeichnungen
+  const prize = (t: string, i: number, what: string, img?: Node) => el('li', '', ...(img ? [img] : [dot(i)]), el('div', '', el('small', '', t), el('b', '', many ? s.p[i][0] : 'Du'), el('span', '', what))), prizes: Node[] = [], hero = most(i => L(i).best?.dmg ?? 0), H1 = L(hero)?.best;
+  if (H1) prizes.push(prize('Stärkste Figur', hero, `${RACES[UNITS[H1.kind].race].names[H1.who]}, ${UNITS[H1.kind].name}, Stufe ${H1.level}: ${zahl(H1.dmg)} Schaden`, pic(H1.kind, H1.level, hero)));
+  if (many) {
+    const d = most(i => s.p[i][4]); if (s.p[d][4]) prizes.push(prize('Meister Schaden', d, `${Math.round((s.p[d][4] / all) * 100)} % vom ganzen Schaden`)); if (lanes) { const n = MAPS[s.mp].gates.length, own = s.p.map((_, i) => i).filter(i => i < n), b = own.reduce((a, i) => (L(i).over < L(a).over ? i : a), own[0]); if (own.some(i => L(i).over > L(b).over)) prizes.push(prize('Bollwerk', b, L(b).over ? `${L(b).over} Gegner durchgelassen, am wenigsten` : 'Niemand kam durch')); }
+    const g = most(i => L(i).given); if (L(g).given) prizes.push(prize('Offene Hand', g, `${zahl(L(g).given)} Gold verschenkt`)); const w = most(i => L(i).walls); if (L(w).walls) prizes.push(prize('Baumeister', w, `${L(w).walls} Palisaden gesetzt`)); const u = most(i => L(i).ults); if (L(u).ults) prizes.push(prize('Spektakel', u, `${L(u).ults} Spezialattacken`));
+  }
+  // Tabelle
+  const head = ['', 'Schaden', 'Besiegt', ...(lanes ? ['Durchgelassen'] : []), 'Leute', 'Ausbauten', 'Palisaden', 'Spezial', 'Ausgegeben', ...(many ? ['Verschenkt'] : []), 'Beste Figur'], table = el('table', '', el('thead', '', el('tr', '', ...head.map(h => el('th', '', h)))), el('tbody', '', ...s.p.map((p, i) => i).sort((a, b) => s.p[b][4] - s.p[a][4]).map(i => {
+    const p = s.p[i], l = L(i), share = p[4] / all, bar = el('span', 'part'); bar.style.setProperty('--w', (p[4] / Math.max(1, ...s.p.map(q => q[4]))) * 100 + '%'); const td = (v: string | Node, c = '') => el('td', c, v); return el('tr', i === ses?.slot ? 'me' : '', el('th', '', dot(i), many ? p[0] : 'Du'), el('td', 'dmg', el('span', '', many ? `${zahl(p[4])} (${Math.round(share * 100)} %)` : zahl(p[4])), bar), td(zahl(p[5])), ...(lanes ? [td(i < MAPS[s.mp].gates.length ? String(l.over) : 'keine Bahn')] : []), td(String(l.folk)), td(String(l.ups)), td(String(l.walls)), td(String(l.ults)), td(zahl(l.spent)), ...(many ? [td(zahl(l.given))] : []), td(l.best ? `${UNITS[l.best.kind].name}, ${zahl(l.best.dmg)}` : 'niemand', 'hero'));
+  })));
+  // Zwei Diagramme mit je einer Reihe: verlorene Leben je Welle, Schaden je Rang
+  const topL = Math.max(1, ...st.lk), waves = el('div', 'cols', ...WAVES.map((w, i) => { const v = st.lk[i], c = el('div', v === undefined ? 'none' : ''), b = el('i'); b.style.height = ((v ?? 0) / topL) * 100 + '%'; c.append(el('b', '', v ? String(v) : ''), b, el('small', '', String(i + 1))); c.title = v === undefined ? `Welle ${i + 1}, ${w.title}: nicht erreicht` : `Welle ${i + 1}, ${w.title}: ${v ? v + ' Leben verloren' : 'niemand kam durch'}`; return c; }));
+  const by = RANKS.map((_, r) => st.p.reduce((a, p) => a + p.ranks[r], 0)), order = [5, 4, 3, 2, 1, 0], topR = Math.max(1, ...by), ranks = el('div', 'rows', ...order.map(r => { const b = el('i'); b.style.width = (by[r] / topR) * 100 + '%'; const row = el('div', '', el('span', '', ['Bauern', 'Schützen', 'Ritter', 'Eigenart', 'Magier', 'Könige'][r]), el('div', '', b), el('b', '', `${Math.round((by[r] / all) * 100)} %`)); row.title = `${RANKS[r]}: ${zahl(by[r])} Schaden`; return row; }));
+  box.replaceChildren(tiles, el('ul', 'prizes', ...prizes), el('div', 'scroll', table), el('div', 'charts', el('figure', '', el('figcaption', '', 'Verlorene Leben je Welle'), waves), el('figure', '', el('figcaption', '', 'Wer den Schaden gemacht hat'), ranks)));
 }
 let toastT = 0, hurtT = 0;
 function toast(t: string, bad = false) { const e = $('toast'); e.textContent = t; e.className = 'on' + (bad ? ' bad' : ''); if (bad) speaker.play('nein'); clearTimeout(toastT); toastT = window.setTimeout(() => (e.className = ''), 2200); }
@@ -191,7 +225,7 @@ function onTap(cell: number, paint: boolean) {
   if (!ses || !snap || (snap.ph !== 'build' && snap.ph !== 'wave')) return; const gold = me()?.[1] ?? 0, refresh = () => { board.aim(); drawInfo(snap!, gold); drawCard(snap!, gold); };
   if (cell < 0) { if (!paint) { board.selected = -1; setTool(null); } return; } const t = board.units.find(q => q.cell === cell), tool = board.tool;
   if (tool === 'ping') { send({ k: 'ping', cell }); setTool(null); return; }
-  if (moving >= 0) { const from = moving; if (paint) return; if (snap.ph !== 'build') { toast('Umziehen geht nur in der Baupause.', true); setTool(null); return; } if (t && t.kind !== 'wall') { toast('Hier steht schon jemand.', true); return; } const src = board.units.find(q => q.cell === from), no = src && allowed(cell, src.kind, Infinity, from); if (no) { toast(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}.` : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : 'Hier kann niemand stehen.', true); return; } send({ k: 'move', cell: from, to: cell }); setTool(null); setTimeout(() => { board.selected = cell; board.aim(); }, 160); return; }
+  if (moving >= 0) { const from = moving; if (paint) return; if (snap.ph !== 'build') { toast('Umziehen geht nur in der Baupause.', true); setTool(null); return; } if (t && t.kind !== 'wall') { toast('Hier steht schon jemand.', true); return; } const src = board.units.find(q => q.cell === from), no = src && allowed(cell, src.kind, Infinity, from); if (no) { toast(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}.` : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : no === 'bridge' ? shutText() : 'Hier kann niemand stehen.', true); return; } send({ k: 'move', cell: from, to: cell }); setTool(null); setTimeout(() => { board.selected = cell; board.aim(); }, 160); return; }
   if (t && !(t.kind === 'wall' && tool && tool !== 'wall')) { if (paint) return; setTool(null); board.selected = cell; refresh(); if (t.kind !== 'wall') speak(cell, t.kind); return; }
   if (!tool) { board.selected = -1; refresh(); return; }
   place(cell, tool, gold, paint);
@@ -214,6 +248,7 @@ $('joinForm').onsubmit = e => { e.preventDefault(); const c = code.value.trim().
 $('copy').onclick = async () => { const v = isServer ? `${location.origin}/?raum=${ses?.code}` : ses?.code ?? ''; try { await navigator.clipboard.writeText(v); $('copy').textContent = 'Kopiert'; setTimeout(() => ($('copy').textContent = 'Kopieren'), 1500); } catch { toast('Kopieren geht hier nicht. Lies den Code vor.', true); } };
 ['Lichtung', 'Winterthur'].forEach((name, i) => { const b = el('button', '', name) as HTMLButtonElement; b.type = 'button'; b.onclick = () => send({ k: 'map', m: i }); $('maps').append(b); });
 $('startBtn').onclick = () => send({ k: 'start', diff }); $('backBtn').onclick = $('homeBtn').onclick = $('menuBtn').onclick = home; $('againBtn').onclick = () => send({ k: 'again' }); $('go').onclick = () => send({ k: 'ready' });
+$('gift').onsubmit = e => { e.preventDefault(); const n = Math.floor(+giftSum().value), p = snap?.p[giftTo]; if (!p) return giftClose(); if (!(n > 0) || n > (me()?.[1] ?? 0)) return toast(`Du hast ${me()?.[1] ?? 0} Gold.`, true); send({ k: 'gift', to: giftTo, n }); toast(`${n} Gold an ${p[0]} geschenkt`); giftClose(); }; $('giftEnd').onclick = giftClose;
 const view = () => board.focus(board.wide ? (ses!.slot < board.map.gates.length ? ses!.slot : 0) : -1); $('viewBtn').onclick = view;
 { const cv = $<HTMLCanvasElement>('map'); let on = false; const go = (e: PointerEvent) => { if (!board) return; const b = cv.getBoundingClientRect(), { K, ox, oy } = mapScale(), { rect: [c0, r0, c1, r1] } = board.map; board.look((((e.clientX - b.left) / b.width) * 300 - ox) / K - (r1 - r0 + 1) / 2, (((e.clientY - b.top) / b.height) * 220 - oy) / K - (c1 - c0 + 1) / 2); }; cv.addEventListener('pointerdown', e => { on = true; cv.setPointerCapture(e.pointerId); go(e); }); cv.addEventListener('pointermove', e => { if (on) go(e); }); cv.addEventListener('pointerup', () => (on = false)); }
 let tempo = 1;
@@ -221,7 +256,7 @@ let tempo = 1;
 function pause(on: boolean) { if (ses?.kind !== 'solo' || testing || !$('feed').hidden) return; ses.speed = on ? 0 : tempo; $('pause').classList.toggle('on', on); show('pauseSign', on); }
 $('speed').onclick = () => { if (!ses) return; tempo = tempo === 1 ? 2 : tempo === 2 ? 3 : 1; pause(false); $('speed').textContent = tempo + '×'; $('speed').classList.toggle('on', tempo > 1); };
 $('pause').onclick = $('pauseSign').onclick = () => pause(!!ses?.speed);
-addEventListener('keydown', e => { if (e.key === 'Escape') feedOpen(false); if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { feedOpen(false); giftClose(); } if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
 
 // ---------- Klang ----------
 const speaker = new Speaker(); try { Object.assign(speaker.vol, JSON.parse(store.get('ton') || '{}')); } catch { /* Vorgaben gelten */ }

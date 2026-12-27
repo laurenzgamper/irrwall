@@ -6,13 +6,13 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 
 | Nr. | Anforderung | Geprüft durch |
 | --- | --- | --- |
-| S1 | Tower-Defense mit eigenem Labyrinth. Palisaden lenken den Weg, der Weg lässt sich nie ganz versperren. | Test «Weg» |
-| S2 | Allein oder im Koop mit bis zu acht Leuten. Kopfgeld geht an alle gleich, Gold lässt sich verschenken. | Tests «Schenken», «Kopfgeld» |
+| S1 | Tower-Defense mit eigenem Labyrinth. Palisaden lenken den Weg, der Weg lässt sich nie ganz versperren. Jede Seite muss über ihre eigene Brücke zur Mitte kommen, auch keine einzelne Brücke lässt sich zubauen. | Tests «Weg», «Stadttor» |
+| S2 | Allein oder im Koop mit bis zu acht Leuten. Kopfgeld geht an alle gleich. Wer Gold verschenkt, gibt vorher den Betrag ein. | Tests «Schenken», «Kopfgeld» |
 | S3 | 15 Wellen, etwa 10 bis 15 Minuten. Am Anfang fühlt man sich schwach, am Schluss mäht der König Horden nieder. | Balance-Bots |
 | S4 | Vier Völker. Jedes hat sechs Ränge vom Bauern bis zum König und ein Haus, das Nachbarn verstärkt. | Test «Volk» |
 | S5 | Jedes Volk hat eine eigene Regel und eine Einheit, die es nur dort gibt. Zwei Völker dürfen nie dasselbe in anderer Farbe sein. | Test «Eigenes» |
 | S6 | Ein König pro Person. Häuser wirken auch auf Leute der Mitspieler, gleiche Häuser zählen nur einmal. | Tests «König», «Häuser» |
-| S7 | Schützen treffen Fliegende doppelt. Bauern, Ritter und Geräte treffen nur am Boden. | Regeln in `shared/config.ts` |
+| S7 | Schützen treffen Fliegende doppelt. Fliegende folgen zuerst der Bahn bis an ihr Ende und drehen erst dort zur Mitte ab. Bauern, Ritter und Geräte treffen nur am Boden. | Regeln in `shared/config.ts` |
 | S8 | Zu mehreren hat jede Person eine eigene Bahn mit eigenem Tor und eigener Welle. Alle Bahnen sind gleich lang. | Test «Karten» |
 | S9 | Bauen darf man auf der eigenen Bahn und im gemeinsamen Feld vor der Quelle. Dort fangen alle ab, was bei den anderen durchkommt. Eine Meldung und eine Zahl neben dem Namen zeigen, bei wem es eng wird. | Tests «eigene Bahn», «Überlauf» |
 | S10 | Geht jemand, schliesst sich sein Tor ab der nächsten Welle, und seine Bahn steht allen offen. Wer später dazukommt, hilft überall. | Tests «eigene Bahn», «Überlauf» |
@@ -23,11 +23,20 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S17 | In der Wartehalle wählt der Gastgeber die Karte: Lichtung oder Winterthur. | Test «Winterthur» |
 | S18 | Winterthur ist schematisch, aber richtig ausgerichtet: Norden ist oben, Stadtteile und Wahrzeichen liegen von der Altstadt aus gesehen in der echten Himmelsrichtung. Es gibt immer sechs Tore. Offen sind die der Mitspielenden, alle fünf Wellen kommt eines dazu. Eine Welle vorher sagt das Spiel an, woher, und die Stadt zahlt allen Gold. | Test «Winterthur» |
 | S14 | Spezialattacken wenden einen Kampf, gewinnen ihn aber nicht allein. | Balance-Bots |
+| S19 | Niemand wartet unnötig: Die Pause dauert 14 Sekunden, vor der ersten Welle 35. Sind alle bereit, geht es sofort los. Ist mehr als die Hälfte bereit, bleiben noch fünf Sekunden. Wer schon während der Welle auf bereit stellt, spart die nächste Pause. | Test «Pause» |
+| S20 | Der Schluss zeigt eine Auswertung: Spielzeit, Schaden, Besiegte, Durchgelassene, Leute, Ausbauten und Gold je Person, dazu Auszeichnungen, verlorene Leben je Welle und den Schaden je Rang. | Test «Auswertung» |
 | S12 | Niemand kann Gegner dauerhaft festhalten. Nach jeder Betäubung sind sie kurz dagegen gefeit. | Test «festhalten» |
 
-Zielwerte der Bots auf «Normal»: enges Labyrinth 90 bis 100 % Siege, geübt nach Gefühl 50 bis 75 %, Neulinge mit halbem Labyrinth 65 bis 95 %, ganz ohne Labyrinth höchstens 25 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
+Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen zwischen 15 und 70 % ihrer Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, allein in Winterthur zwischen einem Drittel und 60 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
 
-Auf der Karte Winterthur gilt das nur zum Teil: Ab dem zweiten Tor nützt ein Labyrinth in der eigenen Bahn weniger, dafür zählt die Verteidigung vor der Altstadt. Bots ohne Labyrinth gewinnen dort allein in rund drei von vier Partien, Bots mit Labyrinth in der eigenen Bahn selten.
+Zuletzt gemessen am 27.12.2026 mit zwölf Partien je Bot und Personenzahl (geübt, halbes Labyrinth, kein Labyrinth):
+
+| Karte | 1 Person | 2 | 4 | 8 |
+| --- | --- | --- | --- | --- |
+| Lichtung | 67, 67, 0 % | 67, 67, 25 % | 17, 33, 0 % | 92, 17, 25 % |
+| Winterthur | 17, 33, 17 % | 8, 8, 17 % | 17, 17, 8 % | 25, 33, 83 % |
+
+Zwölf Partien streuen stark, ein Unterschied unter 25 Punkten sagt wenig. Die Bots sprechen sich nicht ab. In Winterthur drängen sich alle um die Altstadt und lassen die äusseren Bahnen offen, darum schneiden sie dort schlechter ab.
 
 Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, Könige rund 2. Sonst lohnt es sich, nur Bauern aufzustellen.
 
@@ -50,6 +59,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | --- | --- | --- |
 | T1 | Läuft auf dem Gratisplan von Cloudflare. Ein Raum ohne Leute kostet nichts. | README |
 | T2 | 60 Bilder pro Sekunde auf üblichen Rechnern. Wird es langsamer, senkt das Spiel die Grafik selbst. | Test «quality» |
+| T10 | Browser ohne `WEBGL_multi_draw`, zum Beispiel Firefox, zeichnen dieselben Bilder über Instanzen. | `#ersatz` an der Adresse |
 | T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. Grössere Stände gehen im Artefakt in Teilen hinaus. | Test «4 KB» |
 | T4 | Gleiche Befehle ergeben die gleiche Partie. Kein Zufall in `shared/`. | Test «gleiche Partie» |
 | T5 | Der Server nimmt nur gültige Befehle an und traut keinem Browser. | Test «Unsinnige Befehle» |

@@ -31,6 +31,7 @@
   <div id="tip" hidden></div>
 </div>
 
+<form id="gift" hidden><div class="name" id="giftName"></div><div id="giftQuick"></div><label for="giftSum">Betrag<input id="giftSum" type="number" min="1" step="1" inputmode="numeric"></label><div class="row"><button class="big" id="giftSend">Schenken</button><button type="button" class="big alt" id="giftEnd">Abbrechen</button></div></form>
 <div id="gfx" hidden><div class="name">Grafik</div><p id="gfxNote"></p><canvas id="gfxLine" width="600" height="150"></canvas><div id="gfxSet"></div><button id="testBtn">Leistungstest</button><div class="name" style="margin-top:14px">Ton</div><label class="vol">Musik<input id="volMusic" type="range" min="0" max="100"></label><label class="vol">Geräusche<input id="volSfx" type="range" min="0" max="100"></label><label class="vol">Stimmen<input id="volVoice" type="range" min="0" max="100"></label></div>
 <div id="bench" hidden><div class="name">Leistungstest</div><p id="benchText"></p><div id="benchBar"><i></i></div><table><thead><tr><th>Figuren</th><th>Feinheit</th><th>Dreiecke</th><th>FPS</th><th>Grafikkarte</th></tr></thead><tbody id="benchRows"></tbody></table><p id="benchNote" class="note"></p><div class="row"><button class="big" id="benchGo">Test starten</button><button class="big alt" id="benchEnd">Schliessen</button></div></div>
 <form id="feed" hidden>
@@ -62,9 +63,8 @@
       <button class="link" id="backBtn">Zurück</button>
     </section>
     <section id="end" hidden>
-      <h2 id="endTitle"></h2><p id="endText"></p><ul id="score"></ul>
-      <button class="big" id="againBtn">Nochmals spielen</button>
-      <button class="link" id="homeBtn">Zum Start</button>
+      <h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div>
+      <div class="row"><button class="big" id="againBtn">Nochmals spielen</button><button class="big alt" id="homeBtn">Zum Start</button></div>
     </section>
   </div>
 </main>

@@ -29,13 +29,16 @@ Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67
 
 `MAPS[TOWN]` ist Winterthur. Karten nach echten Orten tragen zusätzlich `town`: Namen der Tore, Hügel, Bäche. Den Grundriss ringsum (Strassen, Parzellen, Hügel) rechnet `client/gfx/city.ts` aus, die Bauten stehen in `client/gfx/town.ts`, aufgestellt werden sie in `settle` (`world.ts`). Die vielen Häuser sind Instanzen von vierzehn Formen. Wer die Karte wählt, schickt den Befehl `map`, das Feld `ld` im Spielstand sagt es allen, `og` nennt die offenen Tore.
 
-Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Karte, Kamera, Bots und Tests richten sich danach. Danach die Balance prüfen: `LANE_HP` in `config.ts` gleicht aus, wie zäh Gegner je nach Zahl der Bahnen sind, `TOWN_HP` gilt für die Stadt.
+Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Karte, Kamera, Bots und Tests richten sich danach. Führen Brücken zur Mitte, gehören sie nach `bridges` und ihre Seiten nach `sides`, sonst greift die Absage `bridge` nicht. Danach die Balance prüfen: `LANE_HP` in `config.ts` gleicht aus, wie zäh Gegner je nach Zahl der Bahnen sind, `TOWN_HP` gilt für die Stadt.
 
 ## Leistung
 
 - Alle Figuren, Gegner und Splitter landen in zwei Sammelnetzen (`crowd.ts`). Ein neues Modell kostet dadurch keinen zusätzlichen Zeichenaufruf, solange es mit `Kit.figure()` gebaut ist.
 - Neue Materialien vermeiden. Muster, Rauheit und Metall stehen je Eckpunkt in `aM`, die Tabelle heisst `LOOK` in `models.ts`.
 - Lichter sind teuer, deshalb gibt es höchstens fünf bewegte: drei für Treffer, zwei für Könige. Tore und Quelle teilen sich vier feste. Ihre Zahl bleibt auf jeder Karte gleich, sonst übersetzt die Grafikkarte alle Programme neu.
+- `multidraw.ts` springt ein, wenn der Browser `WEBGL_multi_draw` nicht kennt. Ohne diese Erweiterung schickt Three.js jedes Teil einzeln, bei acht Leuten Tausende je Bild. Der Ersatz fasst gleiche Teile zu Instanzen zusammen. Zum Prüfen in Chrome `#ersatz` an die Adresse hängen. Neue Teile immer mit `alike` sortieren lassen.
+- Ändert sich ein Weg, malt `repaint` (`scene.ts`) nur die Flicken neu, in denen er anders verläuft, höchstens viermal je Sekunde. Der Weichzeichner der Zeichenfläche ist tabu, er braucht in Firefox zu lange.
+- Die kleine Karte besteht aus drei Schichten: Land, Wege, Gegner. Nur die Gegner entstehen bei jedem Stand neu.
 - Der Boden wird nur einmal gezeichnet: Die Wiese in der Mitte ist deckend und kommt zuerst, der Trampelpfad verwirft leere Stellen vor der Lichtrechnung.
 - Der Schatten deckt nur ab, was die Kamera zeigt. So bleibt er auch auf grossen Karten scharf.
 - Neue Effekte müssen `keep` beachten, damit die Grafikstufen in `quality.ts` greifen.
