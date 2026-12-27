@@ -7,7 +7,7 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | Nr. | Anforderung | Geprüft durch |
 | --- | --- | --- |
 | S1 | Tower-Defense mit eigenem Labyrinth. Palisaden lenken den Weg, der Weg lässt sich nie ganz versperren. | Test «Weg» |
-| S2 | Allein oder im Koop mit bis zu vier Leuten. Kopfgeld geht an alle gleich, Gold lässt sich verschenken. | Tests «Schenken», «Kopfgeld» |
+| S2 | Allein oder im Koop mit bis zu acht Leuten. Kopfgeld geht an alle gleich, Gold lässt sich verschenken. | Tests «Schenken», «Kopfgeld» |
 | S3 | 15 Wellen, etwa 10 bis 15 Minuten. Am Anfang fühlt man sich schwach, am Schluss mäht der König Horden nieder. | Balance-Bots |
 | S4 | Vier Völker. Jedes hat sechs Ränge vom Bauern bis zum König und ein Haus, das Nachbarn verstärkt. | Test «Volk» |
 | S5 | Jedes Volk hat eine eigene Regel und eine Einheit, die es nur dort gibt. Zwei Völker dürfen nie dasselbe in anderer Farbe sein. | Test «Eigenes» |
@@ -42,7 +42,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | --- | --- | --- |
 | T1 | Läuft auf dem Gratisplan von Cloudflare. Ein Raum ohne Leute kostet nichts. | README |
 | T2 | 60 Bilder pro Sekunde auf üblichen Rechnern. Wird es langsamer, senkt das Spiel die Grafik selbst. | Test «quality» |
-| T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. | Test «4 KB» |
+| T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. Grössere Stände gehen im Artefakt in Teilen hinaus. | Test «4 KB» |
 | T4 | Gleiche Befehle ergeben die gleiche Partie. Kein Zufall in `shared/`. | Test «gleiche Partie» |
 | T5 | Der Server nimmt nur gültige Befehle an und traut keinem Browser. | Test «Unsinnige Befehle» |
 | T7 | Wer die Verbindung verliert oder neu lädt, bekommt seinen Platz mit Figuren und Gold zurück. | Test «Plätze» |

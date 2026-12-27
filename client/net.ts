@@ -1,6 +1,6 @@
 // Drei Arten zu spielen, eine Schnittstelle: allein im Browser, im Raum eines Artefakts
 // (ein Spieler rechnet) oder auf Cloudflare (der Server rechnet).
-import { Sim, encode } from '../shared/sim.ts';
+import { Sim, encode, parcels } from '../shared/sim.ts';
 import type { Command, Snapshot } from '../shared/sim.ts';
 import { TICK, MAX_PLAYERS } from '../shared/config.ts';
 
@@ -90,8 +90,8 @@ export async function room(api: RoomApi, name: string, code: string, create: boo
     const loop = new Loop(50, () => sim.step(), () => {
       const snap = encode(sim); s.onSnap(snap);
       if (++n % 3) return; const k = Object.fromEntries([...seats].map(([p, q]) => [p, [q.slot, q.seq]]));
-      // Der Raum trägt 4 KB. Wird es enger, kommen abwechselnd die Bauten und die Gegner, die Gäste behalten das andere vom letzten Mal.
-      let out: Partial<Snapshot> = snap; if (JSON.stringify({ h: 1, s: snap, k }).length > 3950) { const { un: _u, wl: _w, en: _e, ...foes } = snap, { cr: _c, sh: _s, mi: _m, ...built } = snap; out = (n / 3) % 2 ? foes : built; }
+      // Der Raum trägt 4 KB. Wird es enger, gehen die Teile des Spielstands reihum hinaus.
+const list = parcels(snap, 3900 - JSON.stringify({ h: 1, k }).length), out = list[(n / 3) % list.length];
       r.presence({ h: 1, s: out, k }).catch(noop);
     }, () => 1);
     s.leave = () => { off(); loop.stop(); r.leave().catch(noop); }; (s as { sim?: Sim }).sim = sim;

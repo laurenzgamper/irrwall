@@ -18,15 +18,18 @@ const LOW = 48, VERY_LOW = 24, GOOD = 56;       // Bilder pro Sekunde
 export class Governor {
   level: number; auto = true; fps = 60; worst = 0;            // worst: langsamstes Bild der letzten Sekunde in ms
   hist: number[] = []; onChange: (level: number, why: 'down' | 'up' | 'back' | 'hand') => void = () => {};
-  private time = 0; private frames = 0; private slowest = 0; private settle = 3; private bad = 0; private good = 0;
+  private time = 0; private frames = 0; private list: number[] = []; private slowest = 0; private settle = 3; private bad = 0; private good = 0;
   private wait = 10; private since = 999; private first = -1; private before = 0; private fails = 0; private hold = 0; private judge = false;
   constructor(level = 3) { this.level = level; }
 
   /** Dauer jedes gezeichneten Bildes in Millisekunden. */
+  /** Beim Laden stockt es kurz. So viele Sekunden lang zählt nichts. */
+  rest(secs: number) { this.settle = Math.max(this.settle, secs); this.bad = this.good = 0; }
   push(ms: number) {
-    if (ms > 1000 || ms <= 0) { this.time = this.frames = this.slowest = 0; this.settle = Math.max(this.settle, 1); return; }   // Tab war im Hintergrund
-    this.time += ms; this.frames++; this.slowest = Math.max(this.slowest, ms); if (this.time < 1000) return;
-    this.fps = (this.frames * 1000) / this.time; this.worst = this.slowest; this.time = this.frames = this.slowest = 0;
+    if (ms > 1000 || ms <= 0) { this.time = this.frames = this.slowest = 0; this.list = []; this.settle = Math.max(this.settle, 1); return; }   // Tab war im Hintergrund
+    this.time += ms; this.frames++; this.list.push(ms); this.slowest = Math.max(this.slowest, ms); if (this.time < 1000) return;
+    // Einzelne Hänger, etwa beim Bau eines Modells, sind kein Zeichen für eine schwache Grafikkarte. Darum zählen die langsamsten zehn Prozent nicht mit.
+    const l = this.list.sort((a, b) => a - b).slice(0, Math.max(1, Math.ceil(this.list.length * 0.9))); this.fps = (l.length * 1000) / l.reduce((a, b) => a + b, 0); this.worst = this.slowest; this.time = this.frames = this.slowest = 0; this.list = [];
     this.hist.push(this.fps); if (this.hist.length > 60) this.hist.shift();
     this.since++; if (this.hold > 0) this.hold--; if (this.settle > 0) { this.settle--; return; } if (this.auto) this.think();
   }

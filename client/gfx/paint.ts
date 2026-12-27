@@ -74,7 +74,8 @@ export function turf(w: number, h: number, K: number, base: HTMLCanvasElement, p
     // Insel und Uferweg: alte Steinplatten im Kreis
     { const [x, y, r0, r1] = plot.isle; const ring = (a: number, b: number, m: number, keep: number) => { for (let i = 0; i < m; i++) { if (r() > keep) continue; const t0 = ((i + r() * 0.12) / m) * 6.283, t1 = ((i + 0.8 + r() * 0.14) / m) * 6.283, l = 52 + r() * 24, jog = (r() - 0.5) * K * 0.12, slant = (r() - 0.5) * 0.05; c.fillStyle = `hsl(${222 + r() * 30},${9 + r() * 8}%,${l}%)`; c.beginPath(); c.arc(x, y, b + jog, t0, t1 + slant); c.arc(x, y, a + jog * 0.7, t1 - slant, t0 + slant, true); c.closePath(); c.fill(); c.strokeStyle = 'rgba(30,24,50,.55)'; c.lineWidth = K * 0.03; c.stroke(); } }; for (let k = 0; k < 4; k++) ring(r0 * (0.3 + k * 0.17), r0 * (0.455 + k * 0.17), 9 + k * 6, 1); ring(r1 + K * 0.12, r1 + K * 0.5, 46, 0.82); ring(r1 + K * 0.55, r1 + K * 0.95, 52, 0.4); }
     // Maske
-    c.globalCompositeOperation = 'destination-in'; const cv = canvas(w, h), m = cv.getContext('2d')!; m.filter = `blur(${K * 0.15}px)`; m.fillStyle = '#fff'; for (const b of [...plot.field, ...plot.pass, ...plot.ledge]) rag(m, b, K * 0.45, K * 0.8); c.drawImage(cv, 0, 0);
+    c.globalCompositeOperation = 'destination-in'; const cv = canvas(Math.ceil(w / 4), Math.ceil(h / 4)), m = cv.getContext('2d')!; m.scale(0.25, 0.25); m.filter = `blur(${K * 0.04}px)`; m.fillStyle = '#fff';      // in einem Viertel der Grösse, die Ränder sind ohnehin weich
+    for (const b of [...plot.field, ...plot.pass, ...plot.ledge]) rag(m, b, K * 0.45, K * 0.8); c.drawImage(cv, 0, 0, w, h);
   }, 5, false);
 }
 

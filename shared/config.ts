@@ -3,8 +3,8 @@
 
 export { W, H } from './maps.ts';
 export const TICK = 0.05;         // Sekunden pro Rechenschritt
-export const MAX_PLAYERS = 4;
-export const START_LIVES = [20, 30, 40, 50];         // Leben je nach Personenzahl, alle teilen sie sich
+export const MAX_PLAYERS = 8;
+export const START_LIVES = [20, 30, 40, 50, 60, 68, 76, 84];         // Leben je nach Personenzahl, alle teilen sie sich
 export const START_GOLD = 100;
 export const SELL_RATE = 0.75;
 export const GIFT = 20;
@@ -166,7 +166,7 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 ];
 export const HP_GROWTH = 1.232;             // Lebenspunkte pro Welle
 export const ARMOR_GROWTH = 0.45;         // Rüstung pro Welle, nur bei gerüsteten Gegnern
-export const LANE_HP = [0.83, 0.82, 0.8, 0.79];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const LANE_HP = [0.83, 0.82, 0.8, 0.79, 0.79, 0.78, 0.78, 0.77];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const LANE_SWARM = (n: number) => (n > 24 ? 24 + Math.round((n - 24) * 0.35) : n);   // Zu mehreren schickt jedes Tor kleinere Schwärme, dafür zähere
 export const WAVE_GOLD = (wave: number) => 12 + 4 * wave;
 

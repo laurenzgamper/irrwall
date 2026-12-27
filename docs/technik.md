@@ -14,7 +14,7 @@ Der Server rechnet die Partie in Schritten zu 0,05 Sekunden und schickt zehnmal 
 
 ## Karten
 
-Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 29 mal 59 Feldern. Ein Feld hat darum auf jeder Karte dieselbe Nummer: `Spalte + Zeile * W`. Was nicht zur Karte gehört, ist gesperrt.
+Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 59 Feldern. Ein Feld hat darum auf jeder Karte dieselbe Nummer: `Spalte + Zeile * W`. Was nicht zur Karte gehört, ist gesperrt.
 
 | Feld | Bedeutung |
 | --- | --- |

@@ -161,7 +161,8 @@ export class Sim {
     this.players.push(p);
     return p;
   }
-  private freeRace() { for (let r = 0; r < RACES.length; r++) if (!this.players.some(p => p.race === r)) return r; return 0; }
+  /** Das Volk, das am seltensten vorkommt. */
+  private freeRace() { const n = RACES.map((_, r) => this.players.filter(p => p.race === r).length); return n.indexOf(Math.min(...n)); }
   kings(slot: number) { let n = 0; for (const u of this.units.values()) if (u.owner === slot && UNITS[u.kind].rank === 5) n++; return n; }
   leave(slot: number) {
     const p = this.players[slot];
@@ -597,12 +598,12 @@ const cellAt = (x: number, y: number) => Math.round(x) + Math.round(y) * W;
 
 // ---------- Übertragung ----------
 // Zahlen stehen in Basis 92 mit fester Breite: alle druckbaren Zeichen ausser Anführungszeichen und Backslash.
-// Auch vier volle Bahnen müssen unter 4 KB bleiben, mehr trägt der Raum im Artefakt nicht.
+// Vier volle Bahnen bleiben so unter 4 KB, mehr trägt der Raum im Artefakt nicht. Grössere Stände teilt `parcels` auf.
 const SIGNS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter(c => c !== '"' && c !== '\\').join(''), B = SIGNS.length, VALUE = new Int16Array(128); for (let i = 0; i < B; i++) VALUE[SIGNS.charCodeAt(i)] = i;
 const put = (n: number, w: number) => { let v = Math.max(0, Math.min(B ** w - 1, Math.round(n))), s = ''; for (let i = 0; i < w; i++) { s = SIGNS[v % B] + s; v = Math.floor(v / B); } return s; };
 const get = (s: string, i: number, w: number) => { let v = 0; for (let k = 0; k < w; k++) v = v * B + VALUE[s.charCodeAt(i + k)]; return v; };
-/** Orte auf ein Zwanzigstel Feld genau, in drei Zeichen. */
-const FINE = 20, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Math.max(0, Math.min(WIDE - 1, Math.round((x + 1) * FINE))) + WIDE * Math.max(0, Math.round((y + 1) * FINE)), 3), getAt = (s: string, i: number) => { const v = get(s, i, 3); return { x: (v % WIDE) / FINE - 1, y: Math.floor(v / WIDE) / FINE - 1 }; };
+/** Orte auf ein Vierzehntel Feld genau, in drei Zeichen. */
+const FINE = 14, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Math.max(0, Math.min(WIDE - 1, Math.round((x + 1) * FINE))) + WIDE * Math.max(0, Math.round((y + 1) * FINE)), 3), getAt = (s: string, i: number) => { const v = get(s, i, 3); return { x: (v % WIDE) / FINE - 1, y: Math.floor(v / WIDE) / FINE - 1 }; };
 const IDS = B * B;
 
 export interface Snapshot {
@@ -618,12 +619,12 @@ export interface CastView { seq: number; cell: number; kind: UnitKind; level: nu
 
 const KINDS = UNIT_KINDS.length, FRESH = 11;      // FRESH: in dieser Baupause aufgestellt, sonst 0 bis 10 überstandene Wellen
 export function encode(s: Sim): Snapshot {
-  // Palisaden stehen meist dicht: Abstand zur vorigen und Besitzer in einem Zeichen, bei grossen Lücken in dreien.
-  let wl = '', before = 0; for (const t of [...s.units.values()].filter(u => u.kind === 'wall').sort((a, b) => a.cell - b.cell)) { const gap = t.cell - before; before = t.cell; wl += gap < 22 ? put(gap * 4 + t.owner, 1) : put(B - 1, 1) + put(t.cell * 4 + t.owner, 2); }
+  // Palisaden, nach Person getrennt. Sie stehen meist dicht: Der Abstand zur vorigen passt in ein Zeichen, bei grossen Lücken steht das Feld in dreien.
+  let wl = '', before = 0, whose = -1; for (const t of [...s.units.values()].filter(u => u.kind === 'wall').sort((a, b) => a.owner - b.owner || a.cell - b.cell)) { if (t.owner !== whose) { whose = t.owner; before = 0; wl += put(B - 1, 1) + put(whose, 1); } const gap = t.cell - before; before = t.cell; wl += gap < B - 2 ? put(gap, 1) : put(B - 2, 1) + put(t.cell, 2); }
   let un = '', en = '', cr = '', mi = '', sh = '', ul = '', id = 0;
   for (const t of s.units.values()) {
     if (t.kind === 'wall') continue;
-    un += put(t.cell + W * H * (UNIT_KINDS.indexOf(t.kind) + KINDS * (t.level - 1 + 3 * (t.owner + 4 * (t.who + 8 * (s.isFresh(t) ? FRESH : s.waves(t)))))), 4);
+    un += put(t.cell + W * H * (UNIT_KINDS.indexOf(t.kind) + KINDS * (t.level - 1 + 3 * (t.owner + 8 * (t.who + 8 * (s.isFresh(t) ? FRESH : s.waves(t)))))), 5);
     if (t.level >= UNITS[t.kind].ult.from) en += put(t.energy * 90, 1);
   }
   for (const c of s.creeps) {
@@ -639,17 +640,23 @@ export function encode(s: Sim): Snapshot {
     pg: s.pings.filter(q => s.tick - q.tick < 60).map(q => [q.slot, q.cell, q.tick]),
   };
 }
+/** Teilt einen Spielstand in Pakete auf, die höchstens `room` Zeichen lang sind. Jedes trägt die wichtigsten Werte, der Empfänger behält den Rest vom letzten Mal. */
+export function parcels(s: Snapshot, room: number): Partial<Snapshot>[] {
+  const { un, en, wl, cr, mi, sh, sq, ul, uq, ...head } = s, base = JSON.stringify(head).length, out: { o: Partial<Snapshot>; n: number }[] = [];
+  for (const q of [{ un, en }, { cr }, { wl }, { mi }, { sh, sq }, { ul, uq }] as Partial<Snapshot>[]) { const n = JSON.stringify(q).length, into = out.find(x => x.n + n <= room); if (into) { Object.assign(into.o, q); into.n += n; } else out.push({ o: { ...head, ...q }, n: base + n }); }
+  return out.map(x => x.o);
+}
 export function decodeUnits(un: string, en = ''): UnitView[] {
   const out: UnitView[] = []; let e = 0;
-  for (let i = 0; i + 4 <= un.length; i += 4) {
-    let v = get(un, i, 4); const take = (n: number) => { const q = v % n; v = Math.floor(v / n); return q; };
-    const u: UnitView = { cell: take(W * H), kind: UNIT_KINDS[take(KINDS)], level: take(3) + 1, owner: take(4), who: take(8), fresh: false, energy: 0, grown: v }; if (v === FRESH) { u.fresh = true; u.grown = 0; }
+  for (let i = 0; i + 5 <= un.length; i += 5) {
+    let v = get(un, i, 5); const take = (n: number) => { const q = v % n; v = Math.floor(v / n); return q; };
+    const u: UnitView = { cell: take(W * H), kind: UNIT_KINDS[take(KINDS)], level: take(3) + 1, owner: take(8), who: take(8), fresh: false, energy: 0, grown: v }; if (v === FRESH) { u.fresh = true; u.grown = 0; }
     if (u.level >= UNITS[u.kind].ult.from && e < en.length) u.energy = get(en, e++, 1) / 90;
     out.push(u);
   }
   return out;
 }
-export function decodeWalls(wl: string): UnitView[] { const out: UnitView[] = []; let cell = 0; for (let i = 0; i < wl.length;) { let v = get(wl, i++, 1); if (v === B - 1) { v = get(wl, i, 2); i += 2; cell = v >> 2; } else cell += v >> 2; out.push({ cell, kind: 'wall', level: 1, owner: v & 3, fresh: false, energy: 0, grown: 0, who: 0 }); } return out; }
+export function decodeWalls(wl: string): UnitView[] { const out: UnitView[] = []; let cell = 0, owner = 0; for (let i = 0; i < wl.length;) { const v = get(wl, i++, 1); if (v === B - 1) { owner = get(wl, i++, 1); cell = 0; continue; } if (v === B - 2) { cell = get(wl, i, 2); i += 2; } else cell += v; out.push({ cell, kind: 'wall', level: 1, owner, fresh: false, energy: 0, grown: 0, who: 0 }); } return out; }
 export function decodeCreeps(cr: string): CreepView[] {
   const out: CreepView[] = []; let id = 0;
   for (let i = 0; i < cr.length; i += 5) {

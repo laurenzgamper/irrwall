@@ -1,6 +1,6 @@
 # Irrwall
 
-Koop-Tower-Defense im Browser für 1 bis 4 Leute, gebaut für den Desktop. Arbeitstitel.
+Koop-Tower-Defense im Browser für 1 bis 8 Leute, gebaut für den Desktop. Arbeitstitel.
 
 Vier Völker verteidigen eine Quelle gegen 15 Wellen. Jedes hat Bauern, Schützen, Ritter, Magier, ein Haus und einen König, dazu eine eigene Regel und ein Gerät, das nur dieses Volk besitzt. Palisaden lenken die Gegner durch dein Labyrinth. Zu mehreren hat jede Person eine eigene Bahn, vor der Quelle verteidigen alle gemeinsam.
 
@@ -38,14 +38,15 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 
 | Taste | Wirkung |
 |---|---|
-| Q | Palisade, mit gedrückter Maustaste ganze Reihen |
-| W E R T A S D | Bauer, Schütze, Ritter, Eigenart, Magier, Haus, König |
-| Klick auf eine Figur, dann W, G, F oder X | ausbauen, umziehen, Spezialattacke, entlassen |
+| 1 oder Q | Palisade, mit gedrückter Maustaste ganze Reihen |
+| 2 bis 8 | Bauer, Schütze, Ritter, Eigenart, Magier, Haus, König |
+| Klick auf eine Figur, dann E, G, F oder X | ausbauen, umziehen, Spezialattacke, entlassen |
 | Leertaste | bereit für die nächste Welle |
 | F | alle bereiten Spezialattacken auslösen |
 | G | den anderen eine Stelle zeigen |
 | C | ganze Karte oder eigene Bahn |
-| Mausrad, Pfeiltasten | zoomen, verschieben |
+| Mausrad | zoomen |
+| W A S D oder Pfeiltasten | Kamera verschieben |
 | rechte und mittlere Maustaste | drehen, verschieben |
 
 ## Balance und Tests

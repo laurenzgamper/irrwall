@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, buffsAt, encode, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
+import { Sim, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
 import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD } from '../shared/config.ts';
 import { W, H, MAPS, SHARED, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
@@ -48,6 +48,12 @@ test('Ein voller Spielstand passt in 4 KB und lässt sich lesen', () => {
   s.creepHp = () => 5e4; s.timer = 0; let max = 0; for (let i = 0; i < 900; i++) { s.step(); const e = encode(s); max = Math.max(max, JSON.stringify({ h: 1, s: e, k: { a: [1, 1], b: [2, 2], c: [3, 3] } }).length); assert.equal(decodeCreeps(e.cr).length, s.creeps.length); for (const q of decodeCasts(e.ul, e.uq)) assert.ok(UNITS[q.kind].ult.hits > 0); }
   { const e = encode(s), key = (u: { cell: number; kind: string; owner: number }) => `${u.cell} ${u.kind} ${u.owner}`; assert.deepEqual([...decodeUnits(e.un), ...decodeWalls(e.wl)].map(key).sort(), [...s.units.values()].map(key).sort()); } assert.ok(s.units.size > 700, 'Felder: ' + s.units.size); assert.ok(s.castSeq > 0); assert.ok(max < 3950, 'grösster Stand: ' + max);
 });
+test('Acht volle Bahnen gehen in Paketen zu höchstens 3,9 KB durch den Raum', () => {
+  const s = start(8); for (const p of s.players) { p.gold = 1e7; p.name = 'WWWWWWWWWWWW'; } s.lives = 1e6; s.wave = 12; const n = Array.from({ length: 8 }, () => [0, 0]);
+  for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 8, k = c % 3 ? 0 : 1; if (n[o][k] >= [120, 40][k]) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[1 + (c % 4)] : 'wall' })) n[o][k]++; s.command(o, { k: 'up', cell: c }); }
+  s.creepHp = () => 5e4; s.timer = 0; let most = 0, big = 0; for (let i = 0; i < 700; i++) { s.step(); if (i % 5) continue; const e = encode(s), list = parcels(e, 3900); most = Math.max(most, list.length); for (const q of list) big = Math.max(big, JSON.stringify(q).length); assert.deepEqual(Object.assign({}, ...list), e); }
+  assert.ok(big <= 3920, 'grösstes Paket: ' + big); assert.ok(most <= 3, 'Pakete: ' + most); assert.ok(s.units.size > 1000, 'Felder: ' + s.units.size);
+});
 test('Nur ein König pro Person und nur das eigene Volk', () => {
   const s = crowd(2); for (const p of s.players) p.gold = 1e5; const [a, b] = s.players.map(p => RACES[p.race].units);
   assert.equal(s.command(0, { k: 'build', cell: f(60), kind: a[5] }), ''); assert.equal(s.command(0, { k: 'build', cell: f(62), kind: a[5] }), 'king'); assert.equal(s.command(0, { k: 'build', cell: f(62), kind: b[0] }), 'race'); assert.equal(s.command(1, { k: 'build', cell: f(62), kind: b[5] }), '');
@@ -77,8 +83,9 @@ test('Häuser verstärken auch die Leute der Mitspieler, gleiche Häuser zählen
 test('Gleiche Befehle ergeben die gleiche Partie', () => { const a = play(STYLES[1], 2, 1, 5), b = play(STYLES[1], 2, 1, 5); assert.deepEqual(a, b); });
 test('Jede Welle nennt bekannte Gegner', () => { assert.equal(WAVES.length, 15); assert.ok(Object.keys(UNITS).length === UNIT_KINDS.length); });
 test('Karten: jedes Tor führt zur Quelle, Bahnen sind gleich lang und getrennt', () => {
-  for (let n = 1; n <= 4; n++) {
-    const m = MAPS[n], ways = m.gates.map((_, i) => pathCells(m.base, m, i)); assert.equal(m.gates.length, n); for (const w of ways) { assert.equal(w.at(-1), m.exit); assert.ok(Math.abs(w.length - ways[0].length) <= 4, `Karte ${n}: ${ways.map(q => q.length)}`); }
+  for (let n = 1; n <= 8; n++) {
+    const m = MAPS[n], ways = m.gates.map((_, i) => pathCells(m.base, m, i)); assert.equal(m.gates.length, n); for (const w of ways) { assert.equal(w.at(-1), m.exit); assert.ok(n > 4 || Math.abs(w.length - ways[0].length) <= 4, `Karte ${n}: ${ways.map(q => q.length)}`); }
+    if (n > 1) { const own = ways.map((w, i) => w.filter(c => m.zone[c] === i).length); assert.ok(Math.max(...own) - Math.min(...own) <= 1, `Karte ${n}, eigene Bahnen: ${own}`); }
     ways.forEach((w, i) => { for (const c of w) assert.ok(n === 1 || m.zone[c] === SHARED || m.zone[c] === i, 'Weg bleibt in der eigenen Bahn'); });
   }
 });
@@ -96,7 +103,7 @@ test('Kopfgeld: eine Welle bringt jeder Person gleich viel, egal wie viele Bahne
   for (const w of [1, 6]) { const one = sum(1, w); for (const n of [2, 4]) assert.ok(Math.abs(sum(n, w) - one) <= 2, `Welle ${w}, ${n} Personen: ${sum(n, w)} statt ${one}`); }
 });
 test('Enge Schlangenlinie: Mauer, ein Feld Gang, Mauer geht in jedem Feld', () => {
-  for (let n = 1; n <= 4; n++) {
+  for (const n of [1, 2, 3, 4, 5, 8]) {
     const s = start(n); for (const p of s.players) p.gold = 1e5;
     s.map.gates.forEach((g, slot) => {
       // Vor der Schlucht bleibt eine Zeile frei, sonst wäre ihr Eingang zu

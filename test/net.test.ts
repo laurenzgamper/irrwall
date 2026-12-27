@@ -30,7 +30,7 @@ test('Raum: Plätze stimmen nach Weggehen, Neuladen und «Nochmals spielen»', a
   assert.equal(a.s!.p.length, 2); assert.equal(C.slot, 1, 'Lea rückt nach'); C.send({ k: 'race', r: 3 }); await wait(400); assert.equal(a.s!.p[1][6], 3, 'Befehle treffen den richtigen Platz');
   A.leave(); C.leave();
 });
-test('Raum: der fünfte Gast erfährt, dass kein Platz frei ist', async () => {
-  const api = hall(), A = await room(api, 'A', 'ABCD', true); watch(A); const all = [A]; for (const n of ['B', 'C', 'D']) { asTab(n); const s = await room(api, n, 'ABCD', false); watch(s); all.push(s); await wait(60); }
+test('Raum: der neunte Gast erfährt, dass kein Platz frei ist', async () => {
+  const api = hall(), A = await room(api, 'A', 'ABCD', true); watch(A); const all = [A]; for (const n of ['B', 'C', 'D', 'F', 'G', 'H', 'I']) { asTab(n); const s = await room(api, n, 'ABCD', false); watch(s); all.push(s); await wait(60); }
   asTab('E'); const E = await room(api, 'E', 'ABCD', false), e = watch(E); all.push(E); for (let i = 0; i < 80 && !e.t; i++) await wait(100); assert.match(e.t, /voll/); all.forEach(s => s.leave());
 });

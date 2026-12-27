@@ -12,10 +12,14 @@ const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12), rr = (a: number, b: 
 export class Sound {
   ctx: BaseAudioContext; music: GainNode; sfx: GainNode; speech: GainNode; mood: Mood = { phase: 'menu', left: 99, wave: 1, boss: false, crowd: 0, race: 1 };
   bpm = 70; heat = 0.15;                                 // heat: 0 ruhig, 1 volle Schlacht
-  private out: GainNode; private room: GainNode; private wind: GainNode; private brook: GainNode; private hiss: AudioBuffer; private step = 0; private at = 0; private motif: number[] = []; private last = new Map<string, number>(); private recent: number[] = [];
+  private out: GainNode; private room: GainNode; private wind: GainNode; private brook: GainNode; private hiss: AudioBuffer; private step = 0; private at = 0; private motif: number[] = []; private last = new Map<string, number>(); private recent: number[] = []; private room2!: BiquadFilterNode; private busy = 0; private busyAt = 0;
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx; const gain = (v: number, to: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.2; const end = gain(0.82, ctx.destination); lim.connect(end); this.out = gain(1, lim); this.music = gain(0.55, this.out); this.sfx = gain(0.7, this.out); this.speech = gain(1, this.out);
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.2; const end = gain(0.82, ctx.destination); lim.connect(end); this.out = gain(1, lim); 
+    // Die Musik macht im Kampf in den Mitten Platz, die Geräusche haben ihren eigenen Begrenzer. So bleibt beides auseinander.
+    this.room2 = ctx.createBiquadFilter(); this.room2.type = 'peaking'; this.room2.frequency.value = 1500; this.room2.Q.value = 0.5; this.room2.gain.value = 0; this.room2.connect(this.out); this.music = gain(0.55, this.room2);
+    const tame = ctx.createDynamicsCompressor(); tame.threshold.value = -24; tame.knee.value = 12; tame.ratio.value = 5; tame.attack.value = 0.005; tame.release.value = 0.14; tame.connect(this.out); this.sfx = gain(0.7, tame);
+    this.speech = gain(1, this.out);
     this.hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); { const d = this.hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     // Hall aus abklingendem Rauschen
     const conv = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 2.1), ir = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { const x = (Math.random() * 2 - 1) * (1 - i / n) ** 2.6; y += (x - y) * (0.55 - 0.4 * (i / n)); d[i] = y; } } conv.buffer = ir; this.room = gain(0.5, conv); conv.connect(gain(0.6, this.out));
@@ -43,10 +47,15 @@ export class Sound {
   private pan(x: number, to: AudioNode) { if (!this.ctx.createStereoPanner) return to; const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, x)); p.connect(to); return p; }
 
   // ---------- Geräusche ----------
-  /** `x` von -1 (Portal) bis 1 (Quelle). Gleiche Geräusche kommen höchstens alle paar Hundertstel. */
-  play(name: string, lv = 1, x = 0, t = this.ctx.currentTime) {
-    const f = SOUNDS[name]; if (!f) return; const gap = name.startsWith('ult-') || name.length < 3 ? 0.02 : 0.075; if (t - (this.last.get(name) ?? -9) < gap) return;
-    this.recent = this.recent.filter(q => t - q < 0.12); if (this.recent.length > 8 && !name.startsWith('ult-')) return; this.last.set(name, t); this.recent.push(t); f(this, t + 0.004, lv, this.pan(x, this.sfx));
+  /**
+   * `x` von -1 (links) bis 1 (rechts), `vol` wie nah am Bild. Damit im Gedränge kein Klangbrei entsteht, gilt eine Rangfolge:
+   * Könige und Spezialattacken kommen immer durch, gewöhnliche Angriffe leiser, seltener und höchstens drei auf einmal.
+   */
+  play(name: string, lv = 1, x = 0, t = this.ctx.currentTime, vol = 1) {
+    const f = SOUNDS[name]; if (!f) return; const u = UNITS[name as FolkKind], rank = u ? u.rank : -1, big = name.startsWith('ult-') || rank === 5, [gap, loud] = big ? [0.05, 1] : u ? ([[0.5, 0.26], [0.3, 0.36], [0.2, 0.55], [0.24, 0.5], [0.24, 0.5], [0, 1], [0.9, 0.3]][rank] ?? [0.2, 0.5]) : name === 'tod' ? [0.16, 0.45] : name === 'knall' ? [0.14, 0.5] : [0.075, 1];
+    if (t - (this.last.get(name) ?? -9) < gap) return; this.recent = this.recent.filter(q => t - q < 0.16); if (!big && u && this.recent.length >= 3) return; if (vol < 0.12) return;
+    this.busy = Math.min(1, this.busy * Math.exp((this.busyAt - t) * 0.8) + (big ? 0.35 : u ? 0.07 : 0.02)); this.busyAt = t; this.last.set(name, t); if (u && !big) this.recent.push(t);
+    const g = this.ctx.createGain(); g.gain.value = loud * vol * (big ? 1 : 1 - this.busy * 0.35); g.connect(this.pan(x, this.sfx)); f(this, t + 0.004, lv, g);
   }
 
   // ---------- Musik ----------
@@ -58,7 +67,7 @@ export class Sound {
       // Wohin die Reise geht
       const rush = m.phase === 'build' ? 1 - Math.min(1, Math.max(0, m.left - 1) / 13) : 0, tempo = m.phase === 'wave' ? 112 + m.wave * 1.3 + (m.boss ? 6 : 0) : m.phase === 'build' ? mix(68, 114, rush) : m.phase === 'menu' ? 74 : 62, heat = m.phase === 'wave' ? 0.68 + 0.22 * m.crowd + (m.boss ? 0.1 : 0) : m.phase === 'build' ? mix(0.1, 0.66, rush) : m.phase === 'menu' ? 0.2 : 0.05;
       this.bpm += (tempo - this.bpm) * (tempo > this.bpm ? 0.1 : 0.045); this.heat += (heat - this.heat) * (heat > this.heat ? 0.13 : 0.07);
-      const calm = 1 - this.heat, d = 60 / this.bpm / 4; this.wind.gain.setTargetAtTime(0.02 * calm + 0.005, this.at, 0.6); this.brook.gain.setTargetAtTime(0.012 * calm, this.at, 0.6); this.beat(this.step, this.at, d); this.step++; this.at += d;
+      this.room2.gain.setTargetAtTime(-9 * Math.max(0, this.heat - 0.45) - 5 * this.busy, this.at, 0.3); const calm = 1 - this.heat, d = 60 / this.bpm / 4; this.wind.gain.setTargetAtTime(0.02 * calm + 0.005, this.at, 0.6); this.brook.gain.setTargetAtTime(0.012 * calm, this.at, 0.6); this.beat(this.step, this.at, d); this.step++; this.at += d;
     }
   }
   private beat(n: number, t: number, d: number) {
@@ -66,13 +75,13 @@ export class Sound {
     // Fläche, je hitziger, desto leiser
     if (s === 0 && (fight || bar % 2 === 0)) for (const c of chord) this.pad(o, t, hz(c + (c < 55 ? 12 : 0)), d * (fight ? 16 : 32), 0.026 * (1.15 - h * 0.7));
     // Leitinstrument
-    if (Math.random() < mix(s % 4 ? 0.26 : 0.6, 0.55, h) && s % 2 === 0) { const f = hz(pick(chord) + 24 + (Math.random() < 0.3 ? 12 : 0)); LEAD[r](this, t, f, 0.095 * (1.1 - h * 0.35), o); }
+    if (Math.random() < mix(s % 4 ? 0.26 : 0.6, s % 8 ? 0.06 : 0.3, h) && s % 2 === 0) { const f = hz(pick(chord) + 24 + (Math.random() < 0.3 ? 12 : 0)); LEAD[r](this, t, f, 0.095 * (1.1 - h * 0.35), o); }
     if (!fight && bar % 8 >= 4 && [0, 6, 10, 14].includes(s)) { const i = (bar % 2) * 4 + [0, 6, 10, 14].indexOf(s); if (Math.random() < 0.8) this.flute(o, t, hz(62 + this.motif[i % 8]), d * (s === 14 ? 7 : 5), 0.075 * (1 - h)); }
     if (s % 4 === 1 && Math.random() < (1 - h) * 0.16) this.bird(t);
     // Herzschlag, dann Trommeln
     if (h > 0.28 && (s === 0 || (s === 3 && h < 0.62))) this.thud(o, t, 52, 0.34 * h);
     if (h > 0.5) { if ('x..x..x.x.x..x..'[s] === 'x') this.thud(o, t, s % 8 ? 88 : 60, 0.15 * h * (s % 8 ? 0.8 : 1.3), 0.2); if (s % 4 === 2) this.noise(o, t, 'bandpass', 3800, 3000, 1.2, 0.05, 0.05 * h); if (s % 2 === 0) this.bow(o, t, hz(root + ([0, 0, 12, 0, 7, 0, 12, 10][s / 2] ?? 0)), d * 1.6, 0.2 * h, 900, 0.012); }
-    if (h > 0.72) { this.noise(o, t, 'highpass', 6500, 7000, 0.7, 0.03, s % 4 ? 0.018 : 0.034); if (s % 2) this.bow(o, t, hz(root + 24 + [7, 12, 15, 12, 7, 10, 12, 15][(s - 1) / 2]), d * 1.2, 0.1 * h, 1700, 0.008); if (s > 11 && bar % 4 === 3) this.thud(o, t, 130 - (s - 12) * 16, 0.26 * h, 0.18); }
+    if (h > 0.72) { this.noise(o, t, 'highpass', 6500, 7000, 0.7, 0.03, s % 4 ? 0.018 : 0.034); if (s % 2 && bar % 4 > 1) this.bow(o, t, hz(root + 24 + [7, 12, 15, 12, 7, 10, 12, 15][(s - 1) / 2]), d * 1.2, 0.06 * h, 1300, 0.008); if (s > 11 && bar % 4 === 3) this.thud(o, t, 130 - (s - 12) * 16, 0.26 * h, 0.18); }
     if (h > 0.8 && s === 0 && bar % 2 === 0 && (this.mood.boss || this.mood.wave > 9)) { this.horn(o, t, hz(root + 24), d * 10, 0.11); this.horn(o, t + d * 6, hz(root + 31), d * 8, 0.09); }
     // Wirbel in den letzten Sekunden vor der Welle
     if (this.mood.phase === 'build' && this.mood.left <= 4 && this.mood.left > 0) this.thud(o, t, 70 + s * 3, 0.07 + 0.05 * (4 - this.mood.left), 0.12);
@@ -147,6 +156,6 @@ export class Speaker {
     const src = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); src.buffer = tape.sound; g.gain.value = this.vol.voice * (ult ? 2.1 : 1.8); p.pan.value = Math.max(-0.6, Math.min(0.6, x * 0.6)); src.connect(g).connect(p).connect(this.s.speech); src.start(t + 0.01, cut[0], cut[1] + 0.07); this.talk = { end: t + cut[1], g, loud: ult };
     const m = this.s.music.gain, full = this.vol.music * 1.9; m.setTargetAtTime(full * 0.6, t, 0.06); m.setTargetAtTime(full, t + cut[1], 0.25); return true;                       // die Musik macht kurz Platz
   }
-  apply() { if (!this.s || !this.ctx) return; const t = this.ctx.currentTime, k = this.vol.mute ? 0 : 1; this.s.music.gain.setTargetAtTime(this.vol.music * 1.9 * k, t, 0.05); this.s.sfx.gain.setTargetAtTime(this.vol.sfx * 1.05 * k, t, 0.05); }
-  play(name: string, lv = 1, x = 0) { if (this.s && !this.vol.mute && this.ctx!.state === 'running') this.s.play(name, lv, x); }
+  apply() { if (!this.s || !this.ctx) return; const t = this.ctx.currentTime, k = this.vol.mute ? 0 : 1; this.s.music.gain.setTargetAtTime(this.vol.music * 1.9 * k, t, 0.05); this.s.sfx.gain.setTargetAtTime(this.vol.sfx * 0.8 * k, t, 0.05); }
+  play(name: string, lv = 1, x = 0, vol = 1) { if (this.s && !this.vol.mute && this.ctx!.state === 'running') this.s.play(name, lv, x, this.ctx!.currentTime, vol); }
 }

@@ -414,7 +414,7 @@ function plinth(race: number, rank: number, L: number, team: number, seed: numbe
 const cache = new Map<string, () => FolkModel>();
 export function folk(kind: FolkKind, level: number, owner: number): FolkModel { const key = kind + level + owner; let f = cache.get(key); if (!f) cache.set(key, (f = make(kind, level, owner))); return f(); }
 function draw(kind: FolkKind, level: number, owner: number) {
-  const { race, rank } = UNITS[kind], L = (level - 1) * 2, team = TEAM[owner & 3], r = new Rig(), king = rank === 5; F = race;
+  const { race, rank } = UNITS[kind], L = (level - 1) * 2, team = TEAM[owner & 7], r = new Rig(), king = rank === 5; F = race;
   const top = DRAW[kind](r, L, team), base = plinth(race, rank, level - 1, team, kind.length * 7), scale = SIZE[rank] * GROW[level - 1]; if (king && level > 1) wings(r, race, level + 1);
   if (level === MAX_LEVEL && rank > 0 && rank !== 3 && rank !== 6) r.j('head').add('glow', torus(king ? 0.34 : 0.23, 0.011, 6, 26), RACE_GLOW[race][1], [-0.08, king ? 0.62 : 0.52, 0], [1.4, 0, 0], 1, 1, 1.5);
   return { r, top, h: base.h, scale, race, rank, bg: base.k.figure('fuss'), parts: [...r.k].map(([n, k]) => [n, k.figure(n)] as const) };

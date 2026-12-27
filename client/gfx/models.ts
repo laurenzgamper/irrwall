@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as P from './paint.ts';
 import type { CreepKind } from '../../shared/config.ts';
 
-export const TEAM = [0xe23b2e, 0x2f7fe6, 0xf2b01e, 0x9a4fe0];
+export const TEAM = [0xe23b2e, 0x2f7fe6, 0xf2b01e, 0x9a4fe0, 0x1fc4c0, 0xff7ac0, 0xf4f1ea, 0x8a5a2c];
 export type Mat = 'wood' | 'stone' | 'dark' | 'roof' | 'metal' | 'hide' | 'crystal' | 'glow' | 'cloth' | 'rock' | 'skin' | 'skin0' | 'skin1' | 'skin2' | 'skin3' | 'ice' | 'aura' | 'spirit';
 const maps = { wood: P.wood(), stone: P.stone(), dark: P.stone(256, 20), roof: P.shingle(), metal: P.metal(), hide: P.hide(), crystal: P.crystal(), rock: P.rock() };
 /** Standardmaterial mit hellem Rand, damit sich Figuren vom Boden abheben. */

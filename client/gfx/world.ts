@@ -15,6 +15,8 @@ const noise = (() => { const r = P.rnd(11), g = new Float32Array(4096).map(() =>
 const fbm = (x: number, y: number) => noise(x, y) * 0.6 + noise(x * 2.1, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3) * 0.12;
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const WATER = -0.85;
+/** Farbe hinter der Welt. */
+const SKY = 0x1c2f5a;
 const UP = new THREE.Vector3(0, 1, 0);
 /** Halbe Länge und Breite der Karte in Feldern, vom Rand der äussersten Felder aus. */
 export const extent = (m: GameMap) => { const [c0, r0, c1, r1] = m.rect; return { hx: (r1 - r0) / 2, hz: (c1 - c0) / 2 }; };
@@ -51,22 +53,22 @@ function relief(m: GameMap) {
   return { height, off, hx, hz, doors, passes, land, ledges, ridges, wx, wz, fall };
 }
 /** Wasser mit wandernden Lichtadern. */
-const waterMat = (deep = 0) => new THREE.ShaderMaterial({
-  transparent: true, uniforms: { t: uTime, fogC: { value: new THREE.Color(0x33508c) }, fogR: uFog, deep: { value: deep } },
+const waterMat = (deep = 0, saum = 1e4) => new THREE.ShaderMaterial({
+  transparent: true, uniforms: { t: uTime, fogC: { value: new THREE.Color(0x33508c) }, fogR: uFog, deep: { value: deep }, saum: { value: saum }, dunst: { value: new THREE.Color(SKY) } },
   vertexShader: 'varying vec3 w; varying float d; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; vec4 v=viewMatrix*p; d=-v.z; gl_Position=projectionMatrix*v; }',
-  fragmentShader: `uniform float t,deep; uniform vec3 fogC; uniform vec2 fogR; varying vec3 w; varying float d;
+  fragmentShader: `uniform float t,deep,saum; uniform vec3 fogC,dunst; uniform vec2 fogR; varying vec3 w; varying float d;
       vec2 h(vec2 p){ p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
       float cell(vec2 p){ vec2 i=floor(p),f=fract(p); float a=8.,b=8.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)),o=h(i+g); o=.5+.42*sin(t*.9+6.28*o); float q=length(g+o-f); if(q<a){b=a;a=q;}else if(q<b)b=q; } return b-a; }
       void main(){ vec2 p=w.xz*vec2(.75,1.1)*(1.+deep*.7)+vec2(-t*.35,0.); float c=cell(p+.35*sin(p.yx*1.3+t*.5)),c2=cell(p*2.1+4.); float line=1.-smoothstep(.02,.13,c); float sp=1.-smoothstep(.0,.05,c2);
-        vec3 col=mix(vec3(.03,.3,.46),vec3(.06,.58,.66),smoothstep(0.,.6,c)); col=mix(col,col*vec3(.6,1.05,1.3)+vec3(0.,.1,.16),deep); col+=line*vec3(.35,.62,.6)+sp*vec3(.28,.34,.3); float f=smoothstep(fogR.x,fogR.y,d); gl_FragColor=vec4(mix(col,fogC,f),.93);
+        vec3 col=mix(vec3(.03,.3,.46),vec3(.06,.58,.66),smoothstep(0.,.6,c)); col=mix(col,col*vec3(.6,1.05,1.3)+vec3(0.,.1,.16),deep); col+=line*vec3(.35,.62,.6)+sp*vec3(.28,.34,.3); float f=smoothstep(fogR.x,fogR.y,d); gl_FragColor=vec4(mix(dunst,mix(col,fogC,f),smoothstep(.5,9.,saum-abs(w.x))),.93);
       }` });
 const coarse = <T>(f: () => T): T => { const keep = fine.q; fine.q = 0; try { return f(); } finally { fine.q = keep; } };
-export interface World { group: THREE.Group; fires: THREE.Vector3[]; air: THREE.Object3D; mist: THREE.Vector3 | null; gates: { p: THREE.Vector3; side: number }[]; well: THREE.Vector3; tufts: THREE.Object3D; hx: number; hz: number; detail: (on: boolean) => void }
+export interface World { group: THREE.Group; fires: THREE.Vector3[]; air: THREE.Object3D; mist: THREE.Vector3 | null; gates: { p: THREE.Vector3; side: number }[]; well: THREE.Vector3; tufts: THREE.Object3D; hx: number; hz: number; detail: (on: boolean) => void; free: () => void }
 /** Die Lichter gehören zu keiner Karte. Bliebe ihre Zahl nicht gleich, müsste die Grafikkarte alles neu übersetzen. */
 export interface Lights { sun: THREE.DirectionalLight; portal: THREE.PointLight; well: THREE.PointLight; fires: THREE.PointLight[]; day: (k: number) => void; place: (w: World, gate: number) => void; follow: (x: number, z: number, rx: number, rz: number) => void }
 
 export function makeLights(scene: THREE.Scene): Lights {
-  scene.background = new THREE.Color(0x1c2f5a); scene.fog = new THREE.Fog(0x33508c, 25, 47);
+  scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(0x33508c, 25, 47);
   const sky = new THREE.HemisphereLight(0xb4d4ff, 0x8a7a4a, 1.75); scene.add(sky);
   const sun = new THREE.DirectionalLight(0xffdf9e, 3.5); sun.position.set(-9, 13, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 11, bottom: -11, near: 1, far: 40 }); scene.add(sun, sun.target);
   const rim = new THREE.DirectionalLight(0x7a8cff, 0.9); rim.position.set(8, 6, -10); scene.add(rim);
@@ -89,17 +91,20 @@ export function makeWorld(map: GameMap): World {
   const pos = geo.attributes.position, tint = new Float32Array(pos.count * 3), kind = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), h = height(x, z), e = 0.22, s = Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e); pos.setY(i, h); kind[i] = smooth(0.55, 1.15, s) + smooth(-0.25, -0.7, h) * 0.75; const n = fbm(x * 0.5, z * 0.5), k = 0.8 + n * 0.45; tint.set([k * (0.9 + n * 0.25), k, k * (0.95 - n * 0.2)], i * 3); }
   geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(tint, 3)); geo.setAttribute('aRock', new THREE.BufferAttribute(kind, 1));
-  const cw = hx * 2 + 4, ch = hz * 2 + 4, res = area > 3 ? 46 : 64, to = (b: Box) => [(b[0] + cw / 2) * res, (b[1] + ch / 2) * res, (b[2] + cw / 2) * res, (b[3] + ch / 2) * res], turf = P.turf(Math.round(cw * res), Math.round(ch * res), res, grassT.image as HTMLCanvasElement, { field: fields.map(to), pass: passes.map(p => to([p.x0, p.z - 1.5, p.x1, p.z + 1.5])), ledge: ledges.map(to), isle: [(wx + cw / 2) * res, (wz + ch / 2) * res, (ISLE + 0.12) * res, (MOAT - 0.06) * res] });
+  const cw = hx * 2 + 4, ch = hz * 2 + 4, res = area > 14 ? 32 : area > 3 ? 46 : 64, to = (b: Box) => [(b[0] + cw / 2) * res, (b[1] + ch / 2) * res, (b[2] + cw / 2) * res, (b[3] + ch / 2) * res], turf = P.turf(Math.round(cw * res), Math.round(ch * res), res, grassT.image as HTMLCanvasElement, { field: fields.map(to), pass: passes.map(p => to([p.x0, p.z - 1.5, p.x1, p.z + 1.5])), ledge: ledges.map(to), isle: [(wx + cw / 2) * res, (wz + ch / 2) * res, (ISLE + 0.12) * res, (MOAT - 0.06) * res] });
   const ground = new THREE.MeshStandardMaterial({ map: grassT, vertexColors: true, roughness: 0.95 });
   ground.onBeforeCompile = s => {
-    s.uniforms.rockMap = { value: rockT }; s.uniforms.turfMap = { value: turf }; s.uniforms.turfS = { value: new THREE.Vector2(cw, ch) };
+    s.uniforms.saum = { value: new THREE.Vector2(38 + ox, 20 + oz) }; s.uniforms.dunst = { value: new THREE.Color(SKY) }; s.uniforms.rockMap = { value: rockT }; s.uniforms.turfMap = { value: turf }; s.uniforms.turfS = { value: new THREE.Vector2(cw, ch) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRock; varying float vRock; varying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock=aRock; vP=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap, turfMap; uniform vec2 turfS; varying float vRock; varying vec3 vP;').replace('#include <map_fragment>', `vec4 gr=texture2D(map,vP.xz*.27); vec2 tu=vec2(vP.x/turfS.x+.5,.5-vP.z/turfS.y); vec4 tf=texture2D(turfMap,tu); tf.a*=step(0.,tu.x)*step(tu.x,1.)*step(0.,tu.y)*step(tu.y,1.); gr.rgb=mix(gr.rgb,tf.rgb,tf.a); vec4 ro=texture2D(rockMap,vec2(vP.x*.3+vP.z*.3,vP.y*.42+vP.z*.12)); float lum=dot(gr.rgb,vec3(.33)); float m=smoothstep(.3,.7,vRock+(lum-.3)*.7); diffuseColor*=vec4(mix(gr.rgb,ro.rgb*vec3(1.22,1.12,1.02),m),1.);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap, turfMap; uniform vec2 turfS, saum; uniform vec3 dunst; varying float vRock; varying vec3 vP;').replace('#include <map_fragment>', `vec4 gr=texture2D(map,vP.xz*.27); vec2 tu=vec2(vP.x/turfS.x+.5,.5-vP.z/turfS.y); vec4 tf=texture2D(turfMap,tu); tf.a*=step(0.,tu.x)*step(tu.x,1.)*step(0.,tu.y)*step(tu.y,1.); gr.rgb=mix(gr.rgb,tf.rgb,tf.a); vec4 ro=texture2D(rockMap,vec2(vP.x*.3+vP.z*.3,vP.y*.42+vP.z*.12)); float lum=dot(gr.rgb,vec3(.33)); float m=smoothstep(.3,.7,vRock+(lum-.3)*.7); diffuseColor*=vec4(mix(gr.rgb,ro.rgb*vec3(1.22,1.12,1.02),m),1.);`)
+      // Am Rand der Welt verschwindet das Land im Dunst
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+ vec2 weit=saum-abs(vP.xz-vec2(0.,-3.)); gl_FragColor.rgb=mix(dunst,gl_FragColor.rgb,smoothstep(.5,9.,min(weit.x,weit.y)));`);
   };
   const land = new THREE.Mesh(geo, ground); land.receiveShadow = true;  g.add(land);
   // Lichtung als weich auslaufendes Bild
   // Fluss
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(62 + ox * 2, 16), waterMat()); water.rotation.x = -Math.PI / 2; water.position.set(0, WATER, 11.2 + oz); g.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(62 + ox * 2, 16), waterMat(0, 31 + ox)); water.rotation.x = -Math.PI / 2; water.position.set(0, WATER, 11.2 + oz); g.add(water);
   { const moat = new THREE.Mesh(new THREE.RingGeometry(ISLE - 0.5, MOAT + 0.6, 64), waterMat(1)); moat.rotation.x = -Math.PI / 2; moat.position.set(wx, -0.3, wz); g.add(moat); }
   if (fall) { // Wasserfall aus der Klippe, ein Bach führt in den Graben
     const run = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.1), waterMat(1)); run.rotation.x = -Math.PI / 2; run.position.set(wx + MOAT + 0.9, -0.3, wz); g.add(run);
@@ -108,7 +113,7 @@ export function makeWorld(map: GameMap): World {
 
   // Wald, als Instanzen mit Wind im Shader
   const r = P.rnd(23), spots: { x: number; z: number; h: number }[] = [];
-  for (let i = 0; i < 2600 * area && spots.length < 330 + 100 * area; i++) { const x = (r() - 0.5) * (62 + ox * 2), z = -21 - oz + r() * (32 + oz * 2), h = height(x, z), d = off(x, z), wall = Math.abs(x) < hx + 0.6 && Math.abs(z) < hz + 0.6, grat = wall && (ridges.some(b => away(b, x, z) < 0.4) || passes.some(p => x > p.x0 - 1.6 && x < p.x1 + 1.6 && Math.abs(z - p.z) < p.w + 0.8)) || (fall && Math.abs(z - wz) < 1.6 && x > wx), inside = wall ? d < 1.55 : d < 1.6 || (Math.abs(x) < hx + 2.1 && z > -hz - 1.7 && z < hz + 2); if (inside || grat || h < 0.1 || doors.some(([s, gz]) => x * s > 0 && Math.abs(z - gz) < 2.6 && Math.abs(x) < hx + 5)) continue; if (Math.abs(height(x + 0.4, z) - height(x - 0.4, z)) + Math.abs(height(x, z + 0.4) - height(x, z - 0.4)) > 0.75) continue; if (z > hz && z < hz + 6.5) continue; if (spots.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < 0.95)) continue; spots.push({ x, z, h }); }
+  const many0 = 330 + 100 * Math.min(area, 9); for (let i = 0; i < 2600 * area && spots.length < many0; i++) { const x = (r() - 0.5) * (62 + ox * 2), z = -21 - oz + r() * (32 + oz * 2), h = height(x, z), d = off(x, z), wall = Math.abs(x) < hx + 0.6 && Math.abs(z) < hz + 0.6, grat = wall && (ridges.some(b => away(b, x, z) < 0.4) || passes.some(p => x > p.x0 - 1.6 && x < p.x1 + 1.6 && Math.abs(z - p.z) < p.w + 0.8)) || (fall && Math.abs(z - wz) < 1.6 && x > wx), inside = wall ? d < 1.55 : d < 1.6 || (Math.abs(x) < hx + 2.1 && z > -hz - 1.7 && z < hz + 2); if (inside || grat || h < 0.1 || doors.some(([s, gz]) => x * s > 0 && Math.abs(z - gz) < 2.6 && Math.abs(x) < hx + 5)) continue; if (Math.abs(height(x + 0.4, z) - height(x - 0.4, z)) + Math.abs(height(x, z + 0.4) - height(x, z - 0.4)) > 0.75) continue; if (z > hz && z < hz + 6.5) continue; if (spots.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < 0.95)) continue; spots.push({ x, z, h }); }
   const trees = () => [conifer(1, 0x4fc46a), conifer(2, 0x36a878), conifer(3, 0x86d450), broadleaf(4, 0x9ee04a), broadleaf(5, 0xffa62e), broadleaf(6, 0xf2553a)].map(k => k.build().children as THREE.Mesh[]);
   const pick = spots.map(() => { const v = r(); return v < 0.27 ? 0 : v < 0.52 ? 1 : v < 0.7 ? 2 : v < 0.84 ? 3 : v < 0.94 ? 4 : 5; }), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), lean = new THREE.Euler(), tone = new THREE.Color();
   // Jedes Waldstück und jeder Fels hat eine feine und eine grobe Form. Der Wald ist in Streifen geteilt, damit nur zählt, was im Bild steht.
@@ -145,5 +150,6 @@ export function makeWorld(map: GameMap): World {
   const cloud = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2 + 2.6, hz * 2 + 2.4), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: uTime, m: { value: P.noise() }, r: { value: new THREE.Vector2(hx + 1.3, hz + 1.2) } }, vertexShader: 'varying vec2 w; void main(){ w=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float t; uniform sampler2D m; uniform vec2 r; varying vec2 w; void main(){ vec2 p=w*.021+vec2(t*.009,t*.003); float n=texture2D(m,p).r*.62+texture2D(m,p*2.3+.4).r*.38; vec2 e=smoothstep(r,r-1.4,abs(w)); gl_FragColor=vec4(.02,.05,.13,smoothstep(.46,.68,n)*.3*e.x*e.y); }' })); cloud.rotation.x = -Math.PI / 2; cloud.position.y = LEDGE + 0.03; cloud.renderOrder = 2; air.add(cloud);
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0.16, 0, 0, -0.12, 0, 0, -0.05, 0, 0.52, 0.16, 0, 0, -0.05, 0, -0.52, -0.12, 0, 0], 3)); const flock = new THREE.InstancedMesh(bg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: uTime, L: { value: hx * 2 + 34 } }, vertexShader: 'uniform float t,L; void main(){ vec4 o=instanceMatrix[3]; float s=o.w; vec3 p=position; p.y+=abs(p.z)*sin(t*7.+o.x*3.)*.55; float x=mod(o.x+t*1.5,L)-L*.5; vec4 w=vec4(p*.42+vec3(x,o.y+sin(t*.5+o.z)*.3,o.z+sin(t*.12+o.x*.1)*1.5),1.); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'void main(){ gl_FragColor=vec4(.93,.95,1.,1.); }' }), 14);
   for (let i = 0; i < 14; i++) { const n = i % 7, wing = n % 2 ? 1 : -1, back = Math.ceil(n / 2); flock.setMatrixAt(i, m4.makeTranslation((i > 6 ? hx * 1.4 : 0) - back * 0.42, 4.4 + r() * 0.3, (i > 6 ? hz * 0.5 : -hz * 0.35) + wing * back * 0.36)); } flock.frustumCulled = false; air.add(flock);
-  return { group: g, fires, air, mist: fall ? new THREE.Vector3(wx + MOAT + 1.35, -0.2, wz) : null, gates, well: new THREE.Vector3(wx, 0, wz), tufts: ti, hx, hz, detail: on => { for (const b of both) b.m.geometry = on ? b.f : b.c; } };
+  return { group: g, fires, air, mist: fall ? new THREE.Vector3(wx + MOAT + 1.35, -0.2, wz) : null, gates, well: new THREE.Vector3(wx, 0, wz), tufts: ti, hx, hz, detail: on => { for (const b of both) b.m.geometry = on ? b.f : b.c; },
+    free: () => { g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); }); for (const b of both) { b.f.dispose(); b.c.dispose(); } turf.dispose(); } };
 }
