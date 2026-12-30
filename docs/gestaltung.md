@@ -6,10 +6,10 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 
 | | Glutklan | Dornhain | Firnvolk | Schattenhof |
 | --- | --- | --- | --- | --- |
-| Form | eckig, Keile, Platten | Kugeln, Tropfen, Pilze | geschliffene Kristalle | krumm, zerfetzt |
-| Körperbau | breit, kurze Beine, riesige Fäuste | pummelig, grosser Kopf | gross, schmal, breite Schultern | dürr, lange Arme, gebückt |
-| Oberfläche | verrusst, matt | weich, warm | sauber, glänzend | schmutzig, stumpf |
-| Bewegung | atmet schwer, hüpft nie | federt | steht ruhig, gleitet | zuckt, schwebt |
+| Form | eckig, Keile, Platten | Wurzeln, Blätter, Knollen, Pilze | geschliffene Kristalle | krumm, zerfetzt |
+| Körperbau | breit, kurze Beine, riesige Fäuste | knorrig, jeder anders gewachsen | gross, schmal, breite Schultern | dürr, lange Arme, gebückt |
+| Oberfläche | verrusst, matt | Rinde, Moos, Blatt | sauber, glänzend | schmutzig, stumpf |
+| Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | zuckt, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
 | Spielweise | Kettenbrand | Wachstum und Ernte | Einfrieren | Skelette |
@@ -21,7 +21,7 @@ Die Formensprache steckt in den Grundkörpern `ball`, `cyl`, `cone`, `box` und `
 
 ## Ränge
 
-Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Beim Glutklan stehen die Grössen dafür in `SNUG` (`folk.ts`), die anderen Völker folgen. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
+Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Beim Glutklan und beim Dornhain stehen die Grössen dafür in `SNUG` (`folk.ts`), die anderen Völker folgen. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
 
 | Rang | Aufgabe | Effekte |
 | --- | --- | --- |
@@ -62,7 +62,19 @@ Jede Figur ist jemand. Man erkennt sie am Gesicht, auch von weit weg: helle Auge
 
 Der Glutklan besteht aus Wesen, nicht aus Masken: Nase, Lider, Wangen und Lippen wachsen aus der Haut. Bedrohlich ja, albern nein. Glut kommt von innen, durch Risse, Augen und Haarspitzen. `skull` und `head` in `folk.ts` formen die Köpfe, `frame` die Körper mit Muskeln und Händen, `blaze` die Flammen. Die Formen selbst rechnet `flesh.ts`.
 
-Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt Schulterplatten und Stacheln, mehr Glutrisse und mehr Feuer. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
+| Dornhain | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
+| --- | --- | --- | --- | --- |
+| Rübenbäuerin | selbst eine alte Rübe, gutmütig | runzlig, violett am Scheitel, Lachfalten, Zahnlücken | das Haar ist Rübenkraut | Kraut und Korb, am Schluss eine Riesenrübe und gelbe Blüten |
+| Sternschützin | flink, wach | birkenhell, Sommersprossen, lange Blattohren | der Bogen ist ein lebender Ast | kahl, belaubt, blühender Doppelbogen |
+| Eichenritter | brummig, geduldig | Rinde, tiefe Falten, Bernsteinaugen, Bart aus Moos | auf ihm wächst ein Baum | Schössling, junger Baum, alte Eiche mit Vogel, Eicheln und Pilzen |
+| Kürbisschleuder | ein Wurzelwicht und ein Pilzwicht | der eine dick mit Eichelhut, der andere dürr unter dem Fliegenpilz, ein Auge zugekniffen | die Schleuder ist ein gebogener junger Baum | der Kürbis, am Schluss glüht er zwischen den Rippen |
+| Hirschruferin | halb Frau, halb Reh | Rehkopf, dunkle Augen mit Wimpern, helle Tupfen | Stab mit leuchtender Samenlaterne | Geweih mit mehr Enden, Laub, Blüten |
+| Hirschkönig | der alte Wald selbst | schwerer Hirschkopf, Bernsteinaugen, helle Halsmähne | riesiges Geweih | kahl, belaubt, in Blüte mit einem Vogel |
+| Wirtshaus | ein hohler Baum, der lacht | Fenster als Augen, Schnauz aus Moos | Dach aus einem Pilzhut, davor der Wirt mit Heuhaar | je Stufe eine Laterne mehr |
+
+Beim Dornhain ist alles gewachsen: Stufe 1 treibt aus, Stufe 2 steht im Laub, Stufe 3 blüht. Haut ist Rinde, Haar ist Blatt oder Moos. Leuchten darf nur, was lebt: Augen, Samen, Harz und Blüten.
+
+Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
 Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, höchstens sechs Wörter lang. Geräte brauchen immer eine Mannschaft, die etwas tut, während sie wartet. Bauern dürfen klagen, Könige nicht.
 
