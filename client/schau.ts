@@ -18,7 +18,7 @@ import type { Fine } from './gfx/models.ts';
 import { creep, walk } from './gfx/creeps.ts';
 import type { CreepModel } from './gfx/creeps.ts';
 import { Crowd } from './gfx/crowd.ts';
-import { FX, Sparks, HUE } from './gfx/fx.ts';
+import { FX, Sparks, HUE, HOP } from './gfx/fx.ts';
 import { makeLights, uTime } from './gfx/world.ts';
 import { glow, smoke, grass } from './gfx/paint.ts';
 import { Board, energyMat } from './scene.ts';
@@ -26,7 +26,8 @@ import { Field } from './feld.ts';
 
 const READY = [0, 1], V = THREE.Vector3, $ = (id: string) => document.getElementById(id)!;
 type Act = 'ruhe' | 'angriff' | 'spezial';
-interface Actor { m: FolkModel; kind: FolkKind; lv: number; z: number; foe?: { m: CreepModel; at: THREE.Vector3; hurt: number }; o: Record<string, unknown> & { shot: number; cast: number; energy: number; n: number } }
+interface Foe { m: CreepModel; at: THREE.Vector3; hurt: number }
+interface Actor { m: FolkModel; kind: FolkKind; lv: number; z: number; foe?: Foe; more: Foe[]; o: Record<string, unknown> & { shot: number; cast: number; energy: number; n: number } }
 const plain = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'), slug = (k: FolkKind) => plain(UNITS[k].name);      // READY: Völker, deren Figuren fertig modelliert sind
 let race = READY[READY.length - 1], kinds = RACES[race].units, who: FolkKind | 'alle' = 'alle', feld = false, dicht = false, field: Field | null = null, lv = 1, trio = false, act: Act = 'ruhe', spin = false, riss = false, spiel = false, nah = false;
 
@@ -44,21 +45,24 @@ const add = new Sparks(7000, true, glow()), dust = new Sparks(1800, false, smoke
 const lamp = new THREE.PointLight(0xffffff, 0, 5.5, 1.6); scene.add(lamp);
 const orbit = new OrbitControls(cam, R.domElement); orbit.enableDamping = true; orbit.minDistance = 0.8; orbit.maxDistance = 45; orbit.maxPolarAngle = 1.56; orbit.autoRotateSpeed = 2.4;
 let broad = 1, high = 1; let crowd = new Crowd(scene), actors: Actor[] = [];
-const fx = new FX({ scene, cam, add, dust, draw: o => crowd.add(o), undraw: o => crowd.remove(o), flash: () => {}, light: (p, c, i) => { lamp.color.set(c); lamp.position.copy(p); lamp.intensity = i; }, foes: () => actors.flatMap(a => (a.foe ? [a.foe.at.clone()] : [])), pull: () => {}, blast: () => { for (const a of actors) if (a.foe) a.foe.hurt = 1; } });
+const fx = new FX({ scene, cam, add, dust, draw: o => crowd.add(o), undraw: o => crowd.remove(o), flash: () => {}, light: (p, c, i) => { lamp.color.set(c); lamp.position.copy(p); lamp.intensity = i; }, foes: () => actors.flatMap(a => herd(a).map(f => f.at.clone())), pull: () => {}, blast: () => { for (const a of actors) if (a.foe) a.foe.hurt = 1; } });
+const herd = (a: Actor) => (a.foe ? [a.foe, ...a.more] : []);
+/** Bei der Spezialattacke kommen die Gegner hintereinander, sonst im Bogen. So viele erreicht ein Treffer des Dornhains laut Konzept auf Stufe 1. Jede Stufe bringt einen mehr. Gezeigt werden höchstens fünf. */
+const HOPS: Partial<Record<FolkKind, number>> = { gard: 2, star: 3, root: 4, pump: 4, stag: 6, kingD: 6 }, PATH = [[0, 0], [0.1, 1], [-0.6, 1.8], [-1.55, 2.1], [-2.5, 1.75]], LINE = [[0, 0], [0.9, 0.25], [1.7, -0.2], [-0.8, -0.2], [2.5, 0.2]];
 /** Die Bewegung kommt direkt aus dem Spielfeld, damit beide nie auseinanderlaufen. */
 const animate = (Board.prototype as unknown as { animate(o: unknown, t: number, dt: number, now: number): void }).animate, host = { creeps: { size: 0 }, noise() {}, fx, add, dust, tmp: new V() };
 
 // ---------- Aufstellen ----------
 function build() {
-  fx.clear(); for (const a of actors) { scene.remove(a.m.root); if (a.foe) scene.remove(a.foe.m.root); }
+  fx.clear(); for (const a of actors) { scene.remove(a.m.root); for (const f of herd(a)) scene.remove(f.m.root); }
   for (const o of scene.children.filter(o => o instanceof THREE.BatchedMesh)) { scene.remove(o); (o as THREE.BatchedMesh).dispose(); }
   crowd = new Crowd(scene); const list: [FolkKind, number][] = who === 'alle' ? kinds.map(k => [k, lv]) : trio ? [1, 2, 3].map(l => [who as FolkKind, l]) : [[who, lv]], t = performance.now() / 1000, big = list.map(([k]) => (UNITS[k].rank === 5 ? 2.1 : who === 'alle' ? 1.3 : 1.75)), cut = who === 'alle' && act === 'ruhe' && el.clientWidth <= 760 ? 4 : list.length, sum = (a: number, b: number) => a + b, rows = [big.slice(0, cut).reduce(sum, 0), big.slice(cut).reduce(sum, 0)]; broad = Math.max(...rows); let from = rows[0] / 2;   // am Handy stehen alle in zwei Reihen, solange niemand angreift
   actors = list.map(([kind, l], i) => {
     const m = folk(kind, l, 0), def = UNITS[kind], back = i >= cut ? -2.2 : 0; if (i === cut) from = rows[1] / 2; const z = from - big[i] / 2, k = [0.86, 1, 1.14][l - 1]; from -= big[i]; m.root.position.set(back, 0, z); scene.add(m.root); m.root.updateMatrixWorld(true); high = Math.max(i ? high : 0, new THREE.Box3().setFromObject(m.root).max.y); crowd.add(m.root, new THREE.Color(k, k, k)); const f = m.root.userData.fine as Fine; crowd.refine(m.root, f.make(spiel ? 1 : list.length > 1 ? 2 : 3));
-    const a: Actor = { m, kind, lv: l, z, o: { m, kind, lv: l, born: performance.now(), aim: 0, cell: -1, home: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, haste: 0, tall: 1, wide: 1 } };
+    const a: Actor = { m, kind, lv: l, z, more: [], o: { m, kind, lv: l, born: performance.now(), aim: 0, cell: -1, home: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, haste: 0, tall: 1, wide: 1 } };
     if (l >= def.ult.from) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), energyMat(HUE[def.race])); r.rotation.x = -Math.PI / 2; r.position.y = m.foot + 0.06; r.scale.setScalar(def.rank === 5 ? 1.9 : 1.35); r.renderOrder = 4; m.root.add(r); a.o.ring = r; }
     if (def.aura && !riss) { const h = fx.halo(def.race, unitRange(kind, l) + 0.5); if (list.length === 1) { m.root.add(h); a.o.halo = h; } }
-    if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, c = creep(fly ? 'harpy' : 'kobold'), x = Math.min(2.6, def.range * 0.8); c.root.position.set(x, fly ? 0.95 : 0, z); c.root.rotation.y = Math.PI; c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); a.foe = { m: c, at: new V(x, (fly ? 0.95 : 0) + 0.35, z), hurt: 0 }; }
+    if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, x = Math.min(2.6, def.range * 0.8), n = list.length === 1 ? Math.min(5, (HOPS[kind] ?? 1) + (HOPS[kind] ? l - 1 : 0)) : 1, make = (_: unknown, i: number): Foe => { const c = creep(fly ? 'harpy' : 'kobold'), [u, w] = (act === 'spezial' ? LINE : PATH)[i], X = x + u, Z = z + w, y = fly ? 0.95 : 0; c.root.position.set(X, y, Z); c.root.rotation.y = Math.PI + (i ? 0.5 : 0); c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); return { m: c, at: new V(X, y + 0.35, Z), hurt: 0 }; }; [a.foe, ...a.more] = Array.from({ length: n }, make); }
     a.o.cast = t - 99; return a;
   });
   host.creeps.size = act === 'ruhe' ? 0 : 1; dress();
@@ -74,14 +78,14 @@ function frame() {
     const p = new V(), q = new V(); for (const a of actors) { a.m.root.updateWorldMatrix(true, true); (a.m.J.head ?? a.m.root).getWorldPosition(q); p.add(q); } p.divideScalar(actors.length); p.y += 0.12; const crew = who === 'pump' || who === 'pipe' || UNITS[who].rank === 6; if (crew && !trio) p.z = 0;
     const half = Math.tan((cam.fov * Math.PI) / 360), d = trio ? (broad + 0.1) / (2 * half * cam.aspect * 0.8) : (UNITS[who].rank === 5 ? 2.5 : crew ? 1.8 : 1.55) * Math.max(1, 0.95 / cam.aspect), az = trio ? -0.1 : -0.32; orbit.target.copy(p); cam.position.set(Math.cos(az) * d, d * 0.14, Math.sin(az) * d).add(p); orbit.update(); return;
   }
-  const w = el.clientWidth, h = el.clientHeight, small = w <= 760, top = Math.max(high, ...actors.map(a => a.m.top)), foe = actors.some(a => a.foe), wide = broad + 0.1, half = Math.tan((cam.fov * Math.PI) / 360), az = actors.length > 1 ? -0.12 : foe ? -1.05 : -0.5, pitch = spiel ? 0.84 : act === 'spezial' ? 0.42 : 0.2;
-  const span = Math.max(wide, act === 'spezial' ? 9 : foe ? 3.6 : 0), d = spiel ? 22 : Math.max(((top + 0.25) / (small ? 0.46 : 0.62)) / (2 * half), span / (2 * half * (w / h) * (small ? 0.94 : (w - 190) / w))) + 0.6;
-  orbit.target.set(foe ? (actors.length > 1 ? 0.6 : 1) : 0, spiel ? 0.5 : top * (small ? 0.4 : 0.46), 0); cam.position.set(Math.cos(az) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.sin(az) * Math.cos(pitch) * d).add(orbit.target); orbit.update();
+  const w = el.clientWidth, h = el.clientHeight, small = w <= 760, top = Math.max(high, ...actors.map(a => a.m.top)), foe = actors.some(a => a.foe), pack = actors.some(a => a.more.length), wide = broad + 0.1, half = Math.tan((cam.fov * Math.PI) / 360), az = actors.length > 1 ? -0.12 : foe ? -1.05 : -0.5, pitch = spiel ? 0.84 : act === 'spezial' ? 0.42 : pack ? 0.36 : 0.2;
+  const span = Math.max(wide, act === 'spezial' ? 9 : pack ? 4.6 : foe ? 3.6 : 0), d = spiel ? 22 : Math.max(((top + 0.25) / (small ? 0.46 : 0.62)) / (2 * half), span / (2 * half * (w / h) * (small ? 0.94 : (w - 190) / w))) + 0.6;
+  orbit.target.set(foe ? (actors.length > 1 ? 0.6 : 1) : 0, spiel ? 0.5 : top * (small ? 0.4 : 0.46), pack && act !== 'spezial' ? 0.6 : 0); cam.position.set(Math.cos(az) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.sin(az) * Math.cos(pitch) * d).add(orbit.target); orbit.update();
 }
 function size() { const w = el.clientWidth, h = el.clientHeight, dpr = Math.min(2, devicePixelRatio); R.setPixelRatio(dpr); R.setSize(w, h); composer.setPixelRatio(dpr); composer.setSize(w, h); cam.aspect = w / h; if (w > 760) cam.setViewOffset(w, h, -80, 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); for (const s of [add, dust]) (s.pts.material as THREE.ShaderMaterial).uniforms.k.value = (h * dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360)); }
 
 // ---------- Angriffe ----------
-function strike(a: Actor, t: number) { const f = a.foe!; a.o.shot = t; a.o.n++; a.m.root.updateWorldMatrix(true, true); fx.attack(a.kind, a.lv, a.m.tip.getWorldPosition(new V()), a.m.root.position.clone(), [f.at.clone()], () => f.at.clone()); fx.after(UNITS[a.kind].flight, () => (f.hurt = 1)); }
+function strike(a: Actor, t: number) { const f = a.foe!; a.o.shot = t; a.o.n++; a.m.root.updateWorldMatrix(true, true); fx.attack(a.kind, a.lv, a.m.tip.getWorldPosition(new V()), a.m.root.position.clone(), herd(a).map(q => q.at.clone()), () => f.at.clone()); herd(a).forEach((q, i) => fx.after(UNITS[a.kind].flight + i * (HOP[a.kind] ?? 0), () => (q.hurt = 1))); }
 function ult(a: Actor, t: number) {
   const u = UNITS[a.kind].ult, f = a.foe!; a.o.cast = t; const pts = Array.from({ length: u.hits }, (_, i) => (u.aim === 'path' ? new V(0.8 + (i / u.hits) * 3.4, 0, a.z + Math.sin(i * 0.5) * 0.35) : u.aim === 'scatter' ? new V(f.at.x + (Math.random() - 0.5) * 2.6, 0, a.z + (Math.random() - 0.5) * 2.6) : new V(f.at.x, 0, a.z))); fx.ult(a.kind, a.lv, a.m.root.position.clone(), pts);
 }
@@ -94,7 +98,7 @@ function tick(now: number) {
     const def = UNITS[a.kind], can = a.lv >= def.ult.from, since = t - (a.o.cast as number), busy = act === 'spezial' && can; if (a.foe && act === 'angriff' && t - a.o.shot > def.cd) strike(a, t);
     if (a.foe && busy) { const wait = def.ult.delay + def.ult.hits * def.ult.every + 2.6; a.o.energy = Math.min(1, since / wait); if (since > wait) { a.o.energy = 0; ult(a, t); } } else a.o.energy = can ? 1 : 0;
     animate.call(host, a.o, t, dt, now);
-    if (a.foe) { a.foe.hurt = Math.max(0, a.foe.hurt - dt * 4.5); walk(a.foe.m, { step: 0, go: 0, turn: 0, hurt: a.foe.hurt, t, id: 3 }); }
+    for (const [i, f] of herd(a).entries()) { f.hurt = Math.max(0, f.hurt - dt * 4.5); walk(f.m, { step: 0, go: 0, turn: 0, hurt: f.hurt, t, id: 3 + i * 5 }); }
   }
   fx.step(dt); add.step(dt); dust.step(dt); lamp.intensity *= Math.exp(-dt * 9); orbit.autoRotate = spin; orbit.update(dt); scene.updateMatrixWorld(); crowd.sync(); composer.render(); requestAnimationFrame(tick);
 }

@@ -12,6 +12,8 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 | Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | zuckt, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
+| Augen | glühen, runde Pupille | dunkel und feucht wie bei Tieren, nur Bäume glimmen aus Astlöchern | noch offen | noch offen |
+| Angriff | knallt: Funken, Feuer, Druckwelle | keimt und springt: Blüten, Wurzeln, Laub, Erde | noch offen | noch offen |
 | Spielweise | Kettenbrand | Wachstum und Ernte | Einfrieren | Skelette |
 | Nur hier | Flammenrohr | Kürbisschleuder | Mammutreiter | Beinhaus |
 
@@ -27,7 +29,7 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 | --- | --- | --- |
 | Bauer | billig, viele davon | ein kleiner Plumps, etwas Komik |
 | Schütze | Luft | Geschoss mit Spur |
-| Ritter | Gruppen am Boden | Risse, Druckwelle, ab Stufe 3 Spezialattacke |
+| Ritter | Gruppen am Boden | Risse, Druckwelle (Dornhain: Wurzeln), ab Stufe 3 Spezialattacke |
 | Eigenart | was nur dieses Volk kann | je nach Gerät |
 | Magier | Kontrolle, Ketten | Licht, ab Stufe 3 Spezialattacke |
 | Haus | verstärkt Nachbarn | leiser Runenkreis |
@@ -64,15 +66,26 @@ Der Glutklan besteht aus Wesen, nicht aus Masken: Nase, Lider, Wangen und Lippen
 
 | Dornhain | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
 | --- | --- | --- | --- | --- |
-| Rübenbäuerin | selbst eine alte Rübe, gutmütig | runzlig, violett am Scheitel, Lachfalten, Zahnlücken | das Haar ist Rübenkraut | Kraut und Korb, am Schluss eine Riesenrübe und gelbe Blüten |
-| Sternschützin | flink, wach | birkenhell, Sommersprossen, lange Blattohren | der Bogen ist ein lebender Ast | kahl, belaubt, blühender Doppelbogen |
-| Eichenritter | brummig, geduldig | Rinde, tiefe Falten, Bernsteinaugen, Bart aus Moos | auf ihm wächst ein Baum | Schössling, junger Baum, alte Eiche mit Vogel, Eicheln und Pilzen |
-| Kürbisschleuder | ein Wurzelwicht und ein Pilzwicht | der eine dick mit Eichelhut, der andere dürr unter dem Fliegenpilz, ein Auge zugekniffen | die Schleuder ist ein gebogener junger Baum | der Kürbis, am Schluss glüht er zwischen den Rippen |
+| Rübenbäuerin | selbst eine alte Rübe, gutmütig | der Kopf ist die Rübe: violett am Scheitel, Knopfaugen, das Kinn läuft in eine Wurzel aus | das Haar ist Rübenkraut | Kraut und Korb, am Schluss eine Riesenrübe und gelbe Blüten |
+| Sternschützin | eine Schleiereule, still und wach | heller Gesichtsschleier, grosse dunkle Augen, Schnabel, Blattohren | der Bogen ist ein lebender Ast | kahl, belaubt, blühender Doppelbogen |
+| Eichenritter | brummig, geduldig | ein Baumstrunk: Astlöcher, in denen es glimmt, ein abgebrochener Ast als Nase, Bart aus Moos | auf ihm wächst ein Baum | Schössling, junger Baum, alte Eiche mit Vogel, Eicheln und Pilzen |
+| Kürbisschleuder | ein Eichelwicht und ein Pilzwicht | der eine eine dicke Eichel mit Hut und Schnauz aus Eichenlaub, der andere ein dürrer Fliegenpilz, ein Auge zugekniffen | die Schleuder ist ein gebogener junger Baum | der Kürbis, am Schluss glüht er zwischen den Rippen |
 | Hirschruferin | halb Frau, halb Reh | Rehkopf, dunkle Augen mit Wimpern, helle Tupfen | Stab mit leuchtender Samenlaterne | Geweih mit mehr Enden, Laub, Blüten |
-| Hirschkönig | der alte Wald selbst | schwerer Hirschkopf, Bernsteinaugen, helle Halsmähne | riesiges Geweih | kahl, belaubt, in Blüte mit einem Vogel |
-| Wirtshaus | ein hohler Baum, der lacht | Fenster als Augen, Schnauz aus Moos | Dach aus einem Pilzhut, davor der Wirt mit Heuhaar | je Stufe eine Laterne mehr |
+| Hirschkönig | der alte Wald selbst | schwerer Hirschkopf, Bernsteinaugen mit liegender Pupille, helle Halsmähne | riesiges Geweih | kahl, belaubt, in Blüte mit einem Vogel |
+| Wirtshaus | ein hohler Baum, der lacht | Fenster als Augen, Schnauz aus Moos | Dach aus einem Pilzhut, davor die Wirtin, eine Igelin | je Stufe eine Laterne mehr |
 
-Beim Dornhain ist alles gewachsen: Stufe 1 treibt aus, Stufe 2 steht im Laub, Stufe 3 blüht. Haut ist Rinde, Haar ist Blatt oder Moos. Leuchten darf nur, was lebt: Augen, Samen, Harz und Blüten.
+Beim Dornhain ist alles gewachsen: Stufe 1 treibt aus, Stufe 2 steht im Laub, Stufe 3 blüht. Haut ist Rinde, Haar ist Blatt oder Moos. Leuchten darf nur, was lebt: Astlöcher, Samen, Harz und Blüten. Kein Kopf ist menschlich, niemand zeigt Zähne.
+
+Wer im Dornhain angreift, lässt etwas wachsen oder springen. Es gibt keine Explosion, keinen Blitz und keine Druckwelle. Auf jedem Getroffenen geht kurz eine Blüte auf (`bloom` in `fx.ts`).
+
+| Dornhain | Angriff | Spezialattacke |
+| --- | --- | --- |
+| Rübenbäuerin | wirft von unten, die Rübe hüpft über den Boden und bleibt in der Erde stecken | |
+| Sternschützin | ein Blattpfeil fliegt von einem zum nächsten | |
+| Eichenritter | drückt die Arme in die Erde, eine Wurzel läuft darunter durch und packt zu | Dornenwald |
+| Kürbisschleuder | der Kürbis hüpft weiter, zuletzt zerplatzt er und seine Ranken treiben aus | |
+| Hirschruferin | ein Geisterreh springt aus der Laterne von einem zum nächsten | Sternenregen |
+| Hirschkönig | senkt den Kopf, Geweihe stossen in einer Reihe aus dem Boden | Geisterherde |
 
 Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
