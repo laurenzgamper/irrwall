@@ -12,8 +12,8 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 | Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | zuckt, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
-| Augen | glühen, runde Pupille | dunkel und feucht wie bei Tieren, nur Bäume glimmen aus Astlöchern | noch offen | noch offen |
-| Angriff | knallt: Funken, Feuer, Druckwelle | keimt und springt: Blüten, Wurzeln, Laub, Erde | noch offen | noch offen |
+| Augen | glühen, runde Pupille | dunkel und feucht wie bei Tieren, nur Bäume glimmen aus Astlöchern | blasses Gletscherlicht ohne Pupille unter schweren Lidern | noch offen |
+| Angriff | knallt: Funken, Feuer, Druckwelle | keimt und springt: Blüten, Wurzeln, Laub, Erde | geht gerade durch alle hindurch: Eis, Reif, Nordlicht | noch offen |
 | Spielweise | Kettenbrand | Wachstum und Ernte | Einfrieren | Skelette |
 | Nur hier | Flammenrohr | Kürbisschleuder | Mammutreiter | Beinhaus |
 
@@ -23,13 +23,13 @@ Die Formensprache steckt in den Grundkörpern `ball`, `cyl`, `cone`, `box` und `
 
 ## Ränge
 
-Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Beim Glutklan und beim Dornhain stehen die Grössen dafür in `SNUG` (`folk.ts`), die anderen Völker folgen. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
+Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Bei Glutklan, Dornhain und Firnvolk stehen die Grössen dafür in `SNUG` (`folk.ts`), der Schattenhof folgt. Beim Mammut ragen nur die Stosszähne über den Rand. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
 
 | Rang | Aufgabe | Effekte |
 | --- | --- | --- |
 | Bauer | billig, viele davon | ein kleiner Plumps, etwas Komik |
 | Schütze | Luft | Geschoss mit Spur |
-| Ritter | Gruppen am Boden | Risse, Druckwelle (Dornhain: Wurzeln), ab Stufe 3 Spezialattacke |
+| Ritter | Gruppen am Boden | Risse, Druckwelle (Dornhain: Wurzeln, Firnvolk: Eisfurchen), ab Stufe 3 Spezialattacke |
 | Eigenart | was nur dieses Volk kann | je nach Gerät |
 | Magier | Kontrolle, Ketten | Licht, ab Stufe 3 Spezialattacke |
 | Haus | verstärkt Nachbarn | leiser Runenkreis |
@@ -87,7 +87,30 @@ Wer im Dornhain angreift, lässt etwas wachsen oder springen. Es gibt keine Expl
 | Hirschruferin | ein Geisterreh springt aus der Laterne von einem zum nächsten | Sternenregen |
 | Hirschkönig | senkt den Kopf, Geweihe stossen in einer Reihe aus dem Boden | Geisterherde |
 
-Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
+| Firnvolk | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
+| --- | --- | --- | --- | --- |
+| Eisfischer | uralt, wortkarg | blau gefroren, ein Tropfen an der langen Nase | Bart, Ohrenklappe und Angelschnur sind im Sturm zur Seite gefroren | der Fisch: Hering, Dorsch, Schwertfisch |
+| Eisspeerin | jung, still | glatt und blass, lange weisse Wimpern | das Haar ist eine Welle, die im Brechen gefror | die Lanze, gedreht wie ein Narwalhorn |
+| Bärenritter | ein alter Eisbär | schwere Brauen, schwarze Nase, Eiszapfen am Kinn | Eisplatten und Nadeln wachsen aus dem Fell | Nadeln und Krallen aus Eis |
+| Mammutreiter | geduldiges Mammut, darauf ein Fellknäuel | das Mammut schaut müde, vom Reiter sieht man Augen und eine blaue Nase | Stosszähne aus blauem Eis | Stosszähne, Schnee auf dem Rücken |
+| Nordlichtschamanin | schläft fast, hört alles | geschlossene Augen, leuchtende Tränen | Nordlicht weht hinter dem Kopf | Lichtschleier, Krone, Ring am Stab |
+| Eiskönig | ein Gletscher, der aufgestanden ist | dunkle Höhlen, Bart wie ein gefrorener Wasserfall | die Krone bricht aus der Stirn | Grate auf den Schultern, Lanze |
+| Nordlaterne | ein Leuchtturm aus Eis und sein Wärter | ein Walross mit Fernrohr und blauen Hauern | im Turm brennt Nordlicht | Turm, Zapfen, Schleier |
+
+Beim Firnvolk ist alles gefroren, mitten in der Bewegung. Fell und Leder sind matt, Eis ist glatt und klar. Der Mund bleibt zu, die Augen haben keine Pupille, warme Farben trägt nur, wer Fell oder Leder anhat. Eis und Sockel sind dunkler blau als das Fell, sonst wird ein volles Feld zu einer weissen Fläche.
+
+Wer im Firnvolk angreift, trifft alle auf einer geraden Linie. Nichts hüpft, nichts explodiert. Auf dem Weg bleibt Reif liegen, auf jedem Getroffenen zerspringt ein kleiner Eisstern (`star` in `fx.ts`).
+
+| Firnvolk | Angriff | Spezialattacke |
+| --- | --- | --- |
+| Eisfischer | der Fisch schlägt auf und schlittert auf einer Eisspur unter allen durch | |
+| Eisspeerin | die Lanze fliegt flach durch alle, ein Faden aus Reif bleibt in der Luft | |
+| Bärenritter | die Pranke reisst drei Furchen aus Eis in den Boden | Lawine |
+| Mammutreiter | stampft, Eis bricht in Ringen aus dem Boden | |
+| Nordlichtschamanin | ein Vorhang aus Nordlicht rollt sich auf einer Linie aus | Himmelslanze |
+| Eiskönig | stösst die Lanze auf, ein Eisgrat schiesst quer durchs Feld | Weisser Sturm |
+
+Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden, beim Firnvolk Eisnadeln, Zapfen und Schnee. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
 Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, höchstens sechs Wörter lang. Geräte brauchen immer eine Mannschaft, die etwas tut, während sie wartet. Bauern dürfen klagen, Könige nicht.
 

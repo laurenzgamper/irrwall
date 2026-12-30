@@ -5,7 +5,7 @@ import * as P from './paint.ts';
 import type { CreepKind } from '../../shared/config.ts';
 
 export const TEAM = [0xe23b2e, 0x2f7fe6, 0xf2b01e, 0x9a4fe0, 0x1fc4c0, 0xff7ac0, 0xf4f1ea, 0x8a5a2c];
-export type Mat = 'wood' | 'stone' | 'dark' | 'roof' | 'metal' | 'hide' | 'crystal' | 'glow' | 'cloth' | 'rock' | 'skin' | 'skin0' | 'skin1' | 'skin2' | 'skin3' | 'ice' | 'aura' | 'spirit';
+export type Mat = 'wood' | 'stone' | 'dark' | 'roof' | 'metal' | 'hide' | 'crystal' | 'glow' | 'cloth' | 'rock' | 'skin' | 'skin0' | 'skin1' | 'skin2' | 'skin3' | 'ice' | 'glaze' | 'aura' | 'spirit';
 const maps = { wood: P.wood(), stone: P.stone(), dark: P.stone(256, 20), roof: P.shingle(), metal: P.metal(), hide: P.hide(), crystal: P.crystal(), rock: P.rock() };
 /** Standardmaterial mit hellem Rand, damit sich Figuren vom Boden abheben. */
 const std = (o: THREE.MeshStandardMaterialParameters, rim = 0.5) => {
@@ -22,6 +22,7 @@ export const mats: Record<Mat, THREE.Material> = {
   // Haut und Stoff je Volk: verrusst, weich, geschliffen, stumpf
   skin0: std({ roughness: 0.95 }, 0.35), skin1: std({ roughness: 0.82 }, 0.45), skin2: std({ roughness: 0.42, metalness: 0.05 }, 0.6), skin3: std({ roughness: 1 }, 0.55),
   ice: std({ map: maps.crystal, roughness: 0.12, metalness: 0.1, emissive: 0x3a8fc8, emissiveIntensity: 0.35, emissiveMap: maps.crystal }, 1.1),
+  glaze: std({ roughness: 0.2 }, 0.9),     // klares, glattes Eis ohne Muster
   spirit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),     // leuchtet, aber mit eingebackenem Schatten
   aura: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
 };
@@ -38,7 +39,7 @@ function layers() {
 const UNLIT = 9;
 /** Muster (0 = keins, 9 = leuchtet selbst), Rauheit, Metall, Randlicht. */
 const LOOK: Partial<Record<Mat, [number, number, number, number]>> = {
-  wood: [1, 0.86, 0, 0.5], stone: [2, 0.86, 0, 0.5], dark: [3, 0.86, 0, 0.5], roof: [4, 0.86, 0, 0.5], metal: [5, 0.38, 0.45, 0.5], hide: [6, 0.78, 0, 0.5], crystal: [7, 0.16, 0.1, 0.5], ice: [7, 0.14, 0.1, 0.8], rock: [8, 0.86, 0, 0.5], cloth: [0, 0.9, 0, 0.5],
+  wood: [1, 0.86, 0, 0.5], stone: [2, 0.86, 0, 0.5], dark: [3, 0.86, 0, 0.5], roof: [4, 0.86, 0, 0.5], metal: [5, 0.38, 0.45, 0.5], hide: [6, 0.78, 0, 0.5], crystal: [7, 0.16, 0.1, 0.5], ice: [7, 0.14, 0.1, 0.8], glaze: [0, 0.2, 0, 0.9], rock: [8, 0.86, 0, 0.5], cloth: [0, 0.9, 0, 0.5],
   skin: [0, 0.74, 0, 0.7], skin0: [0, 0.95, 0, 0.35], skin1: [0, 0.82, 0, 0.45], skin2: [0, 0.42, 0.05, 0.6], skin3: [0, 1, 0, 0.55], glow: [UNLIT, 1, 0, 0], spirit: [UNLIT, 1, 0, 0],
 };
 export const uber = new THREE.MeshStandardMaterial({ vertexColors: true });

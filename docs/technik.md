@@ -59,7 +59,7 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 - Schatten wirft immer die grobe Form. Ein voller Vierer-Endkampf braucht so rund 5 Millionen Dreiecke je Bild.
 - `grow` verbiegt jede Form leicht, damit nichts gedrechselt aussieht. Die Verschiebung hängt nur vom Ort ab, darum passen alle Feinheiten aufeinander.
-- `flesh.ts` formt Köpfe, Hände und Körper von Glutklan und Dornhain aus einem Stück: Weiche Klumpen verschmelzen, Höhlen werden herausgedrückt, darüber spannt sich eine Haut. `tube` baut Strähnen, Hörner und Arme, `crack` legt Glutrisse auf die Haut, `bark` zieht Rindenfurchen hinein. Blätter, Blüten, Zweige, Geweihe und Pilze stehen in `folk.ts` unter «Bausteine des Dornhains», ebenso die Tieraugen (`peep`). Seine Effekte haben in `fx.ts` einen eigenen Abschnitt. Gerechnete Formen bleiben im Speicher. `window.bau(0, 3)` im Schauraum nennt Bauzeit und Dreiecke je Figur.
+- `flesh.ts` formt Köpfe, Hände und Körper von Glutklan, Dornhain und Firnvolk aus einem Stück: Weiche Klumpen verschmelzen, Höhlen werden herausgedrückt, darüber spannt sich eine Haut. `tube` baut Strähnen, Hörner und Arme, `crack` legt Glutrisse auf die Haut, `bark` zieht Rindenfurchen hinein. Blätter, Blüten, Zweige, Geweihe und Pilze stehen in `folk.ts` unter «Bausteine des Dornhains», ebenso die Tieraugen (`peep`). Eisnadeln, Zapfen, Schnee, Fell und Lichtschleier stehen unter «Bausteine des Firnvolks», klares Eis ist das Material `glaze`. Beide Völker haben in `fx.ts` einen eigenen Abschnitt für ihre Effekte. Gerechnete Formen bleiben im Speicher. `window.bau(0, 3)` im Schauraum nennt Bauzeit und Dreiecke je Figur.
 - Der Leistungstest (`bench.ts`) steigert die Last, bis die Bildrate nachgibt. `judge` macht daraus die feinste erlaubte Stufe.
 
 ## Gang der Gegner
@@ -74,7 +74,7 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 1. `shared/config.ts`: Namen in `FolkKind`, Platz in `RACES`, Werte mit `folk(...)`.
 2. `client/gfx/folk.ts`: Zeichnung in `DRAW`, Haltungen in `ACTS`.
-3. `client/gfx/fx.ts`: Angriff in `attack`, falls vorhanden Spezialattacke in `ult`. Was von Gegner zu Gegner springt, nimmt `skip` und die Dauer aus `HOP`.
+3. `client/gfx/fx.ts`: Angriff in `attack`, falls vorhanden Spezialattacke in `ult`. Was von Gegner zu Gegner springt, nimmt `skip` und die Dauer aus `HOP`. Was auf einer Linie durch alle hindurchgeht, nimmt sie auch: `HOP` ist dann die Zeit von einem Gegner zum nächsten.
 4. `client/audio.ts`: Klang in `UNIT_SOUND`, Spezialattacke als `ult-…`.
 5. `client/voices.ts`: drei Sprüche.
 6. `npm run check`, `npm test`, `npm run balance`. Danach `docs/` anpassen.

@@ -101,7 +101,7 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   mammoth: folk(2, 3, 'Mammutreiter', 'Das Mammut stampft und wirft alle um sich herum aus dem Tritt. Der Reiter hält sich fest.', { cost: 120, dmg: 42, cd: 2.0, range: 2.2, splash: 0, nova: true, slow: 0.4, slowTime: 1.6, flight: 0.1 }),
   aurora: folk(2, 4, 'Nordlichtschamanin', 'Bremst grosse Gruppen stark.', { dmg: 20, splash: 1.6, slow: 0.45, slowTime: 2.2, flight: 0.25,
     ult: { name: 'Himmelslanze', info: 'Eine turmhohe Lanze aus Eis schlägt ein.', aim: 'target', hits: 1, delay: 0.9, radius: 1.8, dmg: 140, stun: 1.4 } }),
-  kingI:  folk(2, 5, 'Eiskönig', 'Unter seinem Dreizack gefriert der Boden. Wer neben ihm steht, kämpft schneller.', { slow: 0.4, slowTime: 2,
+  kingI:  folk(2, 5, 'Eiskönig', 'Unter seiner Lanze gefriert der Boden. Wer neben ihm steht, kämpft schneller.', { slow: 0.4, slowTime: 2,
     ult: { name: 'Weisser Sturm', info: 'Nordlichter leuchten auf und alle Gegner weitherum erstarren.', aim: 'all', hits: 5, every: 0.4, delay: 0.8, radius: 0, dmg: 56, stun: 0.5, slow: 0.5, slowTime: 3 } }),
   lamp: folk(2, 6, 'Nordlaterne', 'In ihrem Licht treffen alle weiter und ein wenig härter.', { aura: { dmg: 0.08, haste: 0, reach: 0.45, charge: 0 } }),
   // Schattenhof
