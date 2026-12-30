@@ -33,7 +33,7 @@ test('Gold wird nie negativ, Verkauf in der Baupause erstattet alles', () => {
 });
 test('Unsinnige Befehle ändern nichts', () => {
   const s = crowd(2), before = JSON.stringify(encode(s));
-  for (const c of [{ k: 'build', cell: -1, kind: 'coal' }, { k: 'build', cell: 1.5, kind: 'coal' }, { k: 'build', cell: f(60), kind: 'star' }, { k: 'move', cell: f(60), to: f(61) }, { k: 'race', r: 2 }, { k: 'map', m: 1 }, { k: 'ult', cell: f(60) }, { k: 'build', cell: f(60), kind: 'x' }, { k: 'build', cell: MAPS[1].gates[0].cell, kind: 'wall' }, { k: 'gift', to: 9, n: 5 }, { k: 'gift', to: 1 }, { k: 'gift', to: 1, n: 0 }, { k: 'gift', to: 1, n: -20 }, { k: 'gift', to: 1, n: 1.5 }, { k: 'gift', to: 1, n: '50' }, { k: 'up', cell: f(3) }, { k: 'sell' }, { k: 'zzz' }, { k: 'ping', cell: 1e9 }, { k: 'gift', to: 'length' }, { k: 'build', cell: f(60), kind: 'toString' }, { k: 'build', cell: f(60), kind: '__proto__' }, { k: 'move', cell: '60', to: null }, {}] as never[]) s.command(0, c);
+  for (const c of [{ k: 'build', cell: -1, kind: 'coal' }, { k: 'build', cell: 1.5, kind: 'coal' }, { k: 'build', cell: f(60), kind: 'star' }, { k: 'move', cell: f(60), to: f(61) }, { k: 'race', r: 2 }, { k: 'map', m: 1 }, { k: 'speed', n: 3 }, { k: 'speed', n: 0 }, { k: 'speed', n: -4 }, { k: 'speed', n: '2' }, { k: 'speed' }, { k: 'ult', cell: f(60) }, { k: 'build', cell: f(60), kind: 'x' }, { k: 'build', cell: MAPS[1].gates[0].cell, kind: 'wall' }, { k: 'gift', to: 9, n: 5 }, { k: 'gift', to: 1 }, { k: 'gift', to: 1, n: 0 }, { k: 'gift', to: 1, n: -20 }, { k: 'gift', to: 1, n: 1.5 }, { k: 'gift', to: 1, n: '50' }, { k: 'up', cell: f(3) }, { k: 'sell' }, { k: 'zzz' }, { k: 'ping', cell: 1e9 }, { k: 'gift', to: 'length' }, { k: 'build', cell: f(60), kind: 'toString' }, { k: 'build', cell: f(60), kind: '__proto__' }, { k: 'move', cell: '60', to: null }, {}] as never[]) s.command(0, c);
   s.command(7, { k: 'ready' }); assert.equal(JSON.stringify(encode(s)), before);
 });
 test('Unsinnige Völkerwahl wird abgelehnt', () => { const s = new Sim(); s.join('A'); for (const r of ['length', -1, 9, 1.5, null]) s.command(0, { k: 'race', r } as never); assert.equal(s.players[0].race, 0); s.command(0, { k: 'race', r: 3 }); assert.equal(s.players[0].race, 3); });
@@ -164,4 +164,19 @@ test('Auswertung: Am Schluss stimmen Schaden, Ausgaben und verlorene Leben', () 
   const s = crowd(2); s.players[0].gold = 500; s.command(0, { k: 'build', cell: f(58), kind: 'wall' }); s.command(0, { k: 'build', cell: f(60), kind: RACES[s.players[0].race].units[0] }); s.command(0, { k: 'up', cell: f(60) }); assert.equal(encode(s).st, undefined); s.lives = 3; s.timer = 0; let n = 0; while (s.running && n++ < 9000) s.step(); assert.equal(s.phase, 'lost');
   const st = encode(s).st!; assert.equal(st.p[0].spent, 500 - 500 + UNITS.wall.cost + 10 + 11); assert.deepEqual([st.p[0].walls, st.p[0].folk, st.p[0].ups], [1, 1, 1]); assert.ok(st.lk.reduce((a, b) => a + b, 0) >= 3); assert.ok(Math.abs(st.p[0].ranks.reduce((a, b) => a + b, 0) - s.players[0].dmg) < 8); if (s.players[0].dmg) assert.ok(st.p[0].best!.dmg > 0); assert.ok(st.t > 10);
   for (const q of parcels(encode(s), 4096)) assert.ok(JSON.stringify(q).length <= 4096);
+});
+
+test('Tempo: 2× und 4× spielen dieselbe Partie in kürzerer Zeit, die Baupause bleibt gleich lang', () => {
+  // Uhr in ungleichen Stücken wie im Browser. Verglichen wird nach jedem Rechenschritt der ganze Spielstand.
+  const run = (n: number, laps: number[]) => {
+    const s = crowd(2), rand = rng(5), log: string[] = [], secs = { wave: 0, build: 0 }; s.lives = 1e6; for (const p of s.players) p.gold = 1e5;
+    for (let i = 0; i < 90; i++) { const slot = i % 2, u = RACES[s.players[slot].race].units, cell = f((rand() * 200) | 0); s.command(slot, { k: 'build', cell, kind: i % 4 ? u[(rand() * u.length) | 0] : 'wall' }); if (i % 3) for (let q = 0; q < 2; q++) s.command(slot, { k: 'up', cell }); }
+    s.command(0, { k: 'speed', n }); s.wave = 6; const step = s.step.bind(s); s.step = () => { step(); const { sp, ...rest } = encode(s); log.push(JSON.stringify(rest)); };
+    for (let i = 0; s.wave < 9 && i < 40000; i++) { const lap = laps[i % laps.length], ph = s.phase as 'wave' | 'build'; s.advance(lap); secs[ph] += lap; } return { log, secs };
+  };
+  const one = run(1, [0.05]); assert.ok(one.log.length > 1000);
+  for (const n of [2, 4]) for (const laps of [[0.05], [0.05, 0.013, 0.31, 0.08]]) {
+    const fast = run(n, laps), len = Math.min(one.log.length, fast.log.length); assert.ok(Math.abs(one.log.length - fast.log.length) <= 40); for (let i = 0; i < len; i++) if (one.log[i] !== fast.log[i]) assert.fail(`${n}×: Schritt ${i} weicht ab`);
+    if (laps.length === 1) { assert.ok(Math.abs(fast.secs.wave * n - one.secs.wave) < 1, `${n}×: ${fast.secs.wave} s Welle statt ${one.secs.wave / n}`); assert.ok(Math.abs(fast.secs.build - one.secs.build) < 1, 'Baupause'); }
+  }
 });

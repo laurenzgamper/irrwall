@@ -44,6 +44,7 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 | Leertaste | bereit für die nächste Welle, auch schon während der laufenden |
 | F | alle bereiten Spezialattacken auslösen |
 | G | den anderen eine Stelle zeigen |
+| T | Tempo der Welle: 1×, 2× oder 4×. Im Koop stellt es um, wer den Raum eröffnet hat |
 | C | ganze Karte oder eigene Bahn |
 | Mausrad | auf die Stelle unter dem Zeiger zoomen |
 | W A S D oder Pfeiltasten | Kamera verschieben |

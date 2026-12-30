@@ -3,6 +3,7 @@
 
 export { W, H } from './maps.ts';
 export const TICK = 0.05;         // Sekunden pro Rechenschritt
+export const SPEEDS = [1, 2, 4];                 // wählbares Tempo während der Welle
 export const MAX_PLAYERS = 8;
 export const START_LIVES = [20, 30, 40, 50, 60, 68, 76, 84];         // Leben je nach Personenzahl, alle teilen sie sich
 export const START_GOLD = 100;

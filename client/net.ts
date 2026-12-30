@@ -1,25 +1,24 @@
 // Drei Arten zu spielen, eine Schnittstelle: allein im Browser, im Raum eines Artefakts
 // (ein Spieler rechnet) oder auf Cloudflare (der Server rechnet).
-import { Sim, encode, parcels } from '../shared/sim.ts';
+import { Sim, encode, parcels, HOST_ONLY } from '../shared/sim.ts';
 import type { Command, Snapshot } from '../shared/sim.ts';
-import { TICK, MAX_PLAYERS } from '../shared/config.ts';
+import { MAX_PLAYERS } from '../shared/config.ts';
 
 export interface Session {
-  kind: 'solo' | 'room' | 'server'; code: string; slot: number; host: boolean; interval: number; speed: number;
+  kind: 'solo' | 'room' | 'server'; code: string; slot: number; host: boolean; interval: number; /** 0 heisst angehalten, das geht nur allein. Das Tempo steht im Spielstand. */ speed: 0 | 1;
   onSnap: (s: Snapshot) => void; onStatus: (text: string, fatal?: boolean) => void;
   send(c: Command): void; leave(): void;
 }
 const noop = () => {};
 /** Kennung dieses Tabs. Sie überlebt das Neuladen, damit man seinen Platz behält. */
 const tabId = () => { try { const k = 'irrwall-pid'; let v = sessionStorage.getItem(k); if (!v) sessionStorage.setItem(k, (v = crypto.randomUUID())); return v; } catch { return crypto.randomUUID(); } };
-/** Rechnet mit fester Schrittweite, auch wenn der Browser den Timer verzögert. */
+/** Meldet, wie viele Sekunden vergangen sind, auch wenn der Browser den Timer verzögert. */
 class Loop {
-  last = performance.now(); acc = 0; id: ReturnType<typeof setInterval>;
-  constructor(every: number, step: () => void, after: () => void, speed: () => number) {
+  last = performance.now(); id: ReturnType<typeof setInterval>;
+  constructor(every: number, run: (secs: number) => void, after: () => void, speed: () => number) {
     this.id = setInterval(() => {
-      const now = performance.now(); this.acc += Math.min(1, (now - this.last) / 1000) * speed(); this.last = now;
-      while (this.acc >= TICK) { step(); this.acc -= TICK; }
-      after();
+      const now = performance.now(), secs = Math.min(1, (now - this.last) / 1000) * speed(); this.last = now;
+      run(secs); after();
     }, every);
   }
   stop() { clearInterval(this.id); }
@@ -28,7 +27,7 @@ class Loop {
 export function solo(name: string): Session {
   const sim = new Sim(); sim.join(name);
   const s: Session = { kind: 'solo', code: '', slot: 0, host: true, interval: 50, speed: 1, onSnap: noop, onStatus: noop, send: c => { sim.command(0, c); }, leave: () => loop.stop() };
-  const loop = new Loop(50, () => sim.step(), () => { if (!document.hidden) s.onSnap(encode(sim)); }, () => (document.hidden ? 0 : s.speed));
+  const loop = new Loop(50, t => sim.advance(t), () => { if (!document.hidden) s.onSnap(encode(sim)); }, () => (document.hidden ? 0 : s.speed));
   (s as { sim?: Sim }).sim = sim;
   return s;
 }
@@ -45,7 +44,7 @@ export function server(name: string, code: string): Session {
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.a === 'you') { s.slot = m.slot; s.host = m.host; }
-      if (m.a === 'snap') s.onSnap(m.s);
+      if (m.a === 'snap') { s.interval = m.s.ph === 'wave' && m.s.sp > 2 ? 50 : 100; s.onSnap(m.s); }
       if (m.a === 'no') { gone = true; s.onStatus(m.why, true); }
     };
     ws.onclose = () => { if (gone) return; if (++tries > 6) return s.onStatus('Die Verbindung zum Raum ist weg.', true); s.onStatus('Verbindung unterbrochen, ich versuche es wieder …'); setTimeout(open, 500 * tries); };
@@ -82,12 +81,12 @@ export async function room(api: RoomApi, name: string, code: string, create: boo
           else { const pl = sim.join(str(p.presence.n)); if (!pl) continue; seats.set(p.peer, { slot: pl.slot, seq: 0, id }); }
         }
         const seat = seats.get(p.peer)!, list = Array.isArray(p.presence.c) ? (p.presence.c as Sent[]) : [];
-        for (const it of list) { if (!Array.isArray(it) || typeof it[0] !== 'number' || it[0] <= seat.seq || !it[1]) continue; seat.seq = it[0]; if (!['start', 'again', 'map'].includes(it[1].k)) sim.command(seat.slot, it[1]); }
+        for (const it of list) { if (!Array.isArray(it) || typeof it[0] !== 'number' || it[0] <= seat.seq || !it[1]) continue; seat.seq = it[0]; if (!HOST_ONLY.has(it[1].k)) sim.command(seat.slot, it[1]); }
       }
       for (const [peer, seat] of seats) if (!here.has(peer)) { sim.leave(seat.slot); seats.delete(peer); if (sim.phase === 'lobby') for (const q of seats.values()) if (q.slot > seat.slot) q.slot--; }
     }, () => s.onStatus('Der Raum ist nicht mehr erreichbar.', true));
     let n = 0;
-    const loop = new Loop(50, () => sim.step(), () => {
+    const loop = new Loop(50, t => sim.advance(t), () => {
       const snap = encode(sim); s.onSnap(snap);
       if (++n % 3) return; const k = Object.fromEntries([...seats].map(([p, q]) => [p, [q.slot, q.seq]]));
       // Der Raum trägt 4 KB. Wird es enger, gehen die Teile des Spielstands reihum hinaus.

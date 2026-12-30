@@ -11,9 +11,9 @@ import { Speaker } from './audio.ts';
 import type { Kind } from './feedback.ts';
 import { solo, server, room, newCode } from './net.ts';
 import type { Session, RoomApi } from './net.ts';
-import { Sim, encode, isBoss, unitDamage, ultDamage, unitRange, upgradeCost, buffsAt, colOf, rowOf } from '../shared/sim.ts';
+import { Sim, encode, isBoss, HOST_ONLY, unitDamage, ultDamage, unitRange, upgradeCost, buffsAt, colOf, rowOf } from '../shared/sim.ts';
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
-import { UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
+import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
 import { W, H, MAPS, TOWN, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
 import type { UnitKind, FolkKind, CreepKind, Difficulty } from '../shared/config.ts';
 
@@ -55,7 +55,7 @@ function attract(solo = -1) {
 }
 
 // ---------- Sitzung ----------
-function begin(s: Session) { ses?.leave(); ses = s; tempo = 1; $('speed').textContent = '1×'; $('speed').classList.remove('on'); $('pause').classList.remove('on'); show('pauseSign', false); snap = null; demo++; lastPhase = ''; board.clearBoard(); board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
+function begin(s: Session) { ses?.leave(); ses = s; $('pause').classList.remove('on'); show('pauseSign', false); snap = null; demo++; lastPhase = ''; board.clearBoard(); board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
 let page = '-';
 function section(id: 'home' | 'lobby' | 'end' | '') { if (id === page) return; page = id; feedOpen(false); giftClose(); show('menu', !!id); for (const k of ['home', 'lobby', 'end']) show(k, k === id); show('hud', !id); void wake(!id); }
 function home() { if (speaker.s) speaker.s.mood = { ...speaker.s.mood, phase: 'menu', boss: false }; tonPhase = ''; ses?.leave(); ses = null; snap = null; setTool(null); section('home'); attract(); }
@@ -63,7 +63,7 @@ let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, last
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('speed', ses.kind === 'solo'); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
@@ -101,6 +101,7 @@ function drawHud(s: Snapshot) {
   text($('waveNo'), `Welle ${s.w} von ${WAVES.length}`); text($('waveTitle'), WAVES[s.w - 1].title); text($('lives'), String(s.lv)); text($('gold'), String(gold)); b.hidden = !build && (s.ph !== 'wave' || s.w >= WAVES.length); b.classList.toggle('ok', !!mine?.[2]); b.classList.toggle('soft', !build); text($('goText'), mine?.[2] ? (on > 1 ? `Bereit, ${ready} von ${on}` : build ? 'Bereit' : 'Weiter ohne Pause') : build ? 'Welle starten' : 'Danach ohne Pause weiter'); show('goTime', build); text($('goTime'), String(s.tm));
   const km = s.p.length < 2 ? '-' : JSON.stringify(s.p.map(p => [...p.slice(0, 4), p[7]])) + ses!.slot;
   if (km !== keyMates) { keyMates = km; $('mates').replaceChildren(...(s.p.length < 2 ? [] : s.p.map((p, i) => { const mineToo = i === ses!.slot, bt = el('button', (p[3] ? '' : 'off') + (p[2] ? ' rdy' : ''), el('i'), el('span', '', mineToo ? 'Du' : p[0]), el('em', '', String(p[1])), ...(p[7] ? [el('b', 'over', '+' + p[7])] : [])); bt.style.setProperty('--c', COLORS[i]); if (!mineToo) { bt.title = `Gold schenken${p[7] ? `. ${p[7]} Gegner sind hier durchgekommen` : ''}`; bt.onclick = () => giftOpen(i); } return el('li', '', bt); }))); }
+  { const q = $<HTMLButtonElement>('speed'), mayI = mySpeed(); text($('speedNo'), s.sp + '×'); q.classList.toggle('on', s.sp > 1); q.disabled = !mayI; q.title = mayI ? 'Tempo der Welle: 1×, 2× oder 4× (Taste T)' : 'Das Tempo bestimmt, wer den Raum eröffnet hat'; }
   drawInfo(s, gold); drawCard(s, gold); drawMap(s);
 }
 /** Fragt zuerst, wie viel Gold jemand bekommen soll. */
@@ -266,16 +267,18 @@ $('startBtn').onclick = () => send({ k: 'start', diff }); $('backBtn').onclick =
 $('gift').onsubmit = e => { e.preventDefault(); const n = Math.floor(+giftSum().value), p = snap?.p[giftTo]; if (!p) return giftClose(); if (!(n > 0) || n > (me()?.[1] ?? 0)) return toast(`Du hast ${me()?.[1] ?? 0} Gold.`, true); send({ k: 'gift', to: giftTo, n }); toast(`${n} Gold an ${p[0]} geschenkt`); giftClose(); }; $('giftEnd').onclick = giftClose;
 const view = () => board.focus(board.wide ? (ses!.slot < board.map.gates.length ? ses!.slot : 0) : -1); $('viewBtn').onclick = view;
 { const cv = $<HTMLCanvasElement>('map'); let on = false; const go = (e: PointerEvent) => { if (!board) return; const b = cv.getBoundingClientRect(), { K, ox, oy } = mapScale(), { rect: [c0, r0, c1, r1] } = board.map; board.look((((e.clientX - b.left) / b.width) * 300 - ox) / K - (r1 - r0 + 1) / 2, (((e.clientY - b.top) / b.height) * 220 - oy) / K - (c1 - c0 + 1) / 2); }; cv.addEventListener('pointerdown', e => { on = true; cv.setPointerCapture(e.pointerId); go(e); }); cv.addEventListener('pointermove', e => { if (on) go(e); }); cv.addEventListener('pointerup', () => (on = false)); }
-let tempo = 1;
 $('more').onclick = () => document.body.classList.toggle('mehr'); addEventListener('pointerdown', e => { if (!(e.target as HTMLElement).closest?.('#more,#tools')) document.body.classList.remove('mehr'); }, { capture: true }); $('tools').addEventListener('click', () => document.body.classList.remove('mehr'));
 /** Der Bildschirm bleibt an, solange gespielt wird. */
 let awake: { release(): Promise<void> } | null = null; async function wake(on: boolean) { try { if (on && !awake) { awake = await (navigator as unknown as { wakeLock: { request(t: string): Promise<typeof awake> } }).wakeLock.request('screen'); } else if (!on && awake) { await awake.release(); awake = null; } } catch { awake = null; } }
 document.addEventListener('visibilitychange', () => { awake = null; if (document.hidden) { if (touch) pause(true); } else if (!$('hud').hidden) void wake(true); });
 /** Allein lässt sich das Spiel anhalten. Bauen geht auch in der Pause. */
-function pause(on: boolean) { if (ses?.kind !== 'solo' || testing || !$('feed').hidden) return; ses.speed = on ? 0 : tempo; $('pause').classList.toggle('on', on); show('pauseSign', on); }
-$('speed').onclick = () => { if (!ses) return; tempo = tempo === 1 ? 2 : tempo === 2 ? 3 : 1; pause(false); $('speed').textContent = tempo + '×'; $('speed').classList.toggle('on', tempo > 1); };
+function pause(on: boolean) { if (ses?.kind !== 'solo' || testing || !$('feed').hidden) return; ses.speed = on ? 0 : 1; $('pause').classList.toggle('on', on); show('pauseSign', on); }
+/** Das Tempo gilt für alle im Raum. Wer es umstellen darf, steht in HOST_ONLY. */
+const mySpeed = () => !!ses && (ses.host || !HOST_ONLY.has('speed'));
+function faster() { if (!snap || !mySpeed()) return; pause(false); send({ k: 'speed', n: SPEEDS[(SPEEDS.indexOf(snap.sp) + 1) % SPEEDS.length] }); }
+$('speed').onclick = faster;
 $('pause').onclick = $('pauseSign').onclick = () => pause(!!ses?.speed);
-addEventListener('keydown', e => { if (e.key === 'Escape') { feedOpen(false); giftClose(); } if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { feedOpen(false); giftClose(); } if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'T') return faster(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
 
 // ---------- Klang ----------
 const speaker = new Speaker(); try { Object.assign(speaker.vol, JSON.parse(store.get('ton') || '{}')); } catch { /* Vorgaben gelten */ }
@@ -293,7 +296,7 @@ function tune(s: Snapshot) {
 }
 
 // ---------- Feedback ----------
-let feedKind: Kind = 'wunsch', paused = 0; const HINT = { wunsch: 'Was fehlt dir? Zum Beispiel ein neuer Gegner, eine andere Karte, ein Volk.', reklamation: 'Was stört oder geht nicht? Schreib, was du gerade gemacht hast.' };
+let feedKind: Kind = 'wunsch', paused: 0 | 1 = 0; const HINT = { wunsch: 'Was fehlt dir? Zum Beispiel ein neuer Gegner, eine andere Karte, ein Volk.', reklamation: 'Was stört oder geht nicht? Schreib, was du gerade gemacht hast.' };
 /** Allein steht das Spiel still, solange jemand schreibt. */
 function feedOpen(on: boolean) {
   if (on === !$('feed').hidden) return; show('feed', on); show('gfx', false); if (ses?.kind === 'solo') { if (on) { paused = ses.speed; ses.speed = 0; } else if (paused) { ses.speed = paused; paused = 0; } }
@@ -335,7 +338,7 @@ for (const id of ['full', 'fullMenu']) { show(id, document.fullscreenEnabled); $
 $('fps').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; $('gfxMenu').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; setInterval(() => board && (!$('hud').hidden || !$('gfx').hidden) && drawGfx(), 1000);
 
 // ---------- Leistungstest ----------
-const fein = /^([0-3]):([1-3])$/.exec(store.get('fein')); let wasMenu = false, testPause = 0;
+const fein = /^([0-3]):([1-3])$/.exec(store.get('fein')); let wasMenu = false, testPause: 0 | 1 = 0;
 const mio = (n: number) => (n / 1e6).toLocaleString('de-CH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const testRows = (r: Reading[]) => $('benchRows').replaceChildren(...r.map(x => { const t = el('tr'); t.classList.toggle('bad', x.fps < Math.min(55, r[0].fps * 0.9)); t.append(...[String(x.count), x.count ? FINE_NAMES[x.fine] : 'nur Karte', mio(x.tris) + ' Mio.', String(Math.round(x.fps)), x.gpu === null ? 'unbekannt' : x.gpu.toLocaleString('de-CH') + ' ms'].map(v => el('td', '', v))); return t; }));
 function testOpen() { if (ses && ses.kind !== 'solo' && !board.menu) return toast('Im Koop läuft das Spiel weiter. Starte den Test im Hauptmenü.'); show('gfx', false); feedOpen(false); show('bench', true); testRows([]); ($('benchBar').firstElementChild as HTMLElement).style.width = '0'; text($('benchText'), 'Der Test füllt rund 25 Sekunden lang das Bild mit immer feineren Figuren und stellt danach die beste Feinheit ein. Lass das Fenster offen und gross.'); text($('benchNote'), 'Das Ergebnis geht mit dem Namen deiner Grafikkarte und der Fenstergrösse an die Entwickler.'); show('benchGo', true); text($('benchEnd'), 'Schliessen'); }

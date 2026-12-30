@@ -1,9 +1,9 @@
 // Ein Durable Object pro Raumcode. Es rechnet die Partie und schickt zehnmal pro
 // Sekunde den Spielstand. Der Browser darf nur Befehle schicken.
 import { DurableObject } from 'cloudflare:workers';
-import { Sim, encode } from '../shared/sim.ts';
+import { Sim, encode, HOST_ONLY } from '../shared/sim.ts';
 import type { Command } from '../shared/sim.ts';
-import { TICK, MAX_PLAYERS } from '../shared/config.ts';
+import { MAX_PLAYERS } from '../shared/config.ts';
 
 interface Env {
   ROOMS: DurableObjectNamespace<GameRoom>; ASSETS: Fetcher; DB: D1Database;
@@ -20,7 +20,7 @@ export class GameRoom extends DurableObject<Env> {
   conns: Conn[] = [];
   seats = new Map<string, number>();       // Browser-Kennung → Platz, fürs Wiederkommen
   timer: ReturnType<typeof setInterval> | null = null;
-  last = 0; acc = 0; frame = 0; idleSince = 0; emptySince = 0;
+  last = 0; frame = 0; idleSince = 0; emptySince = 0;
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
@@ -43,7 +43,7 @@ export class GameRoom extends DurableObject<Env> {
     if (m.a === 'join' && c.slot < 0) return this.seat(c, String(m.name ?? '').trim().slice(0, 12) || 'Gast', String(m.pid ?? '').slice(0, 40));
     if (m.a !== 'cmd' || c.slot < 0 || !m.c || typeof m.c !== 'object') return;
     this.idleSince = Date.now();
-    if ((m.c.k === 'start' || m.c.k === 'again' || m.c.k === 'map') && c.slot !== this.hostSlot()) return;
+    if (HOST_ONLY.has(m.c.k) && c.slot !== this.hostSlot()) return;
     const before = this.sim.phase;
     try { this.sim.command(c.slot, m.c); } catch (e) { console.error('Befehl abgelehnt', e); return; }
     if (before !== this.sim.phase && this.sim.phase === 'lobby') this.reseat();
@@ -84,14 +84,14 @@ export class GameRoom extends DurableObject<Env> {
 
   private run() {
     if (this.timer) return;
-    this.last = Date.now(); this.acc = 0;
+    this.last = Date.now();
     this.timer = setInterval(() => {
-      const now = Date.now(); this.acc += Math.min(1000, now - this.last) / 1000; this.last = now;
-      if (!this.conns.length) { this.acc = 0; if (now - this.emptySince > EMPTY) this.stop(); return; }
-      while (this.acc >= TICK) { this.sim.step(); this.acc -= TICK; }
+      const now = Date.now(), secs = Math.min(1000, now - this.last) / 1000; this.last = now;
+      if (!this.conns.length) { if (now - this.emptySince > EMPTY) this.stop(); return; }
+      this.sim.advance(secs);
       for (const c of this.conns) c.budget = Math.min(40, c.budget + 2);
       this.frame++;
-      if (this.sim.running) { this.idleSince = now; if (this.frame % 2 === 0) this.push(); }
+      if (this.sim.running) { this.idleSince = now; if (this.sim.tempo > 2 || this.frame % 2 === 0) this.push(); }      // bei 4× doppelt so oft, sonst schneiden Gegner die Ecken
       else {
         if (this.frame % 20 === 0) this.push();
         if (now - this.idleSince > (this.sim.phase === 'lobby' ? IDLE_LOBBY : IDLE_END)) { for (const c of [...this.conns]) { this.say(c, { a: 'no', why: 'Der Raum wurde geschlossen, weil länger nichts passiert ist.' }); c.ws.close(1000); } this.conns = []; this.stop(); }

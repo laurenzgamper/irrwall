@@ -1,7 +1,7 @@
 // Die Spielregeln. Keine Grafik, kein Netzwerk, kein Zufall: dieselbe Datei läuft
 // auf dem Cloudflare-Server, im Browser (Einzelspiel) und in den Balance-Bots.
 import {
-  W, H, TICK, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, FIRST_BREAK, BREAK, HURRY,
+  W, H, TICK, SPEEDS, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, FIRST_BREAK, BREAK, HURRY,
   UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, EARLY, ARMOR_GROWTH, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
   MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_AURA, KING_CAP, KING_AURA, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME, BLAST, GROWTH, FREEZE, RISE,
 } from './config.ts';
@@ -41,8 +41,12 @@ export type Command =
   | { k: 'gift'; to: number; n: number }
   | { k: 'ping'; cell: number }
   | { k: 'map'; m: number }
+  | { k: 'speed'; n: number }
   | { k: 'start'; diff: Difficulty }
   | { k: 'again' };
+
+/** Was nur darf, wer den Raum eröffnet hat. Steht 'speed' nicht mehr hier, stellen alle das Tempo um. */
+export const HOST_ONLY: ReadonlySet<unknown> = new Set<Command['k']>(['start', 'again', 'map', 'speed']);
 
 export const colOf = (c: number) => c % W;
 export const rowOf = (c: number) => Math.floor(c / W);
@@ -145,6 +149,8 @@ export class Sim {
   pings: { slot: number; cell: number; tick: number }[] = [];
   buildVersion = 0;
   leaks: number[] = [];
+  pace = 1;                        // gewähltes Tempo, eines aus SPEEDS
+  private due = 0;                 // Zeit, die noch nicht für einen ganzen Schritt reicht
   private hits: Hit[] = [];
   private blows: Blow[] = [];
   private bangs: { x: number; y: number; dmg: number; unit: Unit }[] = [];
@@ -192,6 +198,7 @@ export class Sim {
     for (const [k, v] of Object.entries(c)) if (k === 'kind' ? !Object.hasOwn(UNITS, String(v)) : k !== 'k' && !Number.isInteger(v)) return 'phase';
     switch (c.k) {
       case 'map': if (this.phase === 'lobby') this.site = c.m === 1 ? 1 : 0; return '';
+      case 'speed': if (this.running && SPEEDS.includes(c.n)) this.pace = c.n; return '';
       case 'start': if (this.phase === 'lobby') { this.diff = c.diff === 0 || c.diff === 2 ? c.diff : 1; this.begin(); } return '';
       case 'again': if (this.phase === 'won' || this.phase === 'lost') this.reset(); return '';
       case 'ready': if (this.running) p.ready = !p.ready; return '';
@@ -345,6 +352,10 @@ export class Sim {
     });
   }
 
+  /** So viel schneller als die Uhr läuft das Spiel gerade. Die Baupause dauert immer gleich lang, sonst bliebe keine Zeit zum Bauen. */
+  get tempo() { return this.phase === 'wave' ? this.pace : 1; }
+  /** Rechnet so viele Sekunden weiter. Mehr Tempo heisst mehr Schritte, nie grössere: Darum trifft jeder Schuss wie bei 1×. */
+  advance(secs: number) { this.due += secs; while (this.due >= TICK / this.tempo) { this.due -= TICK / this.tempo; this.step(); } }
   step() {
     this.tick++; if (this.running) this.time += TICK;
     if (this.phase === 'build') {
@@ -640,7 +651,7 @@ const FINE = 13, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Ma
 const IDS = B * B;
 
 export interface Snapshot {
-  t: number; mp: number; ld: number; og: number; ph: Phase; w: number; tm: number; lv: number; df: Difficulty; bv: number;
+  t: number; sp: number; mp: number; ld: number; og: number; ph: Phase; w: number; tm: number; lv: number; df: Difficulty; bv: number;
   wl: string; un: string; en: string; cr: string; mi: string; sh: string; sq: number; ul: string; uq: number;
   p: [name: string, gold: number, ready: 0 | 1, online: 0 | 1, dmg: number, kills: number, race: number, over: number][];
   pg: [slot: number, cell: number, tick: number][];
@@ -670,7 +681,7 @@ export function encode(s: Sim): Snapshot {
   for (const q of s.shots) sh += put(q.from, 2) + put(q.to % IDS, 2);
   for (const q of s.casts) ul += put(q.cell, 2) + put(q.kind * 4 + q.level, 2) + put(q.pts.length / 2, 1) + Array.from({ length: q.pts.length / 2 }, (_, i) => putAt(q.pts[i * 2], q.pts[i * 2 + 1])).join('');
   return {
-    t: s.tick, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
+    t: s.tick, sp: s.pace, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
     p: s.players.map(p => [p.name, p.gold, p.ready ? 1 : 0, p.online ? 1 : 0, Math.round(p.dmg), p.kills, p.race, p.over]),
     pg: s.pings.filter(q => s.tick - q.tick < 60).map(q => [q.slot, q.cell, q.tick]),
     ...(s.phase === 'won' || s.phase === 'lost' ? { st: { t: Math.round(s.time), lk: Array.from({ length: s.wave }, (_, i) => s.leaks[i + 1] ?? 0), p: s.players.map(p => ({ ...p.log, ranks: p.log.ranks.map(Math.round) })) } } : {}),

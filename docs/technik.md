@@ -12,6 +12,14 @@
 
 Der Server rechnet die Partie in Schritten zu 0,05 Sekunden und schickt zehnmal pro Sekunde den ganzen Stand als kurzen Text (`encode` in `sim.ts`, Zahlen in Basis 92). Der Browser zeigt nur an und erkennt an Änderungen, welche Effekte und Klänge fällig sind.
 
+## Tempo
+
+`Sim.advance` rechnet die vergangene Zeit in Schritte um. Bei 2× und 4× macht es mehr Schritte, nie grössere, darum bleibt die Partie dieselbe. `Sim.pace` ist das gewählte Tempo (Feld `sp` im Spielstand), `Sim.tempo` das gerade gültige: In der Baupause ist es immer 1.
+
+- Wer umstellen darf, steht in `HOST_ONLY` (`sim.ts`). Nimmt man `speed` dort heraus, dürfen es alle.
+- Bei 4× schickt der Server zwanzig statt zehn Stände je Sekunde, sonst schneiden Gegner in der Anzeige die Ecken.
+- In `scene.ts` gibt es zwei Uhren. Figuren, Gegner und Effekte folgen der Spielzeit (`clock`, je Bild `g`), Kamera, Licht und Oberfläche der echten Zeit (`t`, `dt`). So sind bei 4× nicht mehr Effekte gleichzeitig zu sehen als bei 1×. Neue Effekte über `fx.run` oder `Sparks` machen das von selbst richtig.
+
 ## Karten
 
 Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67 Feldern. Ein Feld hat darum auf jeder Karte dieselbe Nummer: `Spalte + Zeile * W`. Was nicht zur Karte gehört, ist gesperrt.
