@@ -22,12 +22,13 @@ import { FX, Sparks, HUE } from './gfx/fx.ts';
 import { makeLights, uTime } from './gfx/world.ts';
 import { glow, smoke, grass } from './gfx/paint.ts';
 import { Board, energyMat } from './scene.ts';
+import { Field } from './feld.ts';
 
 const RACE = 0, V = THREE.Vector3, $ = (id: string) => document.getElementById(id)!;
 type Act = 'ruhe' | 'angriff' | 'spezial';
 interface Actor { m: FolkModel; kind: FolkKind; lv: number; z: number; foe?: { m: CreepModel; at: THREE.Vector3; hurt: number }; o: Record<string, unknown> & { shot: number; cast: number; energy: number; n: number } }
 const kinds = RACES[RACE].units, slug = (k: FolkKind) => UNITS[k].name.toLowerCase().replace('ö', 'oe').replace('ü', 'ue');
-let who: FolkKind | 'alle' = 'alle', lv = 1, trio = false, act: Act = 'ruhe', spin = false, riss = false, spiel = false;
+let who: FolkKind | 'alle' = 'alle', feld = false, dicht = false, field: Field | null = null, lv = 1, trio = false, act: Act = 'ruhe', spin = false, riss = false, spiel = false, nah = false;
 
 // ---------- Bühne ----------
 const el = $('stage'), R = renderer(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 0.1, 170);
@@ -52,7 +53,7 @@ function build() {
   crowd = new Crowd(scene); const list: [FolkKind, number][] = who === 'alle' ? kinds.map(k => [k, lv]) : trio ? [1, 2, 3].map(l => [who as FolkKind, l]) : [[who, lv]], t = performance.now() / 1000, big = list.map(([k]) => (UNITS[k].rank === 5 ? 2.1 : who === 'alle' ? 1.3 : 1.75)), all = big.reduce((a, b) => a + b, 0); broad = all; let from = all / 2;
   actors = list.map(([kind, l], i) => {
     const m = folk(kind, l, 0), def = UNITS[kind], z = from - big[i] / 2, k = [0.86, 1, 1.14][l - 1]; from -= big[i]; m.root.position.set(0, 0, z); scene.add(m.root); crowd.add(m.root, new THREE.Color(k, k, k)); const f = m.root.userData.fine as Fine; crowd.refine(m.root, f.make(spiel ? 1 : list.length > 1 ? 2 : 3));
-    const a: Actor = { m, kind, lv: l, z, o: { m, kind, lv: l, born: performance.now(), aim: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, haste: 0, tall: 1, wide: 1 } };
+    const a: Actor = { m, kind, lv: l, z, o: { m, kind, lv: l, born: performance.now(), aim: 0, cell: -1, home: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, haste: 0, tall: 1, wide: 1 } };
     if (l >= def.ult.from) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), energyMat(HUE[def.race])); r.rotation.x = -Math.PI / 2; r.position.y = m.foot + 0.06; r.scale.setScalar(def.rank === 5 ? 1.9 : 1.35); r.renderOrder = 4; m.root.add(r); a.o.ring = r; }
     if (def.aura && !riss) { const h = fx.halo(def.race, unitRange(kind, l) + 0.5); if (list.length === 1) { m.root.add(h); a.o.halo = h; } }
     if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, c = creep(fly ? 'harpy' : 'kobold'), x = Math.min(2.6, def.range * 0.8); c.root.position.set(x, fly ? 0.95 : 0, z); c.root.rotation.y = Math.PI; c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); a.foe = { m: c, at: new V(x, (fly ? 0.95 : 0) + 0.35, z), hurt: 0 }; }
@@ -63,11 +64,15 @@ function build() {
 /** Schattenriss: alles schwarz vor hellem Grund, ohne Sockel und Leuchten. */
 function dress() {
   scene.overrideMaterial = riss ? new THREE.MeshBasicMaterial({ color: 0x0a0508 }) : null; scene.background = riss ? new THREE.Color(0xf0c890) : sky; scene.fog = riss ? null : fog; floor.visible = add.pts.visible = dust.pts.visible = !riss; bloom.enabled = !riss; document.body.classList.toggle('riss', riss);
-  for (const o of scene.children) if (o instanceof THREE.BatchedMesh && o.material === mats.aura) o.visible = !riss; for (const a of actors) { a.m.root.children[0].scale.setScalar(riss ? 0 : 1); if (a.o.ring) (a.o.ring as THREE.Mesh).visible = !riss; }
+  for (const o of scene.children) if (o instanceof THREE.BatchedMesh && o.material === mats.aura) o.visible = !riss; for (const a of actors) { const b = a.m.root.children[0], k = (b.userData.breit ??= b.scale.x) as number; b.scale.set(riss ? 0 : k, riss ? 0 : 1, riss ? 0 : k); if (a.o.ring) (a.o.ring as THREE.Mesh).visible = !riss; }
 }
 /** Stellt die Kamera so, dass alles ins Bild passt. */
 function frame() {
-  const w = el.clientWidth, h = el.clientHeight, small = w <= 760, top = Math.max(...actors.map(a => a.m.top)), foe = actors.some(a => a.foe), wide = broad + 0.1, half = Math.tan((cam.fov * Math.PI) / 360), az = actors.length > 1 ? 0.12 : foe ? 1.05 : 0.5, pitch = spiel ? 0.84 : act === 'spezial' ? 0.42 : 0.2;
+  if (nah && who !== 'alle') {                                       // Gesicht: auf Augenhöhe, leicht von der Seite
+    const p = new V(), q = new V(); for (const a of actors) { a.m.root.updateWorldMatrix(true, true); (a.m.J.head ?? a.m.root).getWorldPosition(q); p.add(q); } p.divideScalar(actors.length); p.y += 0.12;
+    const half = Math.tan((cam.fov * Math.PI) / 360), d = trio ? (broad + 0.1) / (2 * half * cam.aspect * 0.8) : (UNITS[who].rank === 5 ? 2.5 : 1.55) * Math.max(1, 0.95 / cam.aspect), az = trio ? -0.1 : -0.32; orbit.target.copy(p); cam.position.set(Math.cos(az) * d, d * 0.14, Math.sin(az) * d).add(p); orbit.update(); return;
+  }
+  const w = el.clientWidth, h = el.clientHeight, small = w <= 760, top = Math.max(...actors.map(a => a.m.top)), foe = actors.some(a => a.foe), wide = broad + 0.1, half = Math.tan((cam.fov * Math.PI) / 360), az = actors.length > 1 ? -0.12 : foe ? -1.05 : -0.5, pitch = spiel ? 0.84 : act === 'spezial' ? 0.42 : 0.2;
   const span = Math.max(wide, act === 'spezial' ? 9 : foe ? 3.6 : 0), d = spiel ? 22 : Math.max(((top + 0.25) / (small ? 0.46 : 0.62)) / (2 * half), span / (2 * half * (w / h) * (small ? 0.94 : (w - 190) / w))) + 0.6;
   orbit.target.set(foe ? (actors.length > 1 ? 0.6 : 1) : 0, spiel ? 0.5 : top * (small ? 0.4 : 0.46), 0); cam.position.set(Math.cos(az) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.sin(az) * Math.cos(pitch) * d).add(orbit.target); orbit.update();
 }
@@ -80,6 +85,8 @@ function ult(a: Actor, t: number) {
 }
 let last = performance.now();
 function tick(now: number) {
+  if ((window as { halt?: boolean }).halt) { requestAnimationFrame(tick); return; }
+  if (feld) { field?.frame(now); last = now; requestAnimationFrame(tick); return; }
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now; uTime.value = t;
   for (const a of actors) {
     const def = UNITS[a.kind], can = a.lv >= def.ult.from, since = t - (a.o.cast as number), busy = act === 'spezial' && can; if (a.foe && act === 'angriff' && t - a.o.shot > def.cd) strike(a, t);
@@ -93,15 +100,17 @@ function tick(now: number) {
 // ---------- Bedienung ----------
 function press(id: string, items: [string, boolean, () => void][]) { const b = $(id); b.replaceChildren(...items.map(([t, on, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.setAttribute('aria-pressed', String(on)); x.onclick = () => { const at = [...b.children].indexOf(x); f(); (b.children[at] as HTMLElement | undefined)?.focus(); }; return x; })); b.hidden = !items.length; }
 function ui() {
-  const one = who === 'alle' ? null : UNITS[who], set = (f: () => void, move = true) => () => { f(); show(move); };
-  $('name').textContent = one ? one.name : RACES[RACE].name; $('info').textContent = one ? `${RANKS[one.rank]}. ${one.info}${act === 'spezial' && one.ult.name ? ` ${one.ult.name}: ${one.ult.info}` : ''}` : RACES[RACE].info;
-  press('who', [['Alle', who === 'alle', () => (location.hash = 'alle')], ...kinds.map(k => [UNITS[k].name, who === k, () => (location.hash = slug(k))] as [string, boolean, () => void])]);
+  const one = who === 'alle' || feld ? null : UNITS[who], set = (f: () => void, move = true) => () => { f(); show(move); };
+  $('name').textContent = feld ? 'Volles Feld' : one ? one.name : RACES[RACE].name; $('info').textContent = feld ? `${field?.towers ?? ''} Türme auf der Karte Lichtung. ${dicht ? 'Belastungsprobe: Jeder Zaun ist ein Turm.' : 'Drei von jeder Sorte und ein König, dazwischen Zaun.'}` : one ? `${RANKS[one.rank]}. ${one.info}${act === 'spezial' && one.ult.name ? ` ${one.ult.name}: ${one.ult.info}` : ''}` : RACES[RACE].info;
+  press('who', [['Volles Feld', feld, () => (location.hash = 'feld')], ['Alle', !feld && who === 'alle', () => (location.hash = 'alle')], ...kinds.map(k => [UNITS[k].name, !feld && who === k, () => (location.hash = slug(k))] as [string, boolean, () => void])]);
   press('lv', [...[1, 2, 3].map(l => [`Stufe ${l}`, !trio && lv === l, set(() => { trio = false; lv = l; if (one && l < one.ult.from && act === 'spezial') act = 'ruhe'; }, trio)] as [string, boolean, () => void]), ...(one ? [['Vergleich', trio, set(() => (trio = true))] as [string, boolean, () => void]] : [])]);
-  press('act', one?.rank === 6 ? [] : [['Ruhe', act === 'ruhe', set(() => (act = 'ruhe'))], ['Angriff', act === 'angriff', set(() => (act = 'angriff'))], ...(one?.ult.name ? [['Spezial', act === 'spezial', set(() => { act = 'spezial'; if (lv < one.ult.from) lv = one.ult.from; })] as [string, boolean, () => void]] : [])]);
-  press('view', [['Drehen', spin, () => { spin = !spin; ui(); }], ['Schattenriss', riss, set(() => (riss = !riss), false)], ['Wie im Spiel', spiel, set(() => (spiel = !spiel))]]);
+  press('act', feld ? [['Ruhe', act === 'ruhe', set(() => (act = 'ruhe'))], ['Welle', act !== 'ruhe', set(() => (act = 'angriff'))]] : one?.rank === 6 ? [] : [['Ruhe', act === 'ruhe', set(() => (act = 'ruhe'))], ['Angriff', act === 'angriff', set(() => (act = 'angriff'))], ...(one?.ult.name ? [['Spezial', act === 'spezial', set(() => { act = 'spezial'; if (lv < one.ult.from) lv = one.ult.from; })] as [string, boolean, () => void]] : [])]);
+  if (feld) press('view', [['3 je Sorte', !dicht, set(() => (dicht = false))], ['Alles voll', dicht, set(() => (dicht = true))]]); else press('view', [...(one ? [['Gesicht', nah, set(() => { nah = !nah; spiel = false; act = 'ruhe'; })] as [string, boolean, () => void]] : []), ['Drehen', spin, () => { spin = !spin; ui(); }], ['Schattenriss', riss, set(() => (riss = !riss), false)], ['Wie im Spiel', spiel, set(() => { spiel = !spiel; nah = false; })]]);
 }
 /** Feine Modelle brauchen einen Moment. Erst den Hinweis zeigen, dann bauen. */
 let job = 0;
-function show(move = true) { ui(); $('wait').hidden = false; clearTimeout(job); job = window.setTimeout(() => { build(); if (move) frame(); $('wait').hidden = true; }, 30); }
-function route() { const h = location.hash.slice(1), k = kinds.find(q => slug(q) === h); who = k ?? 'alle'; if (!k) trio = false; const d = k && UNITS[k]; if (d && (d.rank === 6 || (act === 'spezial' && (!d.ult.name || lv < d.ult.from)))) act = 'ruhe'; if (!k && act === 'spezial') act = 'ruhe'; show(); }
-addEventListener('hashchange', route); addEventListener('resize', () => { size(); frame(); }); size(); route(); requestAnimationFrame(tick);
+function show(move = true) { ui(); $('wait').hidden = false; clearTimeout(job); job = window.setTimeout(() => { if (feld) { field ??= new Field($('feld'), RACE); field.fill({ level: lv, run: act !== 'ruhe', alles: dicht }); field.size(); ui(); } else { build(); if (move) frame(); } $('wait').hidden = true; }, 30); }
+function route() { const h = location.hash.slice(1); if (feld !== (h === 'feld')) { feld = h === 'feld'; if (feld) act = 'angriff'; } $('feld').hidden = !feld; el.hidden = feld; document.body.classList.toggle('voll', feld); if (feld) document.body.classList.remove('riss'); if (feld) { trio = false; riss = false; return show(); } size(); const k = kinds.find(q => slug(q) === h); who = k ?? 'alle'; if (!k) trio = false; const d = k && UNITS[k]; if (d && (d.rank === 6 || (act === 'spezial' && (!d.ult.name || lv < d.ult.from)))) act = 'ruhe'; if (!k && act === 'spezial') act = 'ruhe'; show(); }
+addEventListener('hashchange', route); addEventListener('resize', () => { if (feld) field?.size(); else { size(); frame(); } }); route(); requestAnimationFrame(tick);
+/** Zum Messen: wie viel Platz jede gezeigte Figur braucht, in Feldern. Ohne Sockel, Leuchten und Auren. */
+Object.assign(window, { feld: (level: number, alles: boolean, run: boolean, frames: number) => { feld = true; el.hidden = true; $('feld').hidden = false; field ??= new Field($('feld'), RACE); field.fill({ level, alles, run }); field.size(); for (let i = 0; i < frames; i++) field.board.frame(performance.now() + i * 250, 0.25); return field; }, platz: () => actors.map(a => { const b = new THREE.Box3(), q = new THREE.Box3(), rows: Record<string, number[]> = {}; a.m.root.updateWorldMatrix(true, true); const walkIn = (o: THREE.Object3D, n: string) => { const j = Object.entries(a.m.J).find(e => e[1] === o)?.[0] ?? n; if (o instanceof THREE.Mesh && o.name.endsWith('/s') && !o.name.startsWith('fuss')) { q.setFromObject(o, true); b.union(q); const r = (rows[j] ??= [9, -9, 9, -9]); r[0] = Math.min(r[0], q.min.x); r[1] = Math.max(r[1], q.max.x); r[2] = Math.min(r[2], q.min.z - a.z); r[3] = Math.max(r[3], q.max.z - a.z); } for (const c of o.children) walkIn(c, j); }; walkIn(a.m.body, 'hip'); return { kind: a.kind, lv: a.lv, x: [b.min.x, b.max.x], z: [b.min.z - a.z, b.max.z - a.z], hoch: b.max.y, rows }; }) });

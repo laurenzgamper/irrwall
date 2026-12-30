@@ -28,7 +28,7 @@ import type { Level } from './quality.ts';
 export type Tool = UnitKind | 'ping' | null;
 interface CreepObj { id: number; view: CreepView; m: CreepModel; barW: number; x: number; y: number; step: number; yaw: number; scale: number; seen: boolean; top: number; go: number; turn: number; hurt: number; ice?: THREE.Mesh }
 /** Eine Figur auf dem Feld. `shot` und `cast` sind die Zeiten des letzten Angriffs und der letzten Spezialattacke. */
-interface FolkObj { m: FolkModel; key: string; kind: FolkKind; lv: number; cell: number; born: number; aim: number; shot: number; n: number; cast: number; ring?: THREE.Mesh; energy: number; ph: number; grown: number; halo?: THREE.Mesh; next: number; look: number; lean: number; lookNow: number; leanNow: number; buffed: boolean; haste: number; tall: number; wide: number }
+interface FolkObj { m: FolkModel; key: string; kind: FolkKind; lv: number; cell: number; born: number; aim: number; /** Ab wann sie sich wieder in die Ruhelage dreht. */ home: number; shot: number; n: number; cast: number; ring?: THREE.Mesh; energy: number; ph: number; grown: number; halo?: THREE.Mesh; next: number; look: number; lean: number; lookNow: number; leanNow: number; buffed: boolean; haste: number; tall: number; wide: number }
 interface Bones { m: MinionModel; x: number; z: number; step: number; yaw: number; born: number }
 const SIZE: Record<string, number> = { kobold: 0.8, imp: 0.74, wolf: 0.86, troll: 0.86, harpy: 0.86, ogre: 1.0, king: 1.12 };
 const V = THREE.Vector3;
@@ -295,7 +295,7 @@ export class Board {
       for (const t of this.units) this.blocked[t.cell] = 1;
       for (const t of this.units) {
         if (t.kind === 'wall') continue; keep.add(t.cell); const key = t.kind + t.level + t.owner, o = this.folk.get(t.cell); if (o) { if (t.grown > o.grown && !first) this.fx.burst(1, new V(X(rowOf(t.cell)), this.floor(t.cell) + 0.6, Z(colOf(t.cell))), 10, 1.2, 0.18); o.grown = t.grown; } if (o?.key === key) continue;
-        if (o) this.drop(o); const m = folk(t.kind, t.level, t.owner), x = X(rowOf(t.cell)), z = Z(colOf(t.cell)), def = UNITS[t.kind], n: FolkObj = { m, key, kind: t.kind, lv: t.level, cell: t.cell, born: first ? 0 : now, aim: o?.aim ?? this.facing(t.cell), shot: -9, n: 0, cast: -9, energy: 0, ph: Math.random() * 9, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, grown: t.grown, buffed: false, haste: 0, tall: 1 + (luck(t.cell, 1) - 0.5) * 0.13, wide: 1 + (luck(t.cell, 2) - 0.5) * 0.13 };
+        if (o) this.drop(o); const m = folk(t.kind, t.level, t.owner), x = X(rowOf(t.cell)), z = Z(colOf(t.cell)), def = UNITS[t.kind], n: FolkObj = { m, key, kind: t.kind, lv: t.level, cell: t.cell, born: first ? 0 : now, aim: o?.aim ?? this.facing(t.cell), home: 0, shot: -9, n: 0, cast: -9, energy: 0, ph: Math.random() * 9, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, grown: t.grown, buffed: false, haste: 0, tall: 1 + (luck(t.cell, 1) - 0.5) * 0.13, wide: 1 + (luck(t.cell, 2) - 0.5) * 0.13 };
         m.root.position.set(x + (luck(t.cell, 3) - 0.5) * 0.13, this.floor(t.cell), z + (luck(t.cell, 4) - 0.5) * 0.13); m.root.rotation.set((luck(t.cell, 5) - 0.5) * 0.08, 0, (luck(t.cell, 6) - 0.5) * 0.08); m.root.children[0].rotation.y = (luck(t.cell, 7) - 0.5) * 0.9; m.body.rotation.y = n.aim; this.scene.add(m.root); this.crowd.add(m.root, tinge(t.cell, t.level)); this.folk.set(t.cell, n);
         if (t.level >= def.ult.from) { n.ring = new THREE.Mesh(this.pad.geometry, energyMat(HUE[def.race])); n.ring.rotation.x = -Math.PI / 2; n.ring.position.y = m.foot + 0.06; n.ring.scale.setScalar(def.rank === 5 ? 1.9 : 1.35); n.ring.renderOrder = 4; m.root.add(n.ring); }
         if (def.aura) { n.halo = this.fx.halo(def.race, unitRange(t.kind, t.level) + 0.5); m.root.add(n.halo); }
@@ -354,7 +354,8 @@ export class Board {
     if (this.wanted.length && now - this.built > 220) { const w = this.wanted.shift()!; w.f.make(w.q); this.built = performance.now(); }
   }
   /** Neue Figuren schauen zum nächsten Stück Weg. */
-  private facing(cell: number) { let b = Math.PI, bd = 99; for (const q of this.routes.flat()) { const dx = rowOf(q) - rowOf(cell), dz = colOf(q) - colOf(cell), d = dx * dx + dz * dz; if (d < bd) { bd = d; b = Math.atan2(-dz, dx); } } return b; }
+  /** Wohin eine Figur in Ruhe schaut: halb zum Weg, halb zur Kamera, damit man ihr Gesicht sieht. */
+  private facing(cell: number) { const cx = Math.sin(this.view.yaw) * 1.3, cz = Math.cos(this.view.yaw) * 1.3; let b = Math.atan2(-cz, cx), bd = 99; for (const q of this.routes.flat()) { const dx = rowOf(q) - rowOf(cell), dz = colOf(q) - colOf(cell), d = dx * dx + dz * dz; if (d < bd) { bd = d; const n = Math.sqrt(d) || 1; b = Math.atan2(-(dz / n + cz), dx / n + cx); } } return b; }
   /** Pfähle stehen in Richtung der Nachbarn, damit Mauern durchgehen. */
   private buildWalls() {
     const walls = this.units.filter(t => t.kind === 'wall'), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), hue = new THREE.Color(); let n = 0;
@@ -400,7 +401,7 @@ export class Board {
     else if (since < Math.min(0.3, beatT * 0.36) || (m.rank < 6 && since > beatT - 0.1 && since < beatT * 1.2 && this.creeps.size > 0)) { drive(m, act.hit, STRIKE, dt, !!act.swap && (o.n + +(since > 0.3)) % 2 === 0); squash = since > 0.3 ? 0 : Math.sin(Math.min(1, since * 6) * Math.PI) * [0.05, 0.15, 0.03, 0.05][m.race]; }
     else if (m.rank === 6 ? since > 0.5 : since > beatT * 0.42 && since < beatT * 1.2 && this.creeps.size > 0) drive(m, act.wind, WIND, dt, !!act.swap && o.n % 2 === 1);
     else drive(m, act.rest, REST, dt);
-    let w = o.aim - m.body.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); m.body.rotation.y += w * ease(9);
+    if (since > 4 && !casting && now > o.home) { o.home = now + 2500; if (o.cell >= 0) o.aim = this.facing(o.cell); } let w = o.aim - m.body.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); m.body.rotation.y += w * ease(9);
     // Umherschauen und Gewicht verlagern, nur wenn gerade nichts los ist
     if (t > o.next) { o.next = t + rr(1.6, 4.6); o.look = Math.random() < 0.35 ? 0 : rr(-0.75, 0.75); o.lean = rr(-1, 1); } const still = !casting && since > def.cd * 1.4 ? 1 : 0; o.lookNow += (o.look * still - o.lookNow) * ease(3.2); o.leanNow += (o.lean * still - o.leanNow) * ease(1.8);
     if (J.head) { J.head.rotation.y += o.lookNow; J.head.rotation.x += o.leanNow * 0.06; } J.torso!.rotation.y += o.lookNow * 0.28; J.torso!.rotation.x -= o.leanNow * 0.05; if (J.armL) J.armL.rotation.z += Math.sin(t * 1.4 + o.ph) * 0.05; if (J.armR) J.armR.rotation.z += Math.sin(t * 1.4 + o.ph + 0.8) * 0.035;

@@ -21,7 +21,7 @@ Die Formensprache steckt in den Grundkörpern `ball`, `cyl`, `cone`, `box` und `
 
 ## Ränge
 
-Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,5. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
+Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,5. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Beim Glutklan stehen die Grössen dafür in `SNUG` (`folk.ts`), die anderen Völker folgen. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
 
 | Rang | Aufgabe | Effekte |
 | --- | --- | --- |
@@ -47,6 +47,20 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 - Die Quelle steht immer frei. Auf ihr und direkt daneben baut niemand.
 
 ## Persönlichkeit
+
+Jede Figur ist jemand. Man erkennt sie am Gesicht, auch von weit weg: grosse helle Augen, Brauen und Mund zeigen ein Gefühl, das nur sie hat. Dazu kommt ein Merkmal, das keine andere trägt. Nichts verdeckt das Gesicht, auch nicht die Waffe oder der Bart.
+
+| Glutklan | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
+| --- | --- | --- | --- | --- |
+| Köhler | gutmütiger Pechvogel | schwarz vor Russ, nur um die Augen sauber, Zahnlücke | Gluteimer vor dem Bauch | Glut, Flammen, überquellend |
+| Kanonierin | frech, treffsicher | ein Auge zugekniffen, das andere riesig hinter dem Zielglas | Flammenzopf | eine, zwei, drei Mündungen |
+| Hammerritter | jähzornig | brennende Brauen, aufgerissenes Maul, ein Hauer abgebrochen | ein Helmhorn fehlt | Eisen, glühender Rand, Lava |
+| Flammenrohr | ungleiches Paar | der Dicke bläst mit vollen Backen, der Lange starrt und grinst | das Rohr ist ein Drache mit eigenen Augen | Flamme rot, gelb, blau |
+| Glutmagierin | unheimlich ruhig | halb geschlossene Glutaugen, eine Braue hoch | Glutspuren auf den Wangen | Kerze, Fackel, kleine Sonne |
+| Vulkankönig | streng, uralt | Fels mit Lavarissen, Bart aus Lava | Krone wie ein Kraterrand | raucht, glüht, bricht aus |
+| Schmiede | gemütlich | das Haus hat Fensteraugen und eine Esse als Maul | Schmied mit riesigem Schnauz | Esse öffnet sich, Rauch wird Flamme |
+
+Gesichter des Glutklans baut `mug` in `folk.ts`. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
 Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, höchstens sechs Wörter lang. Geräte brauchen immer eine Mannschaft, die etwas tut, während sie wartet. Bauern dürfen klagen, Könige nicht.
 
