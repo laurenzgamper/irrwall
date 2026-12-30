@@ -8,6 +8,6 @@ export default defineConfig({ define,
   plugins: [{
     name: 'three-daneben',
     transformIndexHtml: { order: 'post', handler: h => h.replace('<link rel="stylesheet"', '<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>\n<link rel="stylesheet"').replace(/<script type="module"[^>]*><\/script>\s*/, '').replace('</body>', '<script type="module" src="./game.js"></script>\n</body>').replaceAll(' crossorigin', '') },
-    closeBundle() { mkdirSync('dist/artifact/lib', { recursive: true }); for (const f of ['three.module.js', 'three.core.js']) copyFileSync('node_modules/three/build/' + f, 'dist/artifact/lib/' + f); },
+    closeBundle() { const out = process.env.SCHAU ? 'dist/schau' : 'dist/artifact'; mkdirSync(out + '/lib', { recursive: true }); for (const f of ['three.module.js', 'three.core.js']) copyFileSync('node_modules/three/build/' + f, out + '/lib/' + f); },
   }],
 });

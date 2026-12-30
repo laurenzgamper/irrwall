@@ -1,0 +1,107 @@
+// Schauraum: zeigt die echten Modelle eines Volks einzeln, zum Drehen, Zoomen und Vergleichen.
+// Figuren, Bewegung, Licht und Effekte kommen unverändert aus dem Spiel. Hier steht nur die Bühne.
+import './schau.css';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RACES, RANKS, UNITS, CREEPS } from '../shared/config.ts';
+import type { FolkKind } from '../shared/config.ts';
+import { unitRange } from '../shared/sim.ts';
+import { renderer } from './gfx/multidraw.ts';
+import { folk } from './gfx/folk.ts';
+import type { FolkModel } from './gfx/folk.ts';
+import { mats } from './gfx/models.ts';
+import type { Fine } from './gfx/models.ts';
+import { creep, walk } from './gfx/creeps.ts';
+import type { CreepModel } from './gfx/creeps.ts';
+import { Crowd } from './gfx/crowd.ts';
+import { FX, Sparks, HUE } from './gfx/fx.ts';
+import { makeLights, uTime } from './gfx/world.ts';
+import { glow, smoke, grass } from './gfx/paint.ts';
+import { Board, energyMat } from './scene.ts';
+
+const RACE = 0, V = THREE.Vector3, $ = (id: string) => document.getElementById(id)!;
+type Act = 'ruhe' | 'angriff' | 'spezial';
+interface Actor { m: FolkModel; kind: FolkKind; lv: number; z: number; foe?: { m: CreepModel; at: THREE.Vector3; hurt: number }; o: Record<string, unknown> & { shot: number; cast: number; energy: number; n: number } }
+const kinds = RACES[RACE].units, slug = (k: FolkKind) => UNITS[k].name.toLowerCase().replace('ö', 'oe').replace('ü', 'ue');
+let who: FolkKind | 'alle' = 'alle', lv = 1, trio = false, act: Act = 'ruhe', spin = false, riss = false, spiel = false;
+
+// ---------- Bühne ----------
+const el = $('stage'), R = renderer(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 0.1, 170);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; el.append(R.domElement);
+const L = makeLights(scene), sky = scene.background, fog = scene.fog; for (const l of [L.portal, L.well, ...L.fires]) l.intensity = 0;
+Object.assign(L.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); L.sun.shadow.camera.updateProjectionMatrix();
+const fade = document.createElement('canvas'); fade.width = fade.height = 256; { const c = fade.getContext('2d')!, g = c.createRadialGradient(128, 128, 40, 128, 128, 128); g.addColorStop(0, '#fff'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
+const turf = grass(); turf.wrapS = turf.wrapT = THREE.RepeatWrapping; turf.repeat.set(5, 5); const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ map: turf, alphaMap: new THREE.CanvasTexture(fade), transparent: true, roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const composer = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.6, 1.0); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
+const add = new Sparks(7000, true, glow()), dust = new Sparks(1800, false, smoke()); scene.add(add.pts, dust.pts);
+const lamp = new THREE.PointLight(0xffffff, 0, 5.5, 1.6); scene.add(lamp);
+const orbit = new OrbitControls(cam, R.domElement); orbit.enableDamping = true; orbit.minDistance = 0.8; orbit.maxDistance = 30; orbit.maxPolarAngle = 1.56; orbit.autoRotateSpeed = 2.4;
+let broad = 1; let crowd = new Crowd(scene), actors: Actor[] = [];
+const fx = new FX({ scene, cam, add, dust, draw: o => crowd.add(o), undraw: o => crowd.remove(o), flash: () => {}, light: (p, c, i) => { lamp.color.set(c); lamp.position.copy(p); lamp.intensity = i; }, foes: () => actors.flatMap(a => (a.foe ? [a.foe.at.clone()] : [])), pull: () => {}, blast: () => { for (const a of actors) if (a.foe) a.foe.hurt = 1; } });
+/** Die Bewegung kommt direkt aus dem Spielfeld, damit beide nie auseinanderlaufen. */
+const animate = (Board.prototype as unknown as { animate(o: unknown, t: number, dt: number, now: number): void }).animate, host = { creeps: { size: 0 }, noise() {}, fx, add, dust, tmp: new V() };
+
+// ---------- Aufstellen ----------
+function build() {
+  fx.clear(); for (const a of actors) { scene.remove(a.m.root); if (a.foe) scene.remove(a.foe.m.root); }
+  for (const o of scene.children.filter(o => o instanceof THREE.BatchedMesh)) { scene.remove(o); (o as THREE.BatchedMesh).dispose(); }
+  crowd = new Crowd(scene); const list: [FolkKind, number][] = who === 'alle' ? kinds.map(k => [k, lv]) : trio ? [1, 2, 3].map(l => [who as FolkKind, l]) : [[who, lv]], t = performance.now() / 1000, big = list.map(([k]) => (UNITS[k].rank === 5 ? 2.1 : who === 'alle' ? 1.3 : 1.75)), all = big.reduce((a, b) => a + b, 0); broad = all; let from = all / 2;
+  actors = list.map(([kind, l], i) => {
+    const m = folk(kind, l, 0), def = UNITS[kind], z = from - big[i] / 2, k = [0.86, 1, 1.14][l - 1]; from -= big[i]; m.root.position.set(0, 0, z); scene.add(m.root); crowd.add(m.root, new THREE.Color(k, k, k)); const f = m.root.userData.fine as Fine; crowd.refine(m.root, f.make(spiel ? 1 : list.length > 1 ? 2 : 3));
+    const a: Actor = { m, kind, lv: l, z, o: { m, kind, lv: l, born: performance.now(), aim: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, haste: 0, tall: 1, wide: 1 } };
+    if (l >= def.ult.from) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), energyMat(HUE[def.race])); r.rotation.x = -Math.PI / 2; r.position.y = m.foot + 0.06; r.scale.setScalar(def.rank === 5 ? 1.9 : 1.35); r.renderOrder = 4; m.root.add(r); a.o.ring = r; }
+    if (def.aura && !riss) { const h = fx.halo(def.race, unitRange(kind, l) + 0.5); if (list.length === 1) { m.root.add(h); a.o.halo = h; } }
+    if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, c = creep(fly ? 'harpy' : 'kobold'), x = Math.min(2.6, def.range * 0.8); c.root.position.set(x, fly ? 0.95 : 0, z); c.root.rotation.y = Math.PI; c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); a.foe = { m: c, at: new V(x, (fly ? 0.95 : 0) + 0.35, z), hurt: 0 }; }
+    a.o.cast = t - 99; return a;
+  });
+  host.creeps.size = act === 'ruhe' ? 0 : 1; dress();
+}
+/** Schattenriss: alles schwarz vor hellem Grund, ohne Sockel und Leuchten. */
+function dress() {
+  scene.overrideMaterial = riss ? new THREE.MeshBasicMaterial({ color: 0x0a0508 }) : null; scene.background = riss ? new THREE.Color(0xf0c890) : sky; scene.fog = riss ? null : fog; floor.visible = add.pts.visible = dust.pts.visible = !riss; bloom.enabled = !riss; document.body.classList.toggle('riss', riss);
+  for (const o of scene.children) if (o instanceof THREE.BatchedMesh && o.material === mats.aura) o.visible = !riss; for (const a of actors) { a.m.root.children[0].scale.setScalar(riss ? 0 : 1); if (a.o.ring) (a.o.ring as THREE.Mesh).visible = !riss; }
+}
+/** Stellt die Kamera so, dass alles ins Bild passt. */
+function frame() {
+  const w = el.clientWidth, h = el.clientHeight, small = w <= 760, top = Math.max(...actors.map(a => a.m.top)), foe = actors.some(a => a.foe), wide = broad + 0.1, half = Math.tan((cam.fov * Math.PI) / 360), az = actors.length > 1 ? 0.12 : foe ? 1.05 : 0.5, pitch = spiel ? 0.84 : act === 'spezial' ? 0.42 : 0.2;
+  const span = Math.max(wide, act === 'spezial' ? 9 : foe ? 3.6 : 0), d = spiel ? 22 : Math.max(((top + 0.25) / (small ? 0.46 : 0.62)) / (2 * half), span / (2 * half * (w / h) * (small ? 0.94 : (w - 190) / w))) + 0.6;
+  orbit.target.set(foe ? (actors.length > 1 ? 0.6 : 1) : 0, spiel ? 0.5 : top * (small ? 0.4 : 0.46), 0); cam.position.set(Math.cos(az) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.sin(az) * Math.cos(pitch) * d).add(orbit.target); orbit.update();
+}
+function size() { const w = el.clientWidth, h = el.clientHeight, dpr = Math.min(2, devicePixelRatio); R.setPixelRatio(dpr); R.setSize(w, h); composer.setPixelRatio(dpr); composer.setSize(w, h); cam.aspect = w / h; if (w > 760) cam.setViewOffset(w, h, -80, 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); for (const s of [add, dust]) (s.pts.material as THREE.ShaderMaterial).uniforms.k.value = (h * dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360)); }
+
+// ---------- Angriffe ----------
+function strike(a: Actor, t: number) { const f = a.foe!; a.o.shot = t; a.o.n++; a.m.root.updateWorldMatrix(true, true); fx.attack(a.kind, a.lv, a.m.tip.getWorldPosition(new V()), a.m.root.position.clone(), [f.at.clone()], () => f.at.clone()); fx.after(UNITS[a.kind].flight, () => (f.hurt = 1)); }
+function ult(a: Actor, t: number) {
+  const u = UNITS[a.kind].ult, f = a.foe!; a.o.cast = t; const pts = Array.from({ length: u.hits }, (_, i) => (u.aim === 'path' ? new V(0.8 + (i / u.hits) * 3.4, 0, a.z + Math.sin(i * 0.5) * 0.35) : u.aim === 'scatter' ? new V(f.at.x + (Math.random() - 0.5) * 2.6, 0, a.z + (Math.random() - 0.5) * 2.6) : new V(f.at.x, 0, a.z))); fx.ult(a.kind, a.lv, a.m.root.position.clone(), pts);
+}
+let last = performance.now();
+function tick(now: number) {
+  const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now; uTime.value = t;
+  for (const a of actors) {
+    const def = UNITS[a.kind], can = a.lv >= def.ult.from, since = t - (a.o.cast as number), busy = act === 'spezial' && can; if (a.foe && act === 'angriff' && t - a.o.shot > def.cd) strike(a, t);
+    if (a.foe && busy) { const wait = def.ult.delay + def.ult.hits * def.ult.every + 2.6; a.o.energy = Math.min(1, since / wait); if (since > wait) { a.o.energy = 0; ult(a, t); } } else a.o.energy = can ? 1 : 0;
+    animate.call(host, a.o, t, dt, now);
+    if (a.foe) { a.foe.hurt = Math.max(0, a.foe.hurt - dt * 4.5); walk(a.foe.m, { step: 0, go: 0, turn: 0, hurt: a.foe.hurt, t, id: 3 }); }
+  }
+  fx.step(dt); add.step(dt); dust.step(dt); lamp.intensity *= Math.exp(-dt * 9); orbit.autoRotate = spin; orbit.update(dt); scene.updateMatrixWorld(); crowd.sync(); composer.render(); requestAnimationFrame(tick);
+}
+
+// ---------- Bedienung ----------
+function press(id: string, items: [string, boolean, () => void][]) { const b = $(id); b.replaceChildren(...items.map(([t, on, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.setAttribute('aria-pressed', String(on)); x.onclick = () => { const at = [...b.children].indexOf(x); f(); (b.children[at] as HTMLElement | undefined)?.focus(); }; return x; })); b.hidden = !items.length; }
+function ui() {
+  const one = who === 'alle' ? null : UNITS[who], set = (f: () => void, move = true) => () => { f(); show(move); };
+  $('name').textContent = one ? one.name : RACES[RACE].name; $('info').textContent = one ? `${RANKS[one.rank]}. ${one.info}${act === 'spezial' && one.ult.name ? ` ${one.ult.name}: ${one.ult.info}` : ''}` : RACES[RACE].info;
+  press('who', [['Alle', who === 'alle', () => (location.hash = 'alle')], ...kinds.map(k => [UNITS[k].name, who === k, () => (location.hash = slug(k))] as [string, boolean, () => void])]);
+  press('lv', [...[1, 2, 3].map(l => [`Stufe ${l}`, !trio && lv === l, set(() => { trio = false; lv = l; if (one && l < one.ult.from && act === 'spezial') act = 'ruhe'; }, trio)] as [string, boolean, () => void]), ...(one ? [['Vergleich', trio, set(() => (trio = true))] as [string, boolean, () => void]] : [])]);
+  press('act', one?.rank === 6 ? [] : [['Ruhe', act === 'ruhe', set(() => (act = 'ruhe'))], ['Angriff', act === 'angriff', set(() => (act = 'angriff'))], ...(one?.ult.name ? [['Spezial', act === 'spezial', set(() => { act = 'spezial'; if (lv < one.ult.from) lv = one.ult.from; })] as [string, boolean, () => void]] : [])]);
+  press('view', [['Drehen', spin, () => { spin = !spin; ui(); }], ['Schattenriss', riss, set(() => (riss = !riss), false)], ['Wie im Spiel', spiel, set(() => (spiel = !spiel))]]);
+}
+/** Feine Modelle brauchen einen Moment. Erst den Hinweis zeigen, dann bauen. */
+let job = 0;
+function show(move = true) { ui(); $('wait').hidden = false; clearTimeout(job); job = window.setTimeout(() => { build(); if (move) frame(); $('wait').hidden = true; }, 30); }
+function route() { const h = location.hash.slice(1), k = kinds.find(q => slug(q) === h); who = k ?? 'alle'; if (!k) trio = false; const d = k && UNITS[k]; if (d && (d.rank === 6 || (act === 'spezial' && (!d.ult.name || lv < d.ult.from)))) act = 'ruhe'; if (!k && act === 'spezial') act = 'ruhe'; show(); }
+addEventListener('hashchange', route); addEventListener('resize', () => { size(); frame(); }); size(); route(); requestAnimationFrame(tick);
