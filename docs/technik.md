@@ -77,6 +77,10 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 `npm run stimmen` erzeugt die Sprüche aus `client/voices.ts` neu und legt sie als `client/stimmen/0.ts` bis `3.ts` ab. Die Stimmen stammen aus Thorsten (CC0) und CSS10 (Coqui, BSD-3) und werden je Volk verfremdet.
 
+## Strategie-Tipps
+
+Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich eine Regel, eine Einheit oder ein ganzes Volk, gehören die Sätze dort im selben Merge-Request angepasst. Zahlen aus `config.ts` setzt die Datei selbst ein. Der Test «Tipps» prüft Anzahl, Länge und ob nur eigene Leute vorkommen, nicht aber, ob der Rat noch stimmt.
+
 ## Eine neue Einheit
 
 1. `shared/config.ts`: Namen in `FolkKind`, Platz in `RACES`, Werte mit `folk(...)`.
