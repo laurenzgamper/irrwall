@@ -9,7 +9,7 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 | Form | eckig, Keile, Platten | Kugeln, Tropfen, Pilze | geschliffene Kristalle | krumm, zerfetzt |
 | Körperbau | breit, kurze Beine, riesige Fäuste | pummelig, grosser Kopf | gross, schmal, breite Schultern | dürr, lange Arme, gebückt |
 | Oberfläche | verrusst, matt | weich, warm | sauber, glänzend | schmutzig, stumpf |
-| Bewegung | stampft | federt | steht ruhig, gleitet | zuckt, schwebt |
+| Bewegung | atmet schwer, hüpft nie | federt | steht ruhig, gleitet | zuckt, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
 | Spielweise | Kettenbrand | Wachstum und Ernte | Einfrieren | Skelette |
@@ -21,7 +21,7 @@ Die Formensprache steckt in den Grundkörpern `ball`, `cyl`, `cone`, `box` und `
 
 ## Ränge
 
-Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,5. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Beim Glutklan stehen die Grössen dafür in `SNUG` (`folk.ts`), die anderen Völker folgen. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
+Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Beim Glutklan stehen die Grössen dafür in `SNUG` (`folk.ts`), die anderen Völker folgen. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
 
 | Rang | Aufgabe | Effekte |
 | --- | --- | --- |
@@ -48,19 +48,21 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 
 ## Persönlichkeit
 
-Jede Figur ist jemand. Man erkennt sie am Gesicht, auch von weit weg: grosse helle Augen, Brauen und Mund zeigen ein Gefühl, das nur sie hat. Dazu kommt ein Merkmal, das keine andere trägt. Nichts verdeckt das Gesicht, auch nicht die Waffe oder der Bart.
+Jede Figur ist jemand. Man erkennt sie am Gesicht, auch von weit weg: helle Augen, Brauen und Mund zeigen ein Gefühl, das nur sie hat. Dazu kommt ein Merkmal, das keine andere trägt. Nichts verdeckt das Gesicht, auch nicht die Waffe oder der Bart.
 
 | Glutklan | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
 | --- | --- | --- | --- | --- |
-| Köhler | gutmütiger Pechvogel | schwarz vor Russ, nur um die Augen sauber, Zahnlücke | Gluteimer vor dem Bauch | Glut, Flammen, überquellend |
-| Kanonierin | frech, treffsicher | ein Auge zugekniffen, das andere riesig hinter dem Zielglas | Flammenzopf | eine, zwei, drei Mündungen |
-| Hammerritter | jähzornig | brennende Brauen, aufgerissenes Maul, ein Hauer abgebrochen | ein Helmhorn fehlt | Eisen, glühender Rand, Lava |
-| Flammenrohr | ungleiches Paar | der Dicke bläst mit vollen Backen, der Lange starrt und grinst | das Rohr ist ein Drache mit eigenen Augen | Flamme rot, gelb, blau |
-| Glutmagierin | unheimlich ruhig | halb geschlossene Glutaugen, eine Braue hoch | Glutspuren auf den Wangen | Kerze, Fackel, kleine Sonne |
-| Vulkankönig | streng, uralt | Fels mit Lavarissen, Bart aus Lava | Krone wie ein Kraterrand | raucht, glüht, bricht aus |
-| Schmiede | gemütlich | das Haus hat Fensteraugen und eine Esse als Maul | Schmied mit riesigem Schnauz | Esse öffnet sich, Rauch wird Flamme |
+| Köhler | buckliger, verschlagener Wicht | verrusst, eingefallene Wangen, Hakennase, lückiges Grinsen, Glutaugen unter der Kapuze | Gluteimer vor dem Bauch | Glut, Flammen, überquellend |
+| Kanonierin | kalt, treffsicher | scharf geschnitten, eine glühende Narbe über dem geschlossenen Auge, das andere brennt hinter dem Zielglas | Mähne und Zopf wie ein Brand | eine, zwei, drei Mündungen |
+| Hammerritter | jähzorniger Koloss | wulstige Brauen, gebleckte Hauer, Bart aus glimmenden Strähnen | ein Horn und ein Hauer sind abgebrochen | Eisen, glühender Rand, Lava, Flammen auf den Schultern |
+| Flammenrohr | zwei Schinder und ihr Drache | der Fette bläst mit prallen Backen, der Hagere grinst mit zu vielen Zähnen | das Rohr ist ein gegossener Drachenkopf mit offenem Rachen | Flamme rot, gelb, blau |
+| Glutmagierin | hager, kalt wie ein Raubvogel | aschfahl, hohe Wangenknochen, brennende Augen, Glutrisse | das Haar ist eine stille Flamme | Kerze, Fackel, kleine Sonne |
+| Vulkankönig | ein erwachter Berg | Basalt mit Lavarissen, Bart aus fliessender Lava | Hörner und eine Krone aus Felszacken | raucht, brennt, bricht aus |
+| Schmiede | uralt, unermüdlich | Schmied mit Aschebart, daneben ein Drachenschädel mit glühenden Augenhöhlen | die Esse brennt im Rachen des Schädels | Rauch, Feuer, Lava läuft aus dem Maul |
 
-Gesichter des Glutklans baut `mug` in `folk.ts`. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
+Der Glutklan besteht aus Wesen, nicht aus Masken: Nase, Lider, Wangen und Lippen wachsen aus der Haut. Bedrohlich ja, albern nein. Glut kommt von innen, durch Risse, Augen und Haarspitzen. `skull` und `head` in `folk.ts` formen die Köpfe, `frame` die Körper mit Muskeln und Händen, `blaze` die Flammen. Die Formen selbst rechnet `flesh.ts`.
+
+Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt Schulterplatten und Stacheln, mehr Glutrisse und mehr Feuer. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
 Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, höchstens sechs Wörter lang. Geräte brauchen immer eine Mannschaft, die etwas tut, während sie wartet. Bauern dürfen klagen, Könige nicht.
 

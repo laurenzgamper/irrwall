@@ -59,6 +59,7 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 - Schatten wirft immer die grobe Form. Ein voller Vierer-Endkampf braucht so rund 5 Millionen Dreiecke je Bild.
 - `grow` verbiegt jede Form leicht, damit nichts gedrechselt aussieht. Die Verschiebung hängt nur vom Ort ab, darum passen alle Feinheiten aufeinander.
+- `flesh.ts` formt Köpfe, Hände und Körper des Glutklans aus einem Stück: Weiche Klumpen verschmelzen, Höhlen werden herausgedrückt, darüber spannt sich eine Haut. `tube` baut Strähnen, Hörner und Arme, `crack` legt Glutrisse auf die Haut. Gerechnete Formen bleiben im Speicher. `window.bau(0, 3)` im Schauraum nennt Bauzeit und Dreiecke je Figur.
 - Der Leistungstest (`bench.ts`) steigert die Last, bis die Bildrate nachgibt. `judge` macht daraus die feinste erlaubte Stufe.
 
 ## Gang der Gegner
