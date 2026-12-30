@@ -55,6 +55,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | B3 | Jede Absage sagt, warum etwas nicht geht. |
 | B4 | Feedback-Knopf im Menü und im Spiel. Allein steht das Spiel still, solange jemand schreibt. |
 | B6 | Beim Aufstellen sprechen die Figuren. Text erscheint nur bei ausgeschaltetem Ton. |
+| B13 | Wer in der Wartehalle ein Volk wählt, liest darunter, wie es sich spielt, und drei kurze Tipps. Sie stimmen immer mit den Regeln im Spiel überein. |
 | B5 | Der Startknopf der Wartehalle ist ab 720 Pixel Höhe ohne Scrollen sichtbar. Wellentitel und Goldleiste überdecken sich ab 1280 Pixel Breite nie. |
 
 ## Technik
