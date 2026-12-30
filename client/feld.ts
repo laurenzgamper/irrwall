@@ -10,13 +10,13 @@ import { planMaze, rng } from '../tools/bots.ts';
 /** Höchstens so viele Türme einer Sorte, dazu ein König. */
 const MOST = 3;
 /** `alles`: Jeder Zaunpfahl ist ein Turm. So dicht wird es nie, aber hier fällt auf, wer zu breit ist. */
-export interface Full { level: number; run: boolean; alles: boolean }
+export interface Full { race: number; level: number; run: boolean; alles: boolean }
 export class Field {
-  board: Board; sim = new Sim(); private el: HTMLElement; private due = 0; private o: Full = { level: 2, run: true, alles: false }; private race: number;
-  constructor(el: HTMLElement, race: number) { this.el = el; this.race = race; this.board = new Board(el); this.board.quality(LEVELS[3]); this.board.menu = false; this.board.interval = 50; }
+  board: Board; sim = new Sim(); private el: HTMLElement; private due = 0; private o: Full = { race: 0, level: 2, run: true, alles: false };
+  constructor(el: HTMLElement) { this.el = el; this.board = new Board(el); this.board.quality(LEVELS[3]); this.board.menu = false; this.board.interval = 50; }
   /** Baut das Feld neu: ein enges Labyrinth, darin die Türme dort, wo sie am meisten Weg sehen. */
   fill(o: Full) {
-    this.o = o; const s = (this.sim = new Sim()), m = MAPS[1], [coal, cannon, hammer, pipe, ember, king, forge] = RACES[this.race].units; s.join('a'); s.command(0, { k: 'start', diff: 1 }); s.lay(1); s.players[0].race = this.race; s.players[0].gold = 1e7; s.lives = 1e6;
+    this.o = o; const s = (this.sim = new Sim()), m = MAPS[1], [coal, cannon, hammer, pipe, ember, king, forge] = RACES[o.race].units; s.join('a'); s.command(0, { k: 'start', diff: 1 }); s.lay(1); s.players[0].race = o.race; s.players[0].gold = 1e7; s.lives = 1e6;
     const maze = planMaze(m, 0, 9, rng(7), 1).cells, taken = new Set<number>(), path = () => s.routes[0]; for (const cell of maze) s.command(0, { k: 'build', cell, kind: 'wall' });
     const order: FolkKind[] = [king]; for (let i = 0; i < MOST; i++) order.push(hammer, ember, pipe, forge, cannon, coal);
     const put = (kind: FolkKind, cell: number, level: number) => { if (s.command(0, { k: 'build', cell, kind })) return false; for (let l = 1; l < level; l++) s.command(0, { k: 'up', cell }); taken.add(cell); return true; };

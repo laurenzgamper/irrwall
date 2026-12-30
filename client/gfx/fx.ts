@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as P from './paint.ts';
 import { Kit, box, cyl, cone, ball, boulder, ringOf } from './models.ts';
+import { gourd } from './folk.ts';
 import { uTime } from './world.ts';
 import { UNITS } from '../../shared/config.ts';
 import type { FolkKind } from '../../shared/config.ts';
@@ -113,7 +114,7 @@ export class FX {
         let p = from; this.put(o, d, (q, k) => { const n = from.clone().lerp(now(), k); n.y += Math.sin(k * Math.PI) * 0.75; q.position.copy(n); q.rotation.set(0, 0, -k * 11); if (kind === 'coal') this.s.add.add(n.x, n.y, n.z, 0, 0.3, 0, 0.3, 0.16, any(FIRE)); p = n; }); void p;
         this.after(d, () => { const e = now(); this.sprite('glow', c, e, 0.25, 0.8 * s, 0.2, { k: 1.2 }); this.burst(race, e, 3 + lv * 2, 1.2, 0.13); this.puff(race, e, 2, 0.7, 0.26, 0.5); if (lv > 1) this.decal('wave', c, e.x, e.z, 0.2, 0.9 * s, 0.25); }); break; }
       case 'pump': { // Das Katapult
-        const g = 0.9 + lv * 0.22, o = this.kit('kuerbis', k => { ringOf(7, a => k.add('skin', ball(0.14), 0xff8a1e, [Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1], [0, 0, 0], [1, 1.25, 1], 1, 1.25)); k.add('skin', cyl(0.03, 0.045, 0.14, 7), 0x5a9a3a, [0, 0.2, 0]); for (const z of [-1, 1]) k.add('glow', cone(0.045, 0.07, 3), 0xffe05a, [0.235, 0.05, z * 0.08], [0, 0, 0], 1, 1, 2); });
+        const g = 0.9 + lv * 0.22, o = this.kit('kuerbis', k => { k.add('skin', gourd(9, 0xd0661a), 0xffffff, [0, 0, 0], [0, 0, 0], 0.23, 1, 1.15); k.add('skin', cyl(0.025, 0.045, 0.12, 7), 0x6a7a34, [0, 0.19, 0]); });
         o.scale.setScalar(g); this.put(o, d, (q, k, dt) => { const n = from.clone().lerp(now(), k); n.y += Math.sin(k * Math.PI) * 2.5; q.position.copy(n); q.rotation.set(0, k * 5, -k * 13); for (let i = 0; i < dt * 60; i++) this.s.add.add(n.x + rr(-0.1, 0.1), n.y, n.z + rr(-0.1, 0.1), 0, 0.2, 0, 0.5, 0.26 * g, any(SPARK[1])); }); this.puff(1, hero.clone().setY(0.15), 5, 1.2, 0.4);
         this.after(d, () => { const e = now().setY(0.3); this.boom(1, e, 1.0 * g); this.sprite('glow', 0xff8a1e, e, 1, 3.2 * g, 0.35); this.puff(1, e, 12, 2.4, 0.7); for (let i = 0; i < 24; i++) { const a = rr(0, TAU), v = rr(1, 3.6); this.s.dust.add(e.x, 0.3, e.z, Math.cos(a) * v, rr(1.5, 4.6), Math.sin(a) * v, rr(0.5, 1), rr(0.18, 0.4), any([C(0xff8a1e), C(0xffb84a), C(0xfff0b8)]), 8, 1); } this.debris(this.leaf, e, 6, 2.4); }); break; }
       case 'pipe': { // Flammenstoss, brennt bis zum nächsten durch

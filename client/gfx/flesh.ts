@@ -7,7 +7,7 @@ export type V3 = [number, number, number];
 export interface Blob { at: V3; r: V3; k?: number; cut?: boolean; rx?: number; ry?: number; rz?: number; one?: boolean }
 /** Ein Farbfleck mit weichem Rand. `lit` über 1 lässt ihn glühen. */
 export interface Stain { at: V3; r: number; c: number; a: number; lit?: number; one?: boolean }
-export interface Shape3 { blobs: Blob[]; skin: number; paint?: Stain[]; /** Ringe von vorn nach hinten und Teile je Ring. */ seg: [number, number]; from?: V3; /** Poren und Narben, bei Fels grob. */ rough?: number; rock?: boolean; far?: number }
+export interface Shape3 { blobs: Blob[]; skin: number; paint?: Stain[]; /** Ringe von vorn nach hinten und Teile je Ring. */ seg: [number, number]; from?: V3; /** Poren und Narben, bei Fels grob. */ rough?: number; rock?: boolean; /** Rinde: Furchen von oben nach unten. */ bark?: boolean; far?: number }
 export interface Flesh { geo: THREE.BufferGeometry; hit(toward: V3): { p: V3; n: V3 } }
 
 const lin = (c: number, k = 1): V3 => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
@@ -18,7 +18,7 @@ export function flesh(o: Shape3): Flesh {
     const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((b.rx ?? 0) * s, (b.ry ?? 0) * s, b.rz ?? 0)).transpose().elements;
     B.push([b.at[0], b.at[1], b.at[2] * s, 1 / b.r[0], 1 / b.r[1], 1 / b.r[2], b.k ?? 0.1, b.cut ? 1 : 0, Math.max(...b.r), Math.min(...b.r), e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]]);
   }
-  const rough = o.rough ?? 0, noise = (x: number, y: number, z: number) => o.rock ? (Math.abs(Math.sin(x * 4.3 + Math.sin(y * 3.1) * 1.4)) + Math.abs(Math.sin(y * 5.1 + Math.sin(z * 3.7) * 1.6)) + Math.abs(Math.sin(z * 4.7 + Math.sin(x * 2.9) * 1.5))) * 0.5 - 0.95 : Math.sin(x * 19 + Math.sin(y * 13) * 1.7) * Math.sin(y * 23 + Math.sin(z * 17) * 1.3) * Math.sin(z * 21 + x * 9);
+  const rough = o.rough ?? 0, noise = (x: number, y: number, z: number) => o.bark ? Math.abs(Math.sin(Math.atan2(z, x + 0.35) * 5 + Math.sin(y * 2.7 + x) * 0.9 + Math.sin(y * 6.3 + z * 2) * 0.35)) * 1.5 - 0.9 + 0.3 * Math.sin(y * 7 + Math.sin(z * 5) * 2) : o.rock ? (Math.abs(Math.sin(x * 4.3 + Math.sin(y * 3.1) * 1.4)) + Math.abs(Math.sin(y * 5.1 + Math.sin(z * 3.7) * 1.6)) + Math.abs(Math.sin(z * 4.7 + Math.sin(x * 2.9) * 1.5))) * 0.5 - 0.95 : Math.sin(x * 19 + Math.sin(y * 13) * 1.7) * Math.sin(y * 23 + Math.sin(z * 17) * 1.3) * Math.sin(z * 21 + x * 9);
   const dist = (x: number, y: number, z: number) => {
     let d = 9; for (const b of B) {
       const X = x - b[0], Y = y - b[1], Z = z - b[2], low = Math.sqrt(X * X + Y * Y + Z * Z) - b[8], k = b[6]; if (b[7] ? low > k - d : low > d + k) continue;

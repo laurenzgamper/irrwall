@@ -4,7 +4,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#1c2f5a;color:var(--in
 #stage{position:absolute;inset:0;touch-action:none;cursor:grab}#stage:active{cursor:grabbing}#stage canvas{display:block}
 #feld{position:absolute;inset:0;touch-action:none}#feld canvas{display:block}#flash{position:absolute;inset:0;opacity:0;pointer-events:none;mix-blend-mode:screen}
 header{position:absolute;top:20px;left:24px;right:24px;max-width:420px;pointer-events:none;text-shadow:0 1px 6px #0c1026}
-h1{font:900 34px/1.05 Cinzel,serif;margin:0 0 6px}header p{margin:0;color:var(--dim)}
+h1{font:900 34px/1.05 Cinzel,serif;margin:0 0 6px}header p{margin:0;color:var(--dim)}#volk{display:flex;gap:2px;margin-bottom:12px;pointer-events:auto;text-shadow:none}#volk button:first-child{border-radius:8px 0 0 8px}#volk button:last-child{border-radius:0 8px 8px 0}
 button{font:inherit;font-weight:800;color:var(--ink);background:rgba(12,16,38,.78);border:0;min-height:44px;padding:8px 14px;cursor:pointer;white-space:nowrap}
 button:hover{background:#2a3560}button[aria-pressed=true]{background:var(--gold);color:#2a1a10}
 button:focus-visible{outline:3px solid #66f0ff;outline-offset:2px}

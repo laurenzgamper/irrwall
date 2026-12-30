@@ -20,7 +20,7 @@ export const mats: Record<Mat, THREE.Material> = {
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   skin: std({ roughness: 0.74 }, 0.7),
   // Haut und Stoff je Volk: verrusst, weich, geschliffen, stumpf
-  skin0: std({ roughness: 0.95 }, 0.35), skin1: std({ roughness: 0.7 }, 0.95), skin2: std({ roughness: 0.42, metalness: 0.05 }, 0.6), skin3: std({ roughness: 1 }, 0.55),
+  skin0: std({ roughness: 0.95 }, 0.35), skin1: std({ roughness: 0.82 }, 0.45), skin2: std({ roughness: 0.42, metalness: 0.05 }, 0.6), skin3: std({ roughness: 1 }, 0.55),
   ice: std({ map: maps.crystal, roughness: 0.12, metalness: 0.1, emissive: 0x3a8fc8, emissiveIntensity: 0.35, emissiveMap: maps.crystal }, 1.1),
   spirit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),     // leuchtet, aber mit eingebackenem Schatten
   aura: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
@@ -39,7 +39,7 @@ const UNLIT = 9;
 /** Muster (0 = keins, 9 = leuchtet selbst), Rauheit, Metall, Randlicht. */
 const LOOK: Partial<Record<Mat, [number, number, number, number]>> = {
   wood: [1, 0.86, 0, 0.5], stone: [2, 0.86, 0, 0.5], dark: [3, 0.86, 0, 0.5], roof: [4, 0.86, 0, 0.5], metal: [5, 0.38, 0.45, 0.5], hide: [6, 0.78, 0, 0.5], crystal: [7, 0.16, 0.1, 0.5], ice: [7, 0.14, 0.1, 0.8], rock: [8, 0.86, 0, 0.5], cloth: [0, 0.9, 0, 0.5],
-  skin: [0, 0.74, 0, 0.7], skin0: [0, 0.95, 0, 0.35], skin1: [0, 0.7, 0, 0.95], skin2: [0, 0.42, 0.05, 0.6], skin3: [0, 1, 0, 0.55], glow: [UNLIT, 1, 0, 0], spirit: [UNLIT, 1, 0, 0],
+  skin: [0, 0.74, 0, 0.7], skin0: [0, 0.95, 0, 0.35], skin1: [0, 0.82, 0, 0.45], skin2: [0, 0.42, 0.05, 0.6], skin3: [0, 1, 0, 0.55], glow: [UNLIT, 1, 0, 0], spirit: [UNLIT, 1, 0, 0],
 };
 export const uber = new THREE.MeshStandardMaterial({ vertexColors: true });
 const uMaps = { value: null as THREE.DataArrayTexture | null };
