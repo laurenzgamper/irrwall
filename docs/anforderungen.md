@@ -53,6 +53,8 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | B10 | Finger: Tippen baut oder wählt aus, Ziehen verschiebt, zwei Finger zoomen. Wer kurz liegen bleibt, zielt über der Fingerspitze. Mit der Palisade in der Hand setzt Ziehen eine Reihe. Ein Tipp knapp daneben gilt fürs nächste freie Feld. |
 | B11 | Ohne Maus gibt es keine Erklärung beim Darüberfahren. Darum zeigt ein Tipp auf einen Bauknopf die Werte, und Aktionen tragen ihren Namen. |
 | B12 | Solange gespielt wird, bleibt der Bildschirm an. Wer allein spielt und die Seite wechselt, findet das Spiel angehalten. |
+| B15 | Wer in der Wellenvorschau auf einen Gegner klickt oder tippt, sieht Leben, Rüstung, Tempo, Gold und Schaden an der Quelle, dazu Besonderheiten und wer aus dem eigenen Volk dagegen hilft. Die Werte gelten für die laufende Welle, Schwierigkeit und Personenzahl. |
+| B16 | Jeder Knopf und jeder Wert hat eine Erklärung, auch gesperrte Knöpfe. Am Computer erscheint sie beim Darüberfahren, auf dem Handy beim Tippen aufs Bild oder wenn man einen Knopf gedrückt hält. |
 | B2 | Alle Texte Deutsch in Schweizer Schreibweise, kurz, ohne Fachwörter. |
 | B7 | Die Maus greift die Karte: Der gepackte Punkt bleibt unter dem Zeiger, nach dem Loslassen gleitet sie kurz nach. Ein kurzer Klick baut, Ziehen baut nie, ausser mit Palisaden. |
 | B8 | Wer allein spielt, kann anhalten und dabei weiterbauen. Einstellungen, Ton und Feedback sind auch im Hauptmenü. |

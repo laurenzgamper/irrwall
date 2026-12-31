@@ -23,8 +23,8 @@
   <ul id="mates"></ul>
   <div id="plate"><span id="waveNo">Welle 1</span><b id="waveTitle"></b><button id="go"><span id="goText">Welle starten</span><kbd>Leertaste</kbd><i id="goTime">40</i></button></div>
   <div id="res">
-    <span class="gold" title="Dein Gold"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="15" rx="7" ry="4.6"/><ellipse cx="9" cy="12.4" rx="7" ry="4.6"/><ellipse cx="15" cy="8" rx="7" ry="4.6"/></svg><b id="gold">0</b></span>
-    <span class="life" title="Leben der Quelle"><svg viewBox="0 0 24 24"><path d="M12 2 19 10 12 22 5 10Z"/><path d="M5 10h14M12 2v20"/></svg><b id="lives">20</b></span>
+    <span class="gold" id="goldBox"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="15" rx="7" ry="4.6"/><ellipse cx="9" cy="12.4" rx="7" ry="4.6"/><ellipse cx="15" cy="8" rx="7" ry="4.6"/></svg><b id="gold">0</b></span>
+    <span class="life" id="lifeBox"><svg viewBox="0 0 24 24"><path d="M12 2 19 10 12 22 5 10Z"/><path d="M5 10h14M12 2v20"/></svg><b id="lives">20</b></span>
     <div id="tools"><button id="fps" title="Bildrate, Grafik und Ton"><canvas id="fpsLine" width="68" height="34"></canvas><b id="fpsNo">60</b><small>FPS</small></button><button id="mute" class="ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><button id="full" class="ton" title="Vollbild ein und aus"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="feedBtn" title="Wunsch oder Reklamation schreiben">Feedback</button><button id="coachBtn" aria-pressed="false" title="Sagt dir, was du als Nächstes tun kannst und wieso (Taste H)">Tipps</button><button id="menuBtn" title="Spiel verlassen">Menü</button></div><button id="pause" class="ton" title="Anhalten und weiter (Taste P)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="speed"><svg viewBox="0 0 24 24"><path d="M3 5v14l9-7zM12 5v14l9-7z"/></svg><b id="speedNo">1×</b></button><button id="more" class="ton" aria-label="Mehr"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </div>
   <div id="coach"><div id="rat" hidden><button id="ratPic" title="Stelle zeigen"></button><div><div class="name" id="ratHead" role="status"></div><p id="ratWhy"></p><button id="ratGo"></button></div></div></div>
@@ -34,8 +34,8 @@
     <div class="well" id="card"></div>
   </div>
   <button id="pauseSign" hidden><b>Pause</b><span id="pauseHint">Bauen geht weiter. P oder Klick macht weiter.</span></button>
-  <div id="tip" hidden></div>
 </div>
+<div id="tip" hidden></div>
 
 <form id="gift" hidden><div class="name" id="giftName"></div><div id="giftQuick"></div><label for="giftSum">Betrag<input id="giftSum" type="number" min="1" step="1" inputmode="numeric"></label><div class="row"><button class="big" id="giftSend">Schenken</button><button type="button" class="big alt" id="giftEnd">Abbrechen</button></div></form>
 <div id="gfx" hidden><div class="name">Grafik</div><p id="gfxNote"></p><canvas id="gfxLine" width="600" height="150"></canvas><div id="gfxSet"></div><button id="testBtn">Leistungstest</button><div class="name" style="margin-top:14px">Ton</div><label class="vol">Musik<input id="volMusic" type="range" min="0" max="100"></label><label class="vol">Geräusche<input id="volSfx" type="range" min="0" max="100"></label><label class="vol">Stimmen<input id="volVoice" type="range" min="0" max="100"></label></div>
@@ -50,7 +50,7 @@
 <main id="menu"><button id="muteMenu" class="ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><button id="fullMenu" class="ton" title="Vollbild ein und aus"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="feedMenu" class="alt big">Feedback</button><button id="gfxMenu" class="alt big">Einstellungen</button>
   <div class="col">
     <h1>Irrwall</h1>
-    <p class="sub">Vom Rübenbauern bis zum König. Schützt die Quelle.</p>
+    <p class="sub">Stell deine Leute an den Weg und schütze die Quelle.</p>
     <section id="home">
       <label for="name">Dein Name<input id="name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Ritterin"></label>
       <button class="big" id="soloBtn">Allein spielen</button>
@@ -64,7 +64,7 @@
       <ul id="seats"></ul><p id="mapInfo"></p>
       <div id="folk"><span class="lab">Dein Volk</span><div id="races"></div><p id="raceInfo"></p><ul id="raceTips" aria-label="Strategie-Tipps"></ul><div id="parade"></div></div>
       <fieldset id="maps"><legend>Karte</legend></fieldset>
-      <fieldset id="diff"><legend>Schwierigkeit</legend></fieldset>
+      <fieldset id="diff"><legend id="diffInfo">Schwierigkeit</legend></fieldset>
       <button class="big" id="startBtn">Spiel starten</button>
       <button class="link" id="backBtn">Zurück</button>
     </section>

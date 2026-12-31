@@ -94,6 +94,14 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 `npm run stimmen` erzeugt die Sprüche aus `client/voices.ts` neu und legt sie als `client/stimmen/0.ts` bis `3.ts` ab. Die Stimmen stammen aus Thorsten (CC0) und CSS10 (Coqui, BSD-3) und werden je Volk verfremdet.
 
+## Texte und Erklärungen
+
+Die Texte zu Völkern, Figuren und Stufen stehen in `shared/config.ts` (`info`, `trait`, `ups`, `ult.info`). Sie sagen in ganzen, kurzen Sätzen, was im Spiel passiert, ohne Stimmungssätze. Zahlen, die `stats` in `main.ts` ohnehin zeigt, gehören nicht in den Text, sonst veralten sie nach dem Balancen.
+
+- `explain` in `main.ts` hängt eine Erklärung an ein Element, für Maus und Finger. `MEANS` erklärt die Werte.
+- Knöpfe der Baukarte nie mit `disabled` sperren: Der Browser meldet dort kein Darüberfahren, und die Erklärung fehlt. `off` in `drawCard` nimmt stattdessen den Grund der Absage.
+- `aboutFoe` beschreibt einen Gegner aus `CREEPS` und `Sim.foe`. Neue Gegner brauchen dort nichts, solange sie keine neue Eigenschaft haben.
+
 ## Strategie-Tipps
 
 Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich eine Regel, eine Einheit oder ein ganzes Volk, gehören die Sätze dort im selben Merge-Request angepasst. Zahlen aus `config.ts` setzt die Datei selbst ein. Der Test «Tipps» prüft Anzahl, Länge und ob nur eigene Leute vorkommen, nicht aber, ob der Rat noch stimmt.

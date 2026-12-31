@@ -353,6 +353,10 @@ export class Sim {
   creepHp(kind: CreepKind, wave = this.wave) {
     return CREEPS[kind].hp * Math.pow(HP_GROWTH, wave - 1) * (EARLY[wave - 1] ?? 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
   }
+  /** Rüstung eines Gegners in dieser Welle. Sie zieht von jedem Treffer so viel Schaden ab, siehe `hurt`. */
+  creepArmor(kind: CreepKind) { const a = CREEPS[kind].armor; return a ? a + ARMOR_GROWTH * (this.wave - 1) : 0; }
+  /** Was ein Gegner aus einer Gruppe von `n` aushält und jeder Person bringt. Zu mehreren kommen weniger, dafür zähere, siehe `startWave`. */
+  foe(kind: CreepKind, n: number) { const worth = this.load > 1 ? n / LANE_SWARM(n) : 1; return { hp: this.creepHp(kind) * worth, armor: this.creepArmor(kind), gold: (CREEPS[kind].gold * worth) / this.load }; }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = [];
     this.open = this.doors(); this.reflow(); const load = this.load, extra = this.map.town ? this.open.filter(i => this.isOn(i)) : [], turn = extra.length && extra.length < this.open.length ? [...this.open, ...extra] : this.open, gates = turn.length;      // die eigenen Tore sind doppelt so oft dran wie die später geöffneten
@@ -369,7 +373,7 @@ export class Sim {
     const lane = def.fly ? [-2, 2, 0][id % 3] : 0, gx = G.cell % W, gy = (G.cell / W) | 0;
     this.creeps.push({
       id, kind, x: gx + lane, y: gy + G.side, tx: gx + lane, ty: def.fly ? (G.side < 0 ? G.rect[3] : G.rect[1]) : gy, leg: def.fly ? 1 : 0, hp, max: hp, gate, out: one, gold: def.gold * worth / this.load,
-      armor: def.armor ? def.armor + ARMOR_GROWTH * (this.wave - 1) : 0, slow: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burner: null, frost: 0, iceT: 0, steady: 0, hexT: 0,
+      armor: this.creepArmor(kind), slow: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burner: null, frost: 0, iceT: 0, steady: 0, hexT: 0,
     });
   }
 
