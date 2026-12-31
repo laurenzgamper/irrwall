@@ -32,7 +32,7 @@ const HITS: [string, Blow][] = [['Wucht', 'stoss'], ['Feuer', 'feuer'], ['Dornen
 interface Actor { id: number; kind: CreepKind; tier: Tier | 0; m: CreepModel; scale: number; x: number; z: number; at: number; step: number; go: number; feel: Feel; hot: number; next: number; blow: boolean; state: 'da' | 'fällt' | 'weg'; lane?: THREE.Texture }
 const MANY: Record<CreepKind, string> = { kobold: 'Kobolde', imp: 'Wichtel', wolf: 'Wölfe', troll: 'Trolle', harpy: 'Harpyien', ogre: 'Oger', king: 'Moorkönige' };
 /** So viel Breite bekommt jede Art, wenn mehrere nebeneinander stehen. */
-const WIDE: Record<CreepKind, number> = { kobold: 1.25, imp: 1.05, wolf: 1.3, troll: 1.6, harpy: 1.9, ogre: 2.1, king: 2.4 };
+const WIDE: Record<CreepKind, number> = { kobold: 1.25, imp: 1.05, wolf: 1.3, troll: 1.6, harpy: 2.6, ogre: 2.1, king: 2.4 };
 const WAY = 11;                              // halbe Länge des Wegs, den die ganze Welle läuft
 /** Für viele Arten gibt es Entwürfe neben dem Modell im Spiel. `wer` sagt, welche davon zu sehen sind. */
 let wer: 'beide' | 'heute' | 'neu' = 'beide', eine: Tier | 0 = 0, bunt = true, wave = 0, only: CreepKind | null = null, all = false, act: Act = 'laufen', spin = false, riss = false, spiel = false, nah = false;
