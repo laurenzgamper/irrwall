@@ -85,7 +85,7 @@ Alle Werte stehen in `shared/config.ts`. «Profi» probiert vor jeder Welle 14 B
 
 | Ordner | Inhalt |
 |---|---|
-| `docs/` | Anforderungen, Gestaltung, Technik. Zuerst lesen, wenn du etwas änderst. |
+| `docs/` | Anforderungen, Gestaltung, Technik und das Konzept der vier Völker (`voelker.md`). Zuerst lesen, wenn du etwas änderst. |
 | `shared/` | Werte, Karten und Regeln, ohne Grafik und Netzwerk |
 | `worker/` | Cloudflare: ein Durable Object pro Raum, D1 für das Feedback |
 | `client/` | Anzeige, Eingabe, Klang, Verbindung |
