@@ -11,7 +11,9 @@ import { CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, EARLY, DIFFICULTY, LANE_HP } fro
 import type { CreepKind } from '../shared/config.ts';
 import { renderer } from './gfx/multidraw.ts';
 import { creep, walk, pace } from './gfx/creeps.ts';
-import type { CreepModel } from './gfx/creeps.ts';
+import type { Blow, CreepModel } from './gfx/creeps.ts';
+import { feel, strike, wear } from './gfx/blows.ts';
+import type { Feel } from './gfx/blows.ts';
 import { NEU, tierOf, tiers } from './gfx/entwurf.ts';
 import type { Tier } from './gfx/brut.ts';
 import type { Fine } from './gfx/models.ts';
@@ -22,9 +24,11 @@ import { glow, smoke, grass } from './gfx/paint.ts';
 import { Board, SIZE, luck, tinge } from './scene.ts';
 
 const V = THREE.Vector3, $ = (id: string) => document.getElementById(id)!;
-type Act = 'laufen' | 'stehen' | 'treffer' | 'tod';
+type Act = 'laufen' | 'stehen' | Blow | 'tod';
+/** Womit man den Gegner treffen kann. */
+const HITS: [string, Blow][] = [['Wucht', 'stoss'], ['Feuer', 'feuer'], ['Dornen', 'dorn'], ['Kälte', 'kalt'], ['Tritt', 'stampf'], ['Seele', 'seele']], hitting = () => HITS.some(h => h[1] === act);
 /** Ein Gegner auf der Bühne. `at` ist in der ganzen Welle der Zeitpunkt, zu dem er kommt. */
-interface Actor { id: number; kind: CreepKind; tier: Tier | 0; m: CreepModel; scale: number; x: number; z: number; at: number; step: number; go: number; hurt: number; next: number; blow: boolean; state: 'da' | 'fällt' | 'weg'; lane?: THREE.Texture }
+interface Actor { id: number; kind: CreepKind; tier: Tier | 0; m: CreepModel; scale: number; x: number; z: number; at: number; step: number; go: number; feel: Feel; hot: number; next: number; blow: boolean; state: 'da' | 'fällt' | 'weg'; lane?: THREE.Texture }
 const MANY: Record<CreepKind, string> = { kobold: 'Kobolde', imp: 'Wichtel', wolf: 'Wölfe', troll: 'Trolle', harpy: 'Harpyien', ogre: 'Oger', king: 'Moorkönige' };
 /** So viel Breite bekommt jede Art, wenn mehrere nebeneinander stehen. */
 const WIDE: Record<CreepKind, number> = { kobold: 1.25, imp: 1.05, wolf: 1.3, troll: 1.6, harpy: 1.9, ogre: 2.1, king: 2.4 };
@@ -76,7 +80,7 @@ function build() {
   for (const o of scene.children.filter(o => o instanceof THREE.BatchedMesh)) { scene.remove(o); (o as THREE.BatchedMesh).dispose(); }
   crowd = new Crowd(scene); actors = []; clock = 0; high = 0;
   const put = (kind: CreepKind, id: number, x: number, z: number, at: number, q: number, tier: Tier | 0) => {
-    const m = tier ? NEU[kind]!.model(tier) : creep(kind), boss = kind === 'ogre' || kind === 'king', scale = SIZE[kind] * (tier ? NEU[kind]!.grown[tier - 1] : 1) * (boss ? 1 : at < 0 ? 1.01 : 0.9 + luck(id, 8) * 0.22), a: Actor = { id, kind, tier, m, scale, x, z, at, step: luck(id, 3) * 6, go: 0, hurt: 0, next: 1.2 + (id % 7) * 0.25, blow: false, state: 'da' };
+    const m = tier ? NEU[kind]!.model(tier) : creep(kind), boss = kind === 'ogre' || kind === 'king', scale = SIZE[kind] * (tier ? NEU[kind]!.grown[tier - 1] : 1) * (boss ? 1 : at < 0 ? 1.01 : 0.9 + luck(id, 8) * 0.22), a: Actor = { id, kind, tier, m, scale, x, z, at, step: luck(id, 3) * 6, go: 0, feel: feel(), hot: 0, next: 1.2 + (id % 7) * 0.25, blow: false, state: 'da' };
     m.root.scale.setScalar(scale); m.root.position.set(x, 0, z); scene.add(m.root); crowd.add(m.root, tinge(id)); if (q) crowd.refine(m.root, (m.root.userData.fine as Fine).make(q)); high = Math.max(high, m.h * scale + (CREEPS[kind].fly ? 0.95 : 0)); actors.push(a); return a;
   };
   if (all && wave) {
@@ -111,8 +115,8 @@ function size() { const w = el.clientWidth, h = el.clientHeight, dpr = Math.min(
 // ---------- Bewegung ----------
 function pose(a: Actor, dt: number) {
   const def = CREEPS[a.kind], o = a.m.root, run = act !== 'stehen' || (all && !!wave); a.go += ((run ? 1 : 0) - a.go) * (1 - Math.exp(-dt * 6)); if (!dt) a.go = run ? 1 : 0;
-  a.step += def.speed * a.go * dt * pace(a.m, a.scale); a.hurt = Math.max(0, a.hurt - dt * 4.5); o.position.y = def.fly ? 0.95 + Math.sin(clock * 1.1 + a.id) * 0.07 : 0;
-  walk(a.m, { step: a.step, go: a.go, turn: 0, hurt: a.hurt, t: clock, id: a.id }); if (a.lane) a.lane.offset.x = (a.lane.offset.x + (def.speed * a.go * dt) / 3.6) % 1;
+  a.step += def.speed * a.go * dt * pace(a.m, a.scale); wear(a.feel, dt, clock < a.hot);
+  o.position.y = (def.fly ? 0.95 + Math.sin(clock * 1.1 + a.id) * 0.07 : 0) + walk(a.m, { step: a.step, go: a.go, turn: 0, hurt: 0, t: clock, id: a.id, ...a.feel }) * a.scale; if (a.lane) a.lane.offset.x = (a.lane.offset.x + (def.speed * a.go * dt) / 3.6) % 1;
 }
 let last = performance.now();
 function tick(now: number) {
@@ -122,7 +126,7 @@ function tick(now: number) {
     pose(a, dt); a.m.root.position.x = x; a.m.root.scale.setScalar(a.scale * Math.min(1, (WAY - Math.abs(x)) * 0.8));
   } else for (const a of actors) {
     if (a.state === 'weg' && clock > a.next) { const o = a.m.root; a.state = 'da'; a.next = clock + 1.6; o.visible = true; o.position.set(a.x, 0, a.z); o.rotation.set(0, 0, 0); o.scale.setScalar(a.scale); }
-    if (a.state !== 'da') continue; if (clock > a.next && act === 'treffer') { a.hurt = 1; a.next = clock + 1.1; } pose(a, dt); if (clock > a.next && act === 'tod') die(a);
+    if (a.state !== 'da') continue; if (clock > a.next && hitting()) { a.blow = !a.blow; strike(a.feel, act as Blow, 2, a.kind, a.blow ? -1 : -0.4, a.blow ? 0.2 : -1, 0); if (act === 'feuer') a.hot = clock + 2; a.next = clock + (act === 'feuer' ? 3 : 1.3); } pose(a, dt); if (clock > a.next && act === 'tod') die(a);
   }
   if (actors.length === 1 && !all && actors[0].state === 'da') turf.offset.x = (turf.offset.x + (CREEPS[actors[0].kind].speed * actors[0].go * dt * 5) / 18) % 1;
   for (const q of host.fades) { q.t += dt; if (q.t > 0) q.f(Math.min(1, q.t / q.dur)); if (q.t >= q.dur) q.end?.(); } host.fades = host.fades.filter(q => q.t < q.dur);
@@ -142,7 +146,7 @@ function ui() {
   press('wave', [['Alle Arten', !wave, () => (location.hash = 'alle')], ...WAVES.map((w, i): Item => [`${i + 1}  ${w.title}`, wave === i + 1, () => (location.hash = `welle-${i + 1}`)])]);
   press('kind', k.length > 1 ? [['Alle', !only, wave ? set(() => { only = null; nah = false; }) : () => (location.hash = 'alle')], ...k.map((q): Item => [CREEPS[q].name, only === q, wave ? set(() => (only = q)) : () => (location.hash = slug(q))])] : []);
   press('neu', !draft.length ? [] : [...(group || !wechsel ? [] : [['Beide', wer === 'beide', set(() => { wer = 'beide'; eine = 0; })] as Item]), ['Heute', wer === 'heute', set(() => (wer = 'heute'))], ...(!wave && only ? tiers(only).map((q): Item => [e!.names[q - 1], wer === 'neu' && eine === q, set(() => { wer = 'neu'; eine = q; })]) : [['Neu', wer === 'neu' || ((group || !wechsel) && wer === 'beide'), set(() => (wer = 'neu'))] as Item])]);
-  press('act', group ? [] : ([['Laufen', 'laufen'], ['Stehen', 'stehen'], ['Treffer', 'treffer'], ['Tod', 'tod']] as [string, Act][]).map(([t, v]): Item => [t, act === v, () => { act = v; for (const a of actors) a.next = clock + 0.3; ui(); }]));
+  press('act', group ? [] : ([['Laufen', 'laufen'], ['Stehen', 'stehen'], ...HITS, ['Tod', 'tod']] as [string, Act][]).map(([t, v]): Item => [t, act === v, () => { act = v; for (const a of actors) a.next = clock + 0.3; ui(); }]));
   press('view', [...(wave ? [['Ganze Welle', all, set(() => { all = !all; nah = false; })] as Item] : []), ...(one && !group ? [['Gesicht', nah, set(() => { nah = !nah; spiel = false; act = 'stehen'; })] as Item] : []), ['Drehen', spin, () => { spin = !spin; ui(); }], ['Schattenriss', riss, set(() => (riss = !riss), false)], ['Wie im Spiel', spiel, set(() => { spiel = !spiel; nah = false; })]]);
 }
 /** Feine Modelle brauchen einen Moment. Erst den Hinweis zeigen, dann bauen. */

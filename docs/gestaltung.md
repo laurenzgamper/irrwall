@@ -153,6 +153,7 @@ Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, h
 
 - Jede Figur hat vier Haltungen: Ruhe, Ausholen, Schlag, Aufladen. Federn verbinden sie (`drive` in `folk.ts`). Haltungen nie hart setzen.
 - Der Schlag beginnt 0,1 Sekunden vor dem Treffer, danach schwingt die Figur nach.
+- Am Gegner sieht man, wer ihn trifft. Jeder Angriff löst eine eigene Bewegung aus, die Tabelle steht in `voelker.md`. Bosse wanken nur, wenn ein starker Turm zuschlägt.
 - In Ruhe atmet jede Figur, schaut umher und verlagert das Gewicht.
 - Der Schattenhof hängt wie an Fäden: Der Körper pendelt langsam, Kopf und Arme kommen verspätet nach, ab und zu legt sich der Kopf schief. Nie zittern, das wirkt albern statt unheimlich.
 
