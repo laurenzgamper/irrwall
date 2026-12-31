@@ -7,7 +7,7 @@ export type V3 = [number, number, number];
 export interface Blob { at: V3; r: V3; k?: number; cut?: boolean; rx?: number; ry?: number; rz?: number; one?: boolean }
 /** Ein Farbfleck mit weichem Rand. `lit` über 1 lässt ihn glühen. */
 export interface Stain { at: V3; r: number; c: number; a: number; lit?: number; one?: boolean }
-export interface Shape3 { blobs: Blob[]; skin: number; paint?: Stain[]; /** Ringe von vorn nach hinten und Teile je Ring. */ seg: [number, number]; from?: V3; /** Poren und Narben, bei Fels grob. */ rough?: number; rock?: boolean; /** Rinde: Furchen von oben nach unten. */ bark?: boolean; far?: number }
+export interface Shape3 { blobs: Blob[]; skin: number; paint?: Stain[]; /** Ringe von vorn nach hinten und Teile je Ring. */ seg: [number, number]; from?: V3; /** Poren und Narben, bei Fels grob. */ rough?: number; rock?: boolean; /** Rinde: Furchen von oben nach unten. */ bark?: boolean; far?: number; /** Wie viel der Unebenheiten links und rechts verschieden ist: 0 ganz gespiegelt, 1 ganz frei. */ odd?: number }
 export interface Flesh {
   geo: THREE.BufferGeometry;
   /** Punkt auf der Haut in Richtung von `toward`. */
@@ -19,14 +19,16 @@ export interface Flesh {
 const lin = (c: number, k = 1): V3 => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
 /** Baut die Haut. Blick entlang +X, dort liegen die Punkte am dichtesten. */
 export function flesh(o: Shape3): Flesh {
-  const B: number[][] = [], from = o.from ?? [0, 0, 0], far = o.far ?? 1.9;
-  for (const b of o.blobs) for (const s of b.one || Math.abs(b.at[2]) < 1e-4 ? [1] : [1, -1]) {
+  const B: number[][] = [], M: number[][] = [], from = o.from ?? [0, 0, 0], far = o.far ?? 1.9;
+  // Paare stehen zweimal da, je Seite in anderer Folge: So fliessen die Formen links und rechts genau gleich ineinander
+  for (const b of o.blobs) { const both = (b.one || Math.abs(b.at[2]) < 1e-4 ? [1] : [1, -1]).map(s => {
     const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((b.rx ?? 0) * s, (b.ry ?? 0) * s, b.rz ?? 0)).transpose().elements;
-    B.push([b.at[0], b.at[1], b.at[2] * s, 1 / b.r[0], 1 / b.r[1], 1 / b.r[2], b.k ?? 0.1, b.cut ? 1 : 0, Math.max(...b.r), Math.min(...b.r), e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]]);
-  }
-  const rough = o.rough ?? 0, noise = (x: number, y: number, z: number) => o.bark ? Math.abs(Math.sin(Math.atan2(z, x + 0.35) * 5 + Math.sin(y * 2.7 + x) * 0.9 + Math.sin(y * 6.3 + z * 2) * 0.35)) * 1.5 - 0.9 + 0.3 * Math.sin(y * 7 + Math.sin(z * 5) * 2) : o.rock ? (Math.abs(Math.sin(x * 4.3 + Math.sin(y * 3.1) * 1.4)) + Math.abs(Math.sin(y * 5.1 + Math.sin(z * 3.7) * 1.6)) + Math.abs(Math.sin(z * 4.7 + Math.sin(x * 2.9) * 1.5))) * 0.5 - 0.95 : Math.sin(x * 19 + Math.sin(y * 13) * 1.7) * Math.sin(y * 23 + Math.sin(z * 17) * 1.3) * Math.sin(z * 21 + x * 9);
+    return [b.at[0], b.at[1], b.at[2] * s, 1 / b.r[0], 1 / b.r[1], 1 / b.r[2], b.k ?? 0.1, b.cut ? 1 : 0, Math.max(...b.r), Math.min(...b.r), e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]];
+  }); B.push(...both); M.push(...both.reverse()); }
+  const rough = o.rough ?? 0, odd = o.odd ?? (o.rock ? 1 : 0.12), grain = (x: number, y: number, z: number) => o.bark ? Math.abs(Math.sin(Math.atan2(z, x + 0.35) * 5 + Math.sin(y * 2.7 + x) * 0.9 + Math.sin(y * 6.3 + z * 2) * 0.35)) * 1.5 - 0.9 + 0.3 * Math.sin(y * 7 + Math.sin(z * 5) * 2) : o.rock ? (Math.abs(Math.sin(x * 4.3 + Math.sin(y * 3.1) * 1.4)) + Math.abs(Math.sin(y * 5.1 + Math.sin(z * 3.7) * 1.6)) + Math.abs(Math.sin(z * 4.7 + Math.sin(x * 2.9) * 1.5))) * 0.5 - 0.95 : Math.sin(x * 19 + Math.sin(y * 13) * 1.7) * Math.sin(y * 23 + Math.sin(z * 17) * 1.3) * Math.sin(z * 21 + x * 9);
+  const noise = (x: number, y: number, z: number) => { const m = Math.sqrt(z * z + 0.0004); return odd >= 1 ? grain(x, y, z) : grain(x, y, m) * (1 - odd) + grain(x, y, z) * odd; };
   const dist = (x: number, y: number, z: number) => {
-    let d = 9; for (const b of B) {
+    let d = 9; for (const b of z < 0 ? M : B) {
       const X = x - b[0], Y = y - b[1], Z = z - b[2], low = Math.sqrt(X * X + Y * Y + Z * Z) - b[8], k = b[6]; if (b[7] ? low > k - d : low > d + k) continue;
       const u = b[10] * X + b[11] * Y + b[12] * Z, v = b[13] * X + b[14] * Y + b[15] * Z, w = b[16] * X + b[17] * Y + b[18] * Z, a = u * b[3], c = v * b[4], e = w * b[5], k0 = Math.sqrt(a * a + c * c + e * e), k1 = Math.sqrt(a * a * b[3] * b[3] + c * c * b[4] * b[4] + e * e * b[5] * b[5]);
       let q = k1 > 1e-6 ? (k0 * (k0 - 1)) / k1 : -b[9]; if (b[7]) { q = -q; const h = Math.max(k - Math.abs(d - q), 0) / k; d = Math.max(d, q) + h * h * k * 0.25; } else { const h = Math.max(k - Math.abs(d - q), 0) / k; d = Math.min(d, q) - h * h * k * 0.25; }
@@ -39,7 +41,7 @@ export function flesh(o: Shape3): Flesh {
   const shade = (p: V3, n: V3): V3 => {
     const near = dist(p[0] + n[0] * 0.07, p[1] + n[1] * 0.07, p[2] + n[2] * 0.07) / 0.07, wide = dist(p[0] + n[0] * 0.24, p[1] + n[1] * 0.24, p[2] + n[2] * 0.24) / 0.24, ao = Math.max(0.16, Math.min(1, near * 0.55 + wide * 0.5));      // Falten und Höhlen liegen im Schatten
     let r = base[0], g = base[1], b = base[2]; for (const q of stains) { const w = q.a * Math.exp(-((p[0] - q.x) ** 2 + (p[1] - q.y) ** 2 + (p[2] - q.z) ** 2) * q.r * 1.6); r += (q.c[0] - r) * w; g += (q.c[1] - g) * w; b += (q.c[2] - b) * w; }
-    const v = 1 + 0.1 * Math.sin(p[0] * 9 + Math.sin(p[1] * 7) * 2) * Math.sin(p[1] * 8 + p[2] * 11) + 0.07 * Math.sin(p[0] * 31 + p[1] * 27) * Math.sin(p[2] * 29 - p[1] * 13), hot = Math.max(r, g, b) > 1 ? 1 : ao * v;
+    const z = odd < 1 ? Math.abs(p[2]) : p[2], v = 1 + 0.1 * Math.sin(p[0] * 9 + Math.sin(p[1] * 7) * 2) * Math.sin(p[1] * 8 + z * 11) + 0.07 * Math.sin(p[0] * 31 + p[1] * 27) * Math.sin(z * 29 - p[1] * 13), hot = Math.max(r, g, b) > 1 ? 1 : ao * v;
     return [r * hot, g * hot * (0.9 + 0.1 * ao), b * hot * (0.86 + 0.14 * ao)];
   };
   const [nj, ni] = o.seg, P: number[] = [], N: number[] = [], T: number[] = [], U: number[] = [], I: number[] = [];

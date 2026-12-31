@@ -118,16 +118,18 @@ const CROOKED = [1, 1.25, 0.6, 1.15];
 /**
  * Verbiegt ein Netz mit weichen Wellen in drei Grössen, damit nichts wie gedrechselt aussieht. Die Verschiebung hängt nur vom Ort ab:
  * Teile, die sich berühren, bleiben verbunden, und alle Feinheiten einer Figur verbiegen sich gleich. `size` ist die Grösse des Dings in Feldern.
+ * `even` spiegelt die Wellen: bei 1 verbiegen sich links und rechts genau gleich. Köpfe brauchen das, sonst sitzt das Gesicht schief.
  */
-function grow(g: THREE.BufferGeometry, k: number, size = 1) {
-  const P0 = g.attributes.position.array as Float32Array, N = g.attributes.normal.array as Float32Array, W: [number, number, number][] = [[0.021, 7, 1.3], [0.011, 17, 4.1], [0.0035, 41, 2.2]];
+function grow(g: THREE.BufferGeometry, k: number, size = 1, even = 0) {
+  const P0 = g.attributes.position.array as Float32Array, N = g.attributes.normal.array as Float32Array, W: [number, number, number][] = [[0.021, 7, 1.3], [0.011, 17, 4.1], [0.0035, 41, 2.2]], q = [0, 0, 0, 0, 0, 0];
+  /** Zählt Verschiebung und Drehung an einem Ort dazu, `h` ist der Anteil, `s` die Seite. */
+  const bend = (x: number, y: number, z: number, a: number, b: number, c: number, h: number, s: number) => { for (const [amp, freq, ph] of W) {
+    const f = freq / size, A = amp * k * size * h, J = amp * k * freq * h, u = f * (y + 0.6 * z) + ph, v = f * (z + 0.5 * x) + ph * 1.7, w = f * (x + 0.7 * y) + ph * 2.3, cu = Math.cos(u) * J, cv = Math.cos(v) * J * 0.7, cw = Math.cos(w) * J;
+    q[0] += Math.sin(u) * A; q[1] += Math.sin(v) * A * 0.7; q[2] += Math.sin(w) * A * s; q[3] -= cv * 0.5 * b + cw * c; q[4] -= cu * a + cw * 0.7 * c; q[5] -= (cu * 0.6 * a + cv * b) * s;
+  } };
   for (let i = 0; i < P0.length; i += 3) {
-    const x = P0[i], y = P0[i + 1], z = P0[i + 2], a = N[i], b = N[i + 1], c = N[i + 2]; let dx = 0, dy = 0, dz = 0, nx = a, ny = b, nz = c;
-    for (const [amp, freq, ph] of W) {
-      const f = freq / size, A = amp * k * size, J = amp * k * freq, u = f * (y + 0.6 * z) + ph, v = f * (z + 0.5 * x) + ph * 1.7, w = f * (x + 0.7 * y) + ph * 2.3, cu = Math.cos(u) * J, cv = Math.cos(v) * J * 0.7, cw = Math.cos(w) * J;
-      dx += Math.sin(u) * A; dy += Math.sin(v) * A * 0.7; dz += Math.sin(w) * A; nx -= cv * 0.5 * b + cw * c; ny -= cu * a + cw * 0.7 * c; nz -= cu * 0.6 * a + cv * b;
-    }
-    const l = Math.hypot(nx, ny, nz) || 1; P0[i] = x + dx; P0[i + 1] = y + dy; P0[i + 2] = z + dz; N[i] = nx / l; N[i + 1] = ny / l; N[i + 2] = nz / l;
+    const x = P0[i], y = P0[i + 1], z = P0[i + 2], a = N[i], b = N[i + 1], c = N[i + 2]; q.fill(0); bend(x, y, z, a, b, c, 1 - even / 2, 1); if (even) bend(x, y, -z, a, b, -c, even / 2, -1);
+    const nx = a + q[3], ny = b + q[4], nz = c + q[5], l = Math.hypot(nx, ny, nz) || 1; P0[i] = x + q[0]; P0[i + 1] = y + q[1]; P0[i + 2] = z + q[2]; N[i] = nx / l; N[i + 1] = ny / l; N[i + 2] = nz / l;
   }
   return g;
 }
@@ -170,7 +172,7 @@ class Kit {
       if (m === 'dark') { const c = q.attributes.color; for (let i = 0; i < n; i++) c.setXYZ(i, c.getX(i) * 0.79, c.getY(i) * 0.72, c.getZ(i)); } solid.push(q);
       if (m === 'cloth') solid.push(flipped(q));                                                        // Stoff ist von beiden Seiten zu sehen
     }
-    const add = (l: THREE.BufferGeometry[], m: THREE.Material) => { if (!l.length) return; const me = new THREE.Mesh(weld(grow(mergeGeometries(l), CROOKED[this.form] ?? 1), m === uber), m); me.name = name + (m === uber ? '/s' : '/l'); me.castShadow = me.receiveShadow = m === uber; if (m !== uber) me.renderOrder = 4; g.add(me); }; add(solid, uber); add(light, mats.aura); return g;
+    const add = (l: THREE.BufferGeometry[], m: THREE.Material) => { if (!l.length) return; const me = new THREE.Mesh(weld(grow(mergeGeometries(l), CROOKED[this.form] ?? 1, 1, this.form >= 0 && (name === 'head' || name === 'mate') ? 0.88 : 0), m === uber), m); me.name = name + (m === uber ? '/s' : '/l'); me.castShadow = me.receiveShadow = m === uber; if (m !== uber) me.renderOrder = 4; g.add(me); }; add(solid, uber); add(light, mats.aura); return g;
   }
   build(k = 1) { const g = new THREE.Group(); let size = 0.6; for (const l of this.parts.values()) for (const q of l) { q.computeBoundingBox(); size = Math.max(size, q.boundingBox!.max.y); } size = Math.min(size, 3); for (const [m, l] of this.parts) { const me = new THREE.Mesh(weld(grow(mergeGeometries(l), k, size), false), mats[m]); me.castShadow = me.receiveShadow = m !== 'glow' && m !== 'aura' && m !== 'spirit'; if (m === 'aura') me.renderOrder = 4; g.add(me); } return g; }
 }

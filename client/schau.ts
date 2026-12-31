@@ -24,7 +24,7 @@ import { glow, smoke, grass } from './gfx/paint.ts';
 import { Board, energyMat } from './scene.ts';
 import { Field } from './feld.ts';
 
-const READY = [0, 1, 2], V = THREE.Vector3, $ = (id: string) => document.getElementById(id)!;
+const READY = [0, 1, 2, 3], V = THREE.Vector3, $ = (id: string) => document.getElementById(id)!;
 type Act = 'ruhe' | 'angriff' | 'spezial';
 interface Foe { m: CreepModel; at: THREE.Vector3; hurt: number; cold: number; ice: number }
 interface Actor { m: FolkModel; kind: FolkKind; lv: number; z: number; foe?: Foe; more: Foe[]; o: Record<string, unknown> & { shot: number; cast: number; energy: number; n: number } }
@@ -76,7 +76,7 @@ function dress() {
 function frame() {
   if (nah && who !== 'alle') {                                       // Gesicht: auf Augenhöhe, leicht von der Seite
     const p = new V(), q = new V(); for (const a of actors) { a.m.root.updateWorldMatrix(true, true); (a.m.J.head ?? a.m.root).getWorldPosition(q); p.add(q); } p.divideScalar(actors.length); p.y += 0.12; const crew = who === 'pump' || who === 'pipe' || UNITS[who].rank === 6; if (crew && !trio) p.z = 0;
-    const half = Math.tan((cam.fov * Math.PI) / 360), d = trio ? (broad + 0.1) / (2 * half * cam.aspect * 0.8) : (UNITS[who].rank === 5 ? 2.5 : crew ? 1.8 : 1.55) * Math.max(1, 0.95 / cam.aspect), az = trio ? -0.1 : -0.32; orbit.target.copy(p); cam.position.set(Math.cos(az) * d, d * 0.14, Math.sin(az) * d).add(p); orbit.update(); return;
+    const half = Math.tan((cam.fov * Math.PI) / 360), d = trio ? (broad + 0.1) / (2 * half * cam.aspect * 0.8) : (UNITS[who].rank === 5 ? 2.5 : crew ? 1.8 : 1.55) * Math.max(1, 0.95 / cam.aspect), az = trio ? -0.1 : -0.18; orbit.target.copy(p); cam.position.set(Math.cos(az) * d, d * 0.14, Math.sin(az) * d).add(p); orbit.update(); return;
   }
   const w = el.clientWidth, h = el.clientHeight, small = w <= 760, top = Math.max(high, ...actors.map(a => a.m.top)), foe = actors.some(a => a.foe), pack = actors.some(a => a.more.length), row = pack && act === 'angriff' && actors[0].kind !== 'mammoth' && UNITS[actors[0].kind].race === 2, wide = broad + 0.1, half = Math.tan((cam.fov * Math.PI) / 360), az = actors.length > 1 ? -0.12 : foe ? -1.05 : -0.5, pitch = spiel ? 0.84 : act === 'spezial' ? 0.42 : pack ? 0.36 : 0.2;
   const span = Math.max(wide, act === 'spezial' ? 9 : row ? 5.6 : pack ? 4.6 : foe ? 3.6 : 0), d = spiel ? 22 : Math.max(((top + 0.25) / (small ? 0.46 : 0.62)) / (2 * half), span / (2 * half * (w / h) * (small ? 0.94 : (w - 190) / w))) + 0.6;
@@ -99,7 +99,7 @@ function tick(now: number) {
   for (const a of actors) {
     const def = UNITS[a.kind], can = a.lv >= def.ult.from, since = t - (a.o.cast as number), busy = act === 'spezial' && can; if (a.foe && act === 'angriff' && t - a.o.shot > def.cd) strike(a, t);
     if (a.foe && busy) { const wait = def.ult.delay + def.ult.hits * def.ult.every + 2.6; a.o.energy = Math.min(1, since / wait); if (since > wait) { a.o.energy = 0; ult(a, t); } } else a.o.energy = can ? 1 : 0;
-    animate.call(host, a.o, t, dt, now);
+    animate.call(host, a.o, t, dt, now); if (nah) a.o.look = Math.max(-0.14, Math.min(0.14, a.o.look as number));      // aus der Nähe schaut die Figur zur Kamera
     for (const [i, f] of herd(a).entries()) { f.hurt = Math.max(0, f.hurt - dt * 4.5); if (t > f.ice) walk(f.m, { step: 0, go: 0, turn: 0, hurt: f.hurt, t, id: 3 + i * 5 }); }
   }
   fx.step(dt); add.step(dt); dust.step(dt); lamp.intensity *= Math.exp(-dt * 9); orbit.autoRotate = spin; orbit.update(dt); scene.updateMatrixWorld(); crowd.sync(); composer.render(); requestAnimationFrame(tick);

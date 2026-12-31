@@ -54,11 +54,13 @@ Jede Figur ist jemand. Man erkennt sie am Gesicht, auch von weit weg: helle Auge
 
 Ein Auge ist immer ein ganzes Auge: ein gewölbter Augapfel, eine Iris mit Fasern und dunklem Rand, eine Pupille, ein Glanzpunkt, und Lider mit eigener Dicke, die ohne Naht in die Haut auslaufen. Das Oberlid wirft Schatten aufs Auge. Nie eine flache, leuchtende Scheibe. Auch glühende Augen behalten Pupille und Glanz, sonst überstrahlen sie zu weissen Flecken.
 
+Gesichter sind links und rechts fast gleich: Augen auf einer Höhe und gleich gross, Mund und Nase in der Mitte, Zähne paarweise. Schief wirkt nicht lebendig, sondern verzogen. Eigen wird eine Figur durch höchstens eine Sache auf einer Seite, etwa ein Zielglas oder ein abgebrochenes Horn. «Von Hand gemacht» gilt für Körper, Waffen und Sockel, nicht für das Gesicht.
+
 | Glutklan | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
 | --- | --- | --- | --- | --- |
-| Köhler | buckliger, verschlagener Wicht | verrusst, eingefallene Wangen, Hakennase, lückiges Grinsen, Glutaugen unter der Kapuze | Gluteimer vor dem Bauch | Glut, Flammen, überquellend |
-| Kanonierin | kalt, treffsicher | scharf geschnitten, eine glühende Narbe über dem geschlossenen Auge, das andere brennt hinter dem Zielglas | Mähne und Zopf wie ein Brand | eine, zwei, drei Mündungen |
-| Hammerritter | jähzorniger Koloss | wulstige Brauen, gebleckte Hauer, Bart aus glimmenden Strähnen | ein Horn und ein Hauer sind abgebrochen | Eisen, glühender Rand, Lava, Flammen auf den Schultern |
+| Köhler | buckliger, verschlagener Wicht | verrusst, eingefallene Wangen, Hakennase, breites Grinsen, Glutaugen unter der Kapuze | Gluteimer vor dem Bauch | Glut, Flammen, überquellend |
+| Kanonierin | kalt, treffsicher | scharf geschnitten, schmale Lippen, ein Auge brennt hinter dem Zielglas | Mähne und Zopf wie ein Brand | eine, zwei, drei Mündungen |
+| Hammerritter | jähzorniger Koloss | wulstige Brauen, gebleckte Hauer, Bart aus glimmenden Strähnen | ein Horn ist abgebrochen | Eisen, glühender Rand, Lava, Flammen auf den Schultern |
 | Flammenrohr | zwei Schinder und ihr Drache | der Fette bläst mit prallen Backen, der Hagere grinst mit zu vielen Zähnen | das Rohr ist ein gegossener Drachenkopf mit offenem Rachen | Flamme rot, gelb, blau |
 | Glutmagierin | hager, kalt wie ein Raubvogel | aschfahl, hohe Wangenknochen, brennende Augen, Glutrisse | das Haar ist eine stille Flamme | Kerze, Fackel, kleine Sonne |
 | Vulkankönig | ein erwachter Berg | Basalt mit Lavarissen, Bart aus fliessender Lava | Hörner und eine Krone aus Felszacken | raucht, brennt, bricht aus |
@@ -91,7 +93,7 @@ Wer im Dornhain angreift, lässt etwas wachsen oder springen. Es gibt keine Expl
 
 | Firnvolk | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
 | --- | --- | --- | --- | --- |
-| Eisfischer | uralt, wortkarg | blau gefroren, ein Tropfen an der langen Nase | Bart, Ohrenklappe und Angelschnur sind im Sturm zur Seite gefroren | der Fisch: Hering, Dorsch, Schwertfisch |
+| Eisfischer | uralt, wortkarg | blau gefroren, ein Tropfen an der langen Nase | der Bart fällt bis auf die Brust und ist unten zu Zapfen gefroren | der Fisch: Hering, Dorsch, Schwertfisch |
 | Eisspeerin | jung, still | glatt und blass, lange weisse Wimpern | das Haar ist eine Welle, die im Brechen gefror | die Lanze, gedreht wie ein Narwalhorn |
 | Bärenritter | ein alter Eisbär | schwere Brauen, schwarze Nase, Eiszapfen am Kinn | Eisplatten und Nadeln wachsen aus dem Fell | Nadeln und Krallen aus Eis |
 | Mammutreiter | geduldiges Mammut, darauf ein Fellknäuel | das Mammut schaut müde, vom Reiter sieht man Augen und eine blaue Nase | Stosszähne aus blauem Eis | Stosszähne, Schnee auf dem Rücken |
@@ -100,6 +102,8 @@ Wer im Dornhain angreift, lässt etwas wachsen oder springen. Es gibt keine Expl
 | Nordlaterne | ein Leuchtturm aus Eis und sein Wärter | ein Walross mit Fernrohr und blauen Hauern | im Turm brennt Nordlicht | Turm, Zapfen, Schleier |
 
 Beim Firnvolk ist alles gefroren, mitten in der Bewegung. Fell und Leder sind matt, Eis ist glatt und klar. Der Mund bleibt zu, die Augen sind das Klarste im Gesicht, warme Farben trägt nur, wer Fell oder Leder anhat. Eis und Sockel sind dunkler blau als das Fell, sonst wird ein volles Feld zu einer weissen Fläche.
+
+Haar und Pelz fallen beim Firnvolk ruhig nach unten. Strähnen folgen ihren Nachbarn, Schnäuze und Brauen streichen von der Mitte nach aussen, Pelz liegt in Büscheln an und steht nirgends stachlig ab. Nur Eisnadeln dürfen in die Luft zeigen.
 
 Wer im Firnvolk angreift, trifft alle auf einer geraden Linie. Nichts hüpft, nichts explodiert. Auf dem Weg bleibt Reif liegen, auf jedem Getroffenen zerspringt ein kleiner Eisstern (`star` in `fx.ts`).
 
