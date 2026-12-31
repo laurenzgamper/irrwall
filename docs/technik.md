@@ -57,7 +57,11 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 - Der Schatten deckt nur ab, was die Kamera zeigt. So bleibt er auch auf grossen Karten scharf.
 - Der Weichzeichner beim Malen des Bodens (`turf`) läuft je Füllung einmal. Viele Flächen darum mit `rags` auf einmal füllen.
 - Neue Effekte müssen `keep` beachten, damit die Grafikstufen in `quality.ts` greifen.
-- Modelle und Bilder eines Volkes entstehen in der Lobby auf Vorrat (`prepare` in `main.ts`), Effektprogramme beim Laden (`warm` in `scene.ts`).
+- Modelle baut nie das Bild selbst, sondern ein Web Worker (`smith.ts`). `order` in `workshop.ts` nimmt die Aufträge an, das zuletzt Verlangte kommt zuerst. `pack.ts` verschickt das Ergebnis. Wer ein Modell braucht, wartet auf `order` und ruft erst dann `folk` oder `creep` auf. Fehlt es noch, bauen diese es sofort, und das Bild steht so lange still. Kann der Browser keinen Worker starten, entstehen die Modelle einzeln in Pausen.
+- Was `draw` in `folk.ts` und `creeps.ts` zurückgibt, muss sich verschicken lassen: Netze, Gruppen, Listen, `Map` und Zahlen, keine Funktionen. Der Worker hat kein `document`, `paint.ts` liefert dort leere Bilder.
+- Porträts bestellt `iconSoon` (`icons.ts`), eines je Pause. Bis sie da sind, zeigt `pic` in `main.ts` einen leeren Platz.
+- Das Menü wechselt den Kampf im Hintergrund erst, wenn alle Figuren gebaut sind (`attract` in `main.ts`).
+- In der Lobby entstehen alle Stufen eines Volkes auf Vorrat (`prepare` in `main.ts`), Effektprogramme beim Laden (`warm` in `scene.ts`).
 
 ## Handy
 
@@ -70,7 +74,7 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 
 ## Feinheit der Figuren
 
-Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Dieselbe Zeichnung baut alle vier, `fine.q` in `models.ts` stellt ein, wie viele Teile Kanten und Rundungen bekommen. `Board.refine` wählt je Figur nach ihrer Höhe auf dem Bildschirm und baut höchstens ein feines Modell je Viertelsekunde.
+Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Dieselbe Zeichnung baut alle vier, `fine.q` in `models.ts` stellt ein, wie viele Teile Kanten und Rundungen bekommen. `Board.refine` wählt je Figur nach ihrer Höhe auf dem Bildschirm und bestellt höchstens ein feines Modell je Viertelsekunde.
 
 - Schatten wirft immer die grobe Form. Ein voller Vierer-Endkampf braucht so rund 5 Millionen Dreiecke je Bild.
 - `grow` verbiegt jede Form leicht, damit nichts gedrechselt aussieht. Die Verschiebung hängt nur vom Ort ab, darum passen alle Feinheiten aufeinander. Köpfe (`head`, `mate`) verbiegen sich links und rechts zu 88 % gleich (`even`), sonst sitzt das Gesicht schief.

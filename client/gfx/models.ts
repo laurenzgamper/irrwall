@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as P from './paint.ts';
-import type { CreepKind } from '../../shared/config.ts';
+import type { FolkKind, CreepKind } from '../../shared/config.ts';
 
 export const TEAM = [0xe23b2e, 0x2f7fe6, 0xf2b01e, 0x9a4fe0, 0x1fc4c0, 0xff7ac0, 0xf4f1ea, 0x8a5a2c];
 export type Mat = 'wood' | 'stone' | 'dark' | 'roof' | 'metal' | 'hide' | 'crystal' | 'glow' | 'cloth' | 'rock' | 'skin' | 'skin0' | 'skin1' | 'skin2' | 'skin3' | 'ice' | 'glaze' | 'aura' | 'spirit' | 'eye';
@@ -81,11 +81,17 @@ const col = new THREE.Color();
 export const fine = { q: 0 };
 /** Die Netze eines Modells in einer Feinheit, nach Gelenk benannt. */
 export type Shape = Map<string, THREE.BufferGeometry>;
+export interface Id { kind: FolkKind | CreepKind; level: number; owner: number }
 /** Hängt an jedem Modell (`userData.fine`): liefert dieselbe Figur feiner, sobald jemand sie gebaut hat. */
 export class Fine {
-  private sets: (Shape | undefined)[] = []; private build: () => Shape;
-  constructor(build: () => Shape) { this.build = build; }
+  /** Lässt eine Feinheit im Hintergrund bauen, gesetzt von `workshop.ts`. */
+  static order: ((id: Id, q: number) => Promise<void>) | null = null;
+  private sets: (Shape | undefined)[] = []; private build: () => Shape; private id?: Id; private asked = new Set<number>();
+  constructor(build: () => Shape, id?: Id) { this.build = build; this.id = id; }
   get(q: number) { return this.sets[q]; }
+  set(q: number, s: Shape) { this.sets[q] ??= s; }
+  /** Bestellt eine Feinheit, ohne darauf zu warten. */
+  fetch(q: number) { if (this.sets[q] || this.asked.has(q)) return; if (!Fine.order || !this.id) { this.make(q); return; } this.asked.add(q); void Fine.order(this.id, q); }
   make(q: number): Shape { let s = this.sets[q]; if (!s) { const keep = fine.q; fine.q = q; try { s = this.sets[q] = this.build(); } finally { fine.q = keep; } } return s; }
 }
 export const shapeOf = (l: THREE.Object3D[]): Shape => { const m: Shape = new Map(); for (const r of l) r.traverse(o => { if (o instanceof THREE.Mesh) m.set(o.name, o.geometry); }); return m; };
