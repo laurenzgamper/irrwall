@@ -1,9 +1,9 @@
 // Bots für die Balance. Sie benutzen dieselben Befehle wie ein Mensch.
-import { Sim, flow, unitRange, unitDamage, ultDamage, upgradeCost, colOf, rowOf } from '../shared/sim.ts';
-import { W, H, UNITS, CREEPS, TICK, MAX_LEVEL, WAVES, ULT_TIME, UP_DMG, RACES, KING_AURA, UP_AURA } from '../shared/config.ts';
+import { Sim, flow, unitRange, helpRange, hops, unitDamage, ultDamage, upgradeCost, colOf, rowOf } from '../shared/sim.ts';
+import { W, H, UNITS, CREEPS, TICK, MAX_LEVEL, WAVES, ULT_TIME, UP_DMG, RACES, KING_RING } from '../shared/config.ts';
 import { MAPS, SHARED, ends, mayBuild } from '../shared/maps.ts';
 import type { GameMap } from '../shared/maps.ts';
-import { advise, orders, skyway } from '../shared/coach.ts';
+import { advise, orders, skyway, skyWatch } from '../shared/coach.ts';
 import type { Command } from '../shared/sim.ts';
 import type { UnitKind, Difficulty } from '../shared/config.ts';
 
@@ -40,7 +40,7 @@ export function clone(s: Sim): Sim {
   const { command: _c, ...plain } = s as Sim & { command?: unknown };
   Object.assign(n, plain, {
     players: s.players.map(p => ({ ...p })), blocked: s.blocked.slice(), dist: s.dist.slice(),
-    units: new Map([...s.units].map(([k, t]) => [k, { ...t }])), creeps: [], shots: [], casts: [], minions: [], pings: [], leaks: [], hits: [], blows: [], bangs: [], queue: [],
+    units: new Map([...s.units].map(([k, t]) => [k, { ...t }])), creeps: [], shots: [], casts: [], minions: [], pings: [], leaks: [], hits: [], blows: [], bangs: [], queue: [], patches: [],
   });
   return n;
 }
@@ -62,10 +62,12 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
   const me = s.players[slot], m = s.map, gate = slot < m.gates.length ? slot : 0, maze = planFor(st.rows, m, slot).cells, mine = (c: number) => mayBuild(m, c, slot, q => !!s.players[q]?.online), throne = UNITS[RACES[me.race].units[5]];
   // Ab Welle `crown` legt der Bot einen Teil für den König zurück und stellt ihn an den besten Platz.
   const saving = s.kings(slot) < 1 && s.wave >= pl.crown, rich = saving && me.gold >= throne.cost, budget = rich ? me.gold : me.gold * (1 - pl.keep) * (saving ? 0.4 : 1);
-  let used = 0, wall = 0;
+  // Harpyien stehen in der Vorschau. Wer etwas kann, spart rechtzeitig auf jemanden, der sie trifft.
+  const watch = st.sloppy < 0.5 ? skyWatch(s, slot) : null;
+  let used = watch && !watch.now ? Math.max(0, budget - Math.max(0, watch.spare)) : 0, wall = 0;
   const did = (cost: number) => { used += cost; };
   const ys = [...new Set(maze.map(rowOf))];
-  if (pl.walls && !rich && s.units.size + s.players.length > 2)
+  if (pl.walls && !rich && !watch?.now && s.units.size + s.players.length > 2)
     outer: for (const i of pl.rows) for (const c of maze.filter(c => rowOf(c) === ys[i])) {
       if (wall + UNITS.wall.cost > budget * pl.walls) break outer;
       if (!s.units.has(c) && !s.command(slot, { k: 'build', cell: c, kind: 'wall' })) { wall += UNITS.wall.cost; did(UNITS.wall.cost); }
@@ -77,19 +79,19 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
     const sky = m.town ? [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])] : [gate], path = m.town ? sky.flatMap(i => s.routes[i]) : st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
     const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy && !(m.town && (s.open.length > s.players.length || s.nextDoor >= 0)) ? [...maze, ...ALL.filter(c => ledge(c) || (st.sloppy < 0.5 && m.gates.length > 1 && m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)))] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
     RACES[me.race].units.forEach((kind, hi) => {
-      const like = pl.w[hi] * (rich && hi === 5 ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
+      const like = pl.w[hi] * (rich && hi === 5 ? 50 : 1) * (watch?.now && !used && kind === watch.kind ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
       if (cost <= soon && !s.allowed(slot, kind)) {
         let bc = -1, bv = 0;
         for (const c of st.throne && hi === 5 && m.gates.length > 1 ? ALL.filter(c => m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)) : cells) {
           const t = s.units.get(c); if (t ? t.kind !== 'wall' : !m.high[c] && (s.blocked[c] || m.keep[c])) continue;
-          const v = UNITS[kind].aura ? helped(s, c, kind, 0, 1, path) / worth(kind, 1) * (1 - pl.noise * rand()) : cover(path, c, kind, 1, pl.air, m, sky) * (m.high[c] ? 1.25 : 1) * (UNITS[kind].rank === 5 ? 1 + 0.1 * [...s.units.values()].filter(q => q.kind !== 'wall' && q.owner === slot && (colOf(q.cell) - colOf(c)) ** 2 + (rowOf(q.cell) - rowOf(c)) ** 2 <= KING_AURA.range ** 2).length : 1) * (1 - pl.noise * rand()); if (v > bv) { bv = v; bc = c; }
+          const v = UNITS[kind].rank === 6 ? helped(s, c, kind, 0, 1, path) / worth(kind, 1) * (1 - pl.noise * rand()) : cover(path, c, kind, 1, pl.air, m, sky) * (m.high[c] ? 1.25 : 1) * (UNITS[kind].rank === 5 ? 1 + 0.1 * [...s.units.values()].filter(q => q.kind !== 'wall' && q.owner === slot && (colOf(q.cell) - colOf(c)) ** 2 + (rowOf(q.cell) - rowOf(c)) ** 2 <= KING_RING ** 2).length : 1) * (1 - pl.noise * rand()); if (v > bv) { bv = v; bc = c; }
         }
         if (bc >= 0) opts.push({ v: ((bv * like) / cost) * worth(kind, 1) * (cost > left ? 0.5 : 1), cost, later: cost > left, f: () => !s.command(slot, { k: 'build', cell: bc, kind }) });
       }
       let ut = -1, uv = 0, uc = 0;
       for (const t of s.units.values()) if (t.kind === kind && t.owner === slot && t.level < MAX_LEVEL) {
         const c = upgradeCost(kind, t.level); if (c > soon) continue;
-        const v = (UNITS[kind].aura ? helped(s, t.cell, kind, t.level, t.level + 1, path) : cover(path, t.cell, kind, t.level + 1, pl.air, m, sky) * (worth(kind, t.level + 1) - worth(kind, t.level))) / c * (1 - pl.noise * rand());
+        const v = (UNITS[kind].rank === 6 ? helped(s, t.cell, kind, t.level, t.level + 1, path) : cover(path, t.cell, kind, t.level + 1, pl.air, m, sky) * (worth(kind, t.level + 1) - worth(kind, t.level))) / c * (1 - pl.noise * rand());
         if (v > uv) { uv = v; ut = t.cell; uc = c; }
       }
       if (ut >= 0) opts.push({ v: uv * like * pl.up * (uc > left ? 0.5 : 1), cost: uc, later: uc > left, f: () => !s.command(slot, { k: 'up', cell: ut }) });
@@ -100,16 +102,22 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
     if (!ok) break;
   }
 }
-/** Mehrwert eines Hauses: Anteil am Schaden aller Nachbarn, die es noch nicht haben. */
+/** Mehrwert eines Hauses: Anteil am Schaden aller Nachbarn, die es noch nicht haben, oder am Stück Weg in seinem Umkreis. */
 function helped(s: Sim, cell: number, kind: UnitKind, from: number, to: number, path: number[]) {
-  const a = UNITS[kind].aura!, k = (a.dmg + a.haste + a.reach * 0.35 + a.charge * 0.25) * ((UP_AURA[to - 1] ?? 0) - (UP_AURA[from - 1] ?? 0)), r2 = unitRange(kind, to) ** 2; let sum = 0;
-  for (const u of s.units.values()) if (UNITS[u.kind].dmg && (colOf(u.cell) - colOf(cell)) ** 2 + (rowOf(u.cell) - rowOf(cell)) ** 2 <= r2 && !(from === 0 && [...s.units.values()].some(h => h.kind === kind && (colOf(h.cell) - colOf(u.cell)) ** 2 + (rowOf(h.cell) - rowOf(u.cell)) ** 2 <= unitRange(kind, h.level) ** 2))) sum += cover(path, u.cell, u.kind, u.level, 0, s.map, [0]) * worth(u.kind, u.level);
-  return sum * k;
+  const h = UNITS[kind].help!, r2 = helpRange(kind, to) ** 2, folk = [...s.units.values()].filter(u => UNITS[u.kind].dmg), at = (k: UnitKind, lv: number, l: number) => {
+    const d = UNITS[k]; if (l < 1) return 0; const i = l - 1;
+    return (h.reach?.[i] ?? 0) * 0.35 + (h.frost && d.race === 2 ? (5 - h.frost[i]) * 0.1 : 0) + (h.charge?.[i] ?? 0) * (lv >= d.ult.from ? 0.25 : 0) + (h.grow ? (h.full![i] - (d.race === 1 ? 0.6 : 0)) * 0.6 : 0);
+  }; let sum = 0;
+  for (const u of folk) if ((colOf(u.cell) - colOf(cell)) ** 2 + (rowOf(u.cell) - rowOf(cell)) ** 2 <= r2 && !(from === 0 && [...s.units.values()].some(q => q.kind === kind && (colOf(q.cell) - colOf(u.cell)) ** 2 + (rowOf(q.cell) - rowOf(u.cell)) ** 2 <= unitRange(kind, q.level) ** 2))) sum += cover(path, u.cell, u.kind, u.level, 0, s.map, [0]) * worth(u.kind, u.level) * (at(u.kind, u.level, to) - at(u.kind, u.level, from));
+  const way = h.melt ? h.melt[to - 1] - (from ? h.melt[from - 1] : 0.3) : h.bones ? (h.bones[to - 1] - (from ? h.bones[from - 1] : 0)) * 0.2 : 0;
+  if (way > 0) { const seen = path.filter(c => (colOf(c) - colOf(cell)) ** 2 + (rowOf(c) - rowOf(cell)) ** 2 <= r2), all = folk.reduce((a, u) => a + seen.filter(c => (colOf(c) - colOf(u.cell)) ** 2 + (rowOf(c) - rowOf(u.cell)) ** 2 <= unitRange(u.kind, u.level) ** 2).length * worth(u.kind, u.level), 0); sum += all * way * 0.6; }
+  return sum;
 }
 /** Grobe Schätzung des Schadens pro Sekunde samt Spezialattacke und Bremswirkung. */
 const worth = (k: UnitKind, lv: number) => {
-  const d = UNITS[k], u = d.ult; if (d.aura) return 1; if (d.summon) return unitDamage(k, lv) * (1 + lv) / d.cd * 6; const many = d.cone ? 2.6 : d.nova ? 3 : d.splash ? 1 + d.splash * 1.3 : d.chain ? 1 + d.chain * 0.5 : 1;
-  return unitDamage(k, lv) / d.cd * many * (1 + d.airBonus * 0.25) + d.burn * UP_DMG[lv - 1] * many + (lv >= u.from ? ultDamage(k, lv) * u.hits * 0.8 / ULT_TIME : 0) + d.slow * 25 * (1 + 0.3 * lv);
+  const d = UNITS[k], u = d.ult; if (d.rank === 6) return 1; if (d.summon) return unitDamage(k, lv) * (1 + lv) / d.cd * 6;
+  const n = hops(k, lv), many = d.cone ? 2.6 : d.nova ? 3.2 : d.line ? 1.8 + Math.min(4, d.line) * 0.5 : d.splash ? 1 + d.splash * 1.3 : n ? 1 + (n - 1) * (d.fall < 1 ? 0.45 : 0.6) + d.bump : 1;
+  return unitDamage(k, lv) / d.cd * many * (1 + d.airBonus * 0.25) * (1 + d.execute * 0.4) * (d.curse ? 1.3 : 1) * (d.race === 1 ? 1.25 : 1) + d.burn * UP_DMG[lv - 1] * many * 0.6 + (lv >= u.from ? ultDamage(k, lv) * u.hits * 0.8 / ULT_TIME : 0) + d.slow * 25 * (1 + 0.3 * lv);
 };
 /** Spielt die nächsten Wellen ohne weitere Käufe durch: je kleiner der Wert, desto besser. */
 function danger(s: Sim, ahead: number): number {

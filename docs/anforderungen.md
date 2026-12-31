@@ -31,12 +31,14 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 
 Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen auf der Lichtung zwischen 15 und 70 % ihrer Partien. Winterthur ist schwieriger, dort schaffen es Bots höchstens in einem Drittel der Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, in Winterthur je nach Bot und Personenzahl zwischen 8 und 92 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
 
-Zuletzt gemessen am 27. und 28.12.2026 mit zwölf Partien je Bot und Personenzahl (geübt, halbes Labyrinth, kein Labyrinth):
+Lichtung zuletzt gemessen am 31.12.2026 mit den neuen Völkern (12 Partien allein und zu zweit, 8 zu viert, 3 zu acht), Winterthur am 27. und 28.12.2026 mit zwölf Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
 
 | Karte | 1 Person | 2 | 4 | 8 |
 | --- | --- | --- | --- | --- |
-| Lichtung | 67, 67, 0 % | 67, 67, 25 % | 17, 33, 0 % | 92, 17, 25 % |
+| Lichtung, neue Landschaft | 75, 75, 50 % | 58, 0, 58 % | 38, 0, 38 % | 67, 0, 67 % |
 | Winterthur | 8, 25, 25 % | 0, 8, 25 % | 17, 0, 0 % | 0, 0, 33 % |
+
+Offen: Das halbe Labyrinth verliert zu mehreren immer, auf der geraden Karte war es mit den neuen Völkern gleich. Allein gewinnt der Schattenhof 100 %, das Firnvolk 33 %, das ist mehr als die erlaubten 20 Punkte.
 
 Zwölf Partien streuen stark, ein Unterschied unter 25 Punkten sagt wenig. Die Bots sprechen sich nicht ab. In Winterthur drängen sich alle um die Altstadt und lassen die äusseren Bahnen offen, darum schneiden sie dort schlechter ab.
 
@@ -67,6 +69,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | --- | --- | --- |
 | T1 | Läuft auf dem Gratisplan von Cloudflare. Ein Raum ohne Leute kostet nichts. | README |
 | T2 | 60 Bilder pro Sekunde auf üblichen Rechnern. Wird es langsamer, senkt das Spiel die Grafik selbst. | Test «quality» |
+| T11 | Gegner laufen gleichmässig, allein und im Koop, bei jedem Tempo. Die Anzeige ändert nie das Ergebnis. | Tests «Gang» |
 | T10 | Browser ohne `WEBGL_multi_draw`, zum Beispiel Firefox, zeichnen dieselben Bilder über Instanzen. | `#ersatz` an der Adresse |
 | T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. Grössere Stände gehen im Artefakt in Teilen hinaus. | Test «4 KB» |
 | T4 | Gleiche Befehle ergeben die gleiche Partie. Kein Zufall in `shared/`. | Test «gleiche Partie» |

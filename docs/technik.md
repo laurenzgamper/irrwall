@@ -73,12 +73,16 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Dieselbe Zeichnung baut alle vier, `fine.q` in `models.ts` stellt ein, wie viele Teile Kanten und Rundungen bekommen. `Board.refine` wählt je Figur nach ihrer Höhe auf dem Bildschirm und baut höchstens ein feines Modell je Viertelsekunde.
 
 - Schatten wirft immer die grobe Form. Ein voller Vierer-Endkampf braucht so rund 5 Millionen Dreiecke je Bild.
-- `grow` verbiegt jede Form leicht, damit nichts gedrechselt aussieht. Die Verschiebung hängt nur vom Ort ab, darum passen alle Feinheiten aufeinander.
+- `grow` verbiegt jede Form leicht, damit nichts gedrechselt aussieht. Die Verschiebung hängt nur vom Ort ab, darum passen alle Feinheiten aufeinander. Köpfe (`head`, `mate`) verbiegen sich links und rechts zu 88 % gleich (`even`), sonst sitzt das Gesicht schief.
+- `eyes.ts` baut die Augen aller Völker: `globe` den Augapfel, `lids` die Lider, `lashes` die Wimpern. Iris, Pupille und Glanz malt der Shader `EYEBALL` in `models.ts` (Material `eye`, Muster 10), darum bleiben sie auch ganz nah scharf. Der Blick jedes Volks steht in `GAZE` in `folk.ts`, einzelne Figuren weichen davon ab. `Flesh.near` liefert den nächsten Punkt der Haut mit ihrer Farbe, daran wachsen die Lider an.
+- `flesh.ts` formt Köpfe, Hände und Körper aller vier Völker aus einem Stück: Weiche Klumpen verschmelzen, Höhlen werden herausgedrückt, darüber spannt sich eine Haut. Klumpen mit `z` ungleich 0 stehen als Paar auf beiden Seiten, `odd` sagt, wie viel der Unebenheiten links und rechts verschieden ist. `tube` baut Strähnen, Hörner und Arme, `crack` legt Glutrisse auf die Haut, `bark` zieht Rindenfurchen hinein. Blätter, Blüten, Zweige, Geweihe und Pilze stehen in `folk.ts` unter «Bausteine des Dornhains», ebenso der Hirschkopf. Eisnadeln, Zapfen, Schnee, Fell und Lichtschleier stehen unter «Bausteine des Firnvolks», klares Eis ist das Material `glaze`. `hair` lässt jede Strähne Stück für Stück wachsen: Sie sinkt (`sag`), schwingt (`curl`), gleitet über die Haut und sammelt sich mit ihren Nachbarn zu Büscheln (`tuft`). `out` streicht sie nach aussen, `to` zieht sie zu einem Knoten, `wild` und je Volk `WILD` bestimmen die Unordnung. `lock` ist eine Haarlocke, `ruff` ein Pelzkranz, `fell` das Büschel darin. Knochen, Schädel, Kerzen, Seelen und Flughaut stehen unter «Bausteine des Schattenhofs»: `bone`, `pate`, `taper`, `wraith`, `tatter`, `webbed`. `minion` baut das Skelett, das aufsteht. Dornhain, Firnvolk und Schattenhof haben in `fx.ts` einen eigenen Abschnitt für ihre Effekte. `kit` nimmt dort eine eigene Feinheit, damit kurze Effekte weniger Dreiecke brauchen als Figuren. Gerechnete Formen bleiben im Speicher. `window.bau(0, 3)` im Schauraum nennt Bauzeit und Dreiecke je Figur, `window.blick(2.2)` dreht die Kamera um sie.
 - Der Leistungstest (`bench.ts`) steigert die Last, bis die Bildrate nachgibt. `judge` macht daraus die feinste erlaubte Stufe.
 
 ## Gang der Gegner
 
 `creeps.ts` baut die Gegner aus Gelenken. `walk` setzt die Füsse: Am Boden bleibt ein Fuss an seinem Ort, in der Luft schwingt er nach vorn. Knie und Hüfte rechnen sich daraus aus. `pace` bestimmt, wie viel Weg ein Schritt braucht, sonst rutschen die Füsse. Kopf, Schwanz, Ohren und Mütze folgen etwas später.
+
+`playback.ts` spielt die Spielstände ab. Massgebend ist der Rechenschritt im Stand (`t`), nie die Ankunftszeit: Der Browser verschiebt Timer, und das Netz stockt. Das Bild liegt so weit zurück, wie zuletzt höchstens zwischen zwei Ständen verging, darum hat es fast immer einen nächsten Stand, auf den es zulaufen kann. Das Feld `cf` nennt die Orte der Gegner auf rund ein Hundertstel Feld genau. Gröber gerundet ruckeln sie, weil ein Schritt kaum länger ist als die Rundung. Im Raum des Artefakts fällt `cf` weg, sobald es nicht mehr in die 4 KB passt.
 
 ## Stimmen
 
@@ -100,7 +104,7 @@ Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich 
 
 1. `shared/config.ts`: Namen in `FolkKind`, Platz in `RACES`, Werte mit `folk(...)`.
 2. `client/gfx/folk.ts`: Zeichnung in `DRAW`, Haltungen in `ACTS`.
-3. `client/gfx/fx.ts`: Angriff in `attack`, falls vorhanden Spezialattacke in `ult`.
+3. `client/gfx/fx.ts`: Angriff in `attack`, falls vorhanden Spezialattacke in `ult`. Was von Gegner zu Gegner springt, nimmt `skip` und die Dauer aus `HOP`. Was auf einer Linie durch alle hindurchgeht, nimmt sie auch: `HOP` ist dann die Zeit von einem Gegner zum nächsten.
 4. `client/audio.ts`: Klang in `UNIT_SOUND`, Spezialattacke als `ult-…`.
 5. `client/voices.ts`: drei Sprüche.
 6. `npm run check`, `npm test`, `npm run balance`. Danach `docs/` anpassen.
