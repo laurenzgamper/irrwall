@@ -3,19 +3,19 @@
 import { Fine } from './models.ts';
 import type { Shape } from './models.ts';
 import { folk, folkKnown, learnFolk, minionKnown, learnMinion } from './folk.ts';
-import { creep, creepKnown, learnCreep } from './creeps.ts';
+import { creep, creepKnown, learnCreep } from './gegner.ts';
 import { unpack } from './pack.ts';
 import type { FolkKind, CreepKind } from '../../shared/config.ts';
 
-/** Ein Modell in einer Feinheit. Stufe 0 heisst: ein Gegner. «bones» ist das Skelett, das gibt es nur in einer Feinheit. */
+/** Ein Modell in einer Feinheit. Stufe 0 heisst: ein Gegner, dann ist `owner` seine Fassung. «bones» ist das Skelett, das gibt es nur in einer Feinheit. */
 export interface Piece { kind: FolkKind | CreepKind | 'bones'; level: number; owner: number; q: number }
 interface Job extends Piece { key: string; /** Wann es eilig wurde, 0 heisst auf Vorrat. */ rush: number; done: Promise<void>; tell: () => void }
 interface Smith { w: Worker; job: Job | null }
 
 export const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
 const jobs = new Map<string, Job>(); let queue: Job[] = [], calls = 0, smiths: Smith[] | null = null, pausing = false;
-const fineOf = (p: Piece) => (p.level ? folk(p.kind as FolkKind, p.level, p.owner) : creep(p.kind as CreepKind)).root.userData.fine as Fine;
-const known = (p: Piece) => (p.kind === 'bones' ? minionKnown() : p.level ? folkKnown(p.kind as FolkKind, p.level, p.owner) : creepKnown(p.kind as CreepKind)) && (!p.q || !!fineOf(p).get(p.q));
+const fineOf = (p: Piece) => (p.level ? folk(p.kind as FolkKind, p.level, p.owner) : creep(p.kind as CreepKind, p.owner)).root.userData.fine as Fine;
+const known = (p: Piece) => (p.kind === 'bones' ? minionKnown() : p.level ? folkKnown(p.kind as FolkKind, p.level, p.owner) : creepKnown(p.kind as CreepKind, p.owner)) && (!p.q || !!fineOf(p).get(p.q));
 
 function hire() {
   smiths = []; const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 2));
@@ -24,7 +24,7 @@ function hire() {
 /** Ohne Hintergrund geht es hier weiter, auch mit dem, was gerade in Arbeit war. */
 function quit() { for (const s of smiths ?? []) { s.w.terminate(); if (s.job) queue.unshift(s.job); } smiths = []; work(); }
 function keep(j: Job, data: unknown) {
-  if (j.kind === 'bones') learnMinion(unpack(data) as Parameters<typeof learnMinion>[0]); else if (j.q) fineOf(j).set(j.q, unpack(data) as Shape); else if (j.level) learnFolk(j.kind as FolkKind, j.level, j.owner, unpack(data) as Parameters<typeof learnFolk>[3]); else learnCreep(j.kind as CreepKind, unpack(data) as Parameters<typeof learnCreep>[1]); end(j);
+  if (j.kind === 'bones') learnMinion(unpack(data) as Parameters<typeof learnMinion>[0]); else if (j.q) fineOf(j).set(j.q, unpack(data) as Shape); else if (j.level) learnFolk(j.kind as FolkKind, j.level, j.owner, unpack(data) as Parameters<typeof learnFolk>[3]); else learnCreep(j.kind as CreepKind, j.owner, unpack(data) as Parameters<typeof learnCreep>[2]); end(j);
 }
 function end(j: Job) { jobs.delete(j.key); j.tell(); }
 /** Das zuletzt Verlangte zuerst: Wer schnell durch die Völker klickt, wartet nicht auf die übersprungenen. */

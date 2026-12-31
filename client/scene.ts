@@ -13,7 +13,9 @@ import { decodeCreeps, decodeShots, decodeCasts, decodeMinions, decodeUnits, dec
 import type { CreepView, MinionView, Snapshot, UnitView } from '../shared/sim.ts';
 import { log, mark, laneFlag, fine, TEAM } from './gfx/models.ts';
 import type { Fine } from './gfx/models.ts';
-import { creep, walk, pace } from './gfx/creeps.ts';
+import { walk, pace } from './gfx/creeps.ts';
+import { GEGNER, cast, creep, creepKnown, guise } from './gfx/gegner.ts';
+import { aside, shade, vary } from './gfx/vielfalt.ts';
 import type { Blow, CreepModel } from './gfx/creeps.ts';
 import { blowOf, feel, strike, wear } from './gfx/blows.ts';
 import type { Feel } from './gfx/blows.ts';
@@ -29,7 +31,7 @@ import { LEVELS } from './quality.ts';
 import type { Level } from './quality.ts';
 
 export type Tool = UnitKind | 'ping' | null;
-interface CreepObj { id: number; view: CreepView; m: CreepModel; barW: number; x: number; y: number; step: number; yaw: number; scale: number; seen: boolean; top: number; go: number; turn: number; hurt: number; feel: Feel; ice?: THREE.Mesh }
+interface CreepObj { id: number; /** So weit läuft er neben der Mitte des Wegs. */ side: number; view: CreepView; m: CreepModel; barW: number; x: number; y: number; step: number; yaw: number; scale: number; seen: boolean; top: number; go: number; turn: number; hurt: number; feel: Feel; ice?: THREE.Mesh }
 /** Eine Figur auf dem Feld. `shot` und `cast` sind die Zeiten des letzten Angriffs und der letzten Spezialattacke. */
 interface FolkObj { m: FolkModel; key: string; kind: FolkKind; lv: number; cell: number; born: number; aim: number; /** Ab wann sie sich wieder in die Ruhelage dreht. */ home: number; shot: number; n: number; cast: number; ring?: THREE.Mesh; energy: number; ph: number; grown: number; halo?: THREE.Mesh; next: number; look: number; lean: number; lookNow: number; leanNow: number; buffed: boolean; tall: number; wide: number }
 interface Bones { m: MinionModel; x: number; z: number; step: number; yaw: number; born: number }
@@ -46,6 +48,8 @@ export const luck = (id: number, salt: number) => { const v = Math.sin(id * 127.
 export const tinge = (id: number, lv = 2) => { const k = (0.9 + luck(id, 9) * 0.16) * [0.86, 1, 1.14][lv - 1], w = (luck(id, 10) - 0.5) * 0.12; return new THREE.Color(k * (1 + w), k, k * (1 - w)); };
 /** Ab dieser Höhe in Bildpunkten lohnt sich die nächstfeinere Stufe. */
 const FINE_AT = [46, 130, 300];
+/** Gegner kommen in Scharen und sind schon grob recht fein. Darum steigen sie erst auf, wenn sie grösser im Bild sind. Ohne Schatten, also auf der tiefsten Grafikstufe, zeigen sie ihre einfachste Form. */
+const CREEP_FINE = 0.5;
 /** Bäume, Felsen und Bauwerke entstehen einmal je Karte und behalten ihre Feinheit. */
 const WORLD_FINE = 1;
 export class Board {
@@ -333,7 +337,7 @@ export class Board {
     if (s.en !== this.lastEn) { this.lastEn = s.en; const v = decodeUnits(s.un, s.en); v.forEach((u, i) => { if (this.units[i]) this.units[i].energy = u.energy; const o = this.folk.get(u.cell); if (o) o.energy = u.energy; }); }
     const list = decodeCreeps(s.cr, s.cf), map = new Map(list.map(c => [c.id, c])), mv = decodeMinions(s.mi); this.film.push(s.ct ?? s.t, { c: map, m: new Map(mv.map(q => [q.id, q])) }, s.ph === 'wave' ? s.sp : 1);
     for (const [id, c] of this.creeps) if (!map.has(id)) this.gone(c, s);
-    for (const v of list) { const c = this.creeps.get(v.id); if (c) { if (v.hp < c.view.hp - 0.004) { if (this.clock < this.wrath.until && !c.feel.struck) strike(c.feel, this.wrath.how, 5, v.kind, c.m.root.position.x - this.wrath.x, c.m.root.position.z - this.wrath.z, c.yaw); else if (!c.feel.struck && !v.burning && !v.cursed) c.hurt = Math.max(c.hurt, Math.min(1, 0.45 + (c.view.hp - v.hp) * 2)); } c.view = v; continue; } const m = creep(v.kind), k = SIZE[v.kind] * (isBoss(v.kind) ? 1 : 0.9 + luck(v.id, 8) * 0.22); m.root.scale.setScalar(k); this.scene.add(m.root); this.crowd.add(m.root, tinge(v.id)); this.creeps.set(v.id, { id: v.id, view: v, m, barW: isBoss(v.kind) ? 1.25 : v.kind === 'troll' ? 0.78 : 0.56, x: v.x, y: v.y, step: Math.random() * 6, yaw: 0, scale: k, seen: false, top: m.h * k + 0.22, go: 0, turn: 0, hurt: 0, feel: feel() }); }
+    for (const v of list) { const c = this.creeps.get(v.id); if (c) { if (v.hp < c.view.hp - 0.004) { if (this.clock < this.wrath.until && !c.feel.struck) strike(c.feel, this.wrath.how, 5, v.kind, c.m.root.position.x - this.wrath.x, c.m.root.position.z - this.wrath.z, c.yaw); else if (!c.feel.struck && !v.burning && !v.cursed) c.hurt = Math.max(c.hurt, Math.min(1, 0.45 + (c.view.hp - v.hp) * 2)); } c.view = v; continue; } const tier = guise(v.kind, s.w, v.id), m = creep(v.kind, tier), k = SIZE[v.kind] * GEGNER[v.kind].grown[tier - 1] * (isBoss(v.kind) ? 1 : 0.9 + luck(v.id, 8) * 0.22); m.root.scale.setScalar(k); vary(m, v.id); this.scene.add(m.root); const { low } = m.root.userData.fine as Fine; this.crowd.add(m.root, shade(v.id), low); if (!this.q.shadow && low && this.crowd.refine(m.root, low)) m.root.userData.q = -1; this.creeps.set(v.id, { id: v.id, side: aside(v.id, v.kind), view: v, m, barW: isBoss(v.kind) ? 1.25 : v.kind === 'troll' ? 0.78 : 0.56, x: v.x, y: v.y, step: Math.random() * 6, yaw: 0, scale: k, seen: false, top: m.h * k + 0.22, go: 0, turn: 0, hurt: 0, feel: feel() }); }
     // Skelette: neue erscheinen aus dem Boden, bei einem Beinhaus geht dazu die Tür auf
     const ids = new Set(mv.map(q => q.id)); for (const [id, b] of this.bones) if (!ids.has(id)) { const p = b.m.root.position; this.fx.debris(this.fx.chip, p.clone().setY(0.4), 5, 1.4, 0.8); this.gonePart(b.m.root); this.bones.delete(id); }
     for (const q of mv) { const x = X(q.y), z = Z(q.x), b = this.bones.get(q.id); if (b) continue; const m = minion(); m.root.position.set(x, 0, z); this.scene.add(m.root); this.crowd.add(m.root); this.bones.set(q.id, { m, x, z, step: 0, yaw: Math.PI, born: now }); this.fx.rise(new V(x, 0, z)); this.noise('auf', 1, x); for (const o of this.folk.values()) if (o.kind === 'crypt' && o.m.root.position.distanceTo(m.root.position) < 3.2 && this.clock - o.shot > 2) { o.shot = this.clock; this.noise('crypt', o.lv, x); this.fx.toll(o.m.tip.getWorldPosition(new V()), o.lv); break; } }
@@ -348,8 +352,7 @@ export class Board {
   finest = 2; gain = 1; private turn = 0; private staged: THREE.Object3D[] = []; private testing = false; private wanted: { f: Fine; q: number }[] = []; private built = 0;
   /** Wie fein eine Figur sein soll, je nach Grösse auf dem Bildschirm. Etwas Spielraum verhindert, dass sie an der Grenze flackert. */
   private wish(root: THREE.Object3D, tall: number, px: number, most: number) {
-    const now = (root.userData.q as number) ?? 0, d = this.tmp.copy(root.position).distanceTo(this.cam.position), size = (tall * px) / d; let q = 0; for (let i = 0; i < 3; i++) if (size * this.gain > FINE_AT[i] * (now > i ? 0.85 : 1)) q = i + 1; q = Math.min(q, most); if (q === now) return;
-    const f = root.userData.fine as Fine | undefined; if (!f) return; while (q > 0 && !f.get(q)) { if (!this.wanted.some(w => w.f === f && w.q === q)) this.wanted.push({ f, q }); q--; } if (q !== now && (q > now || size * this.gain < FINE_AT[now - 1] * 0.85 || now > most) && this.crowd.refine(root, q ? f.get(q)! : null)) root.userData.q = q;
+    const now = (root.userData.q as number) ?? 0, d = this.tmp.copy(root.position).distanceTo(this.cam.position), size = (tall * px) / d; let q = 0; for (let i = 0; i < 3; i++) if (size * this.gain > FINE_AT[i] * (now > i ? 0.85 : 1)) q = i + 1; q = Math.min(q, most); const f = root.userData.fine as Fine | undefined; if (q < 0 && !f?.low) q = 0; if (q === now || !f) return; while (q > 0 && !f.get(q)) { if (!this.wanted.some(w => w.f === f && w.q === q)) this.wanted.push({ f, q }); q--; } if (q !== now && (q > now || size * this.gain < FINE_AT[now - 1] * 0.85 || now > most) && this.crowd.refine(root, q > 0 ? f.get(q)! : q < 0 ? f.low! : null)) root.userData.q = q;
   }
   /** Stellt für den Leistungstest `count` Figuren in einer Feinheit ins Bild. `count` -1 beendet den Test. */
   async stage(count: number, q: number) {
@@ -373,7 +376,7 @@ export class Board {
   private refine(now: number) {
     if (this.testing) return; const near = this.menu ? 99 : this.renderer.getPixelRatio() / this.unit(), lush = this.q.fine > 0 && this.finest > 0 && near > (this.lush ? 27 : 32); if (lush !== this.lush) { this.lush = lush; this.world.detail(lush); }
     const px = ((this.renderer.domElement.height || 1) / 2) / Math.tan((FOV * Math.PI) / 360), most = Math.min(this.q.fine, this.finest), n = 8; let i = 0; this.turn = (this.turn + 1) % n;
-    for (const o of this.folk.values()) if (i++ % n === this.turn) this.wish(o.m.root, o.m.top, px, most); for (const c of this.creeps.values()) if (i++ % n === this.turn) this.wish(c.m.root, c.m.h * c.scale * 0.8, px, Math.min(2, most));
+    for (const o of this.folk.values()) if (i++ % n === this.turn) this.wish(o.m.root, o.m.top, px, most); for (const c of this.creeps.values()) if (i++ % n === this.turn) this.wish(c.m.root, c.m.h * c.scale * CREEP_FINE, px, this.q.shadow ? Math.min(2, most) : -1);
     if (this.wanted.length && now - this.built > 220) { const w = this.wanted.shift()!; w.f.fetch(w.q); this.built = performance.now(); }
   }
   /** Neue Figuren schauen zum nächsten Stück Weg. */
@@ -402,6 +405,7 @@ export class Board {
   }
   private text(x: number, y: number, z: number, t: string) { if (document.querySelectorAll('.coin').length > 18) return; const v = new V(x, y, z).project(this.cam), e = document.createElement('span'); e.className = 'coin'; e.textContent = t; e.style.left = (v.x * 0.5 + 0.5) * 100 + '%'; e.style.top = (0.5 - v.y * 0.5) * 100 + '%'; this.el.append(e); setTimeout(() => e.remove(), 900); }
   /** Nimmt eine Figur auf Vorrat ins Lager, sobald sie gebaut ist. */
+  stockFoes(wave: number) { for (const q of cast(wave)) if (creepKnown(q.kind, q.tier)) { const { root } = creep(q.kind, q.tier); this.crowd.stock(root, (root.userData.fine as Fine).low); } }
   stock(kind: FolkKind, level: number, owner: number) { this.crowd.stock(folk(kind, level, owner).root); }
   clearBoard() { this.lastUn = '-'; this.lastSeq = -1; this.units = []; this.film.clear(); for (const o of this.folk.values()) this.drop(o); this.folk.clear(); for (const b of this.bones.values()) this.gonePart(b.m.root); this.bones.clear(); this.fx.clear(); this.lastCast = -1; this.lastEn = '-'; for (const c of this.creeps.values()) this.gonePart(c.m.root); this.creeps.clear(); this.lives = 20; this.selected = -1; this.blockRocks(); this.buildWalls(); this.routes = this.findRoutes(); this.paintPath(); }
   ping(cell: number, slot: number) { this.noise('zeigen', 1, 0); const x = X(rowOf(cell)), z = Z(colOf(cell)); for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(this.ring.geometry, new THREE.MeshBasicMaterial({ color: C(TEAM[slot & 7], 2), transparent: true, depthTest: false, toneMapped: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.1, z); this.scene.add(r); this.fades.push({ o: r, t: -i * 0.35 * this.rate, dur: 0.95 * this.rate, f: k => { r.scale.setScalar(0.1 + k * 1.5); (r.material as THREE.Material).opacity = 1 - k; }, end: () => this.scene.remove(r) }); } for (let i = 0; i < 24; i++) this.add.add(x, 0.1 + i * 0.12, z, 0, 1.4 / this.rate, 0, (0.9 + i * 0.03) * this.rate, 0.34, C(TEAM[slot & 7], 2)); }
@@ -473,7 +477,7 @@ export class Board {
     for (const c of this.creeps.values()) {
       const p = a?.c.get(c.id), q = b?.c.get(c.id) ?? c.view, r = p ?? q, nx = c.x + (r.x + (q.x - r.x) * f - c.x) * ease, ny = c.y + (r.y + (q.y - r.y) * f - c.y) * ease, def = CREEPS[c.view.kind], dx = ny - c.y, dz = nx - c.x, d = Math.hypot(dx, dz); c.x = nx; c.y = ny; const o = c.m.root;
       const was = c.yaw; if (d > 0.0015) { let w = Math.atan2(-dz, dx) - c.yaw; w = Math.atan2(Math.sin(w), Math.cos(w)); c.yaw += w * Math.min(1, g * 12); }
-      const lift = def.fly ? 0.95 + Math.sin(clock * 1.1 + c.id) * 0.07 : 0, rise = Math.min(1, this.map.gates.reduce((q, g) => Math.min(q, Math.abs(ny - rowOf(g.cell) - g.side) + (def.fly ? 0 : Math.abs(nx - colOf(g.cell)))), 9) + 0.15); o.position.set(X(ny), lift, Z(nx)); o.rotation.set(0, c.yaw, 0); o.scale.setScalar(c.scale * (0.35 + 0.65 * rise));
+      const lift = def.fly ? 0.95 + Math.sin(clock * 1.1 + c.id) * 0.07 : 0, rise = Math.min(1, this.map.gates.reduce((q, g) => Math.min(q, Math.abs(ny - rowOf(g.cell) - g.side) + (def.fly ? 0 : Math.abs(nx - colOf(g.cell)))), 9) + 0.15); o.position.set(X(ny) + Math.sin(c.yaw) * c.side, lift, Z(nx) + Math.cos(c.yaw) * c.side); o.rotation.set(0, c.yaw, 0); o.scale.setScalar(c.scale * (0.35 + 0.65 * rise));
       if (!this.seen(o)) { c.step += d * pace(c.m, c.scale); continue; }
       // Der Schritt folgt dem Weg, darum rutschen die Füsse nicht. Wer steht, setzt die Füsse weich ab.
       const speed = g > 0 ? d / g : 0, near = 1 - Math.exp(-g * 9), still = c.view.iced; if (!still) { c.go += (Math.min(1, speed / (def.speed * 0.45)) - c.go) * near; c.turn += (Math.max(-3, Math.min(3, (c.yaw - was) / Math.max(g, 0.004))) - c.turn) * near; c.step += d * pace(c.m, c.scale); c.hurt = Math.max(0, c.hurt - g * 4.5); wear(c.feel, g, c.view.burning); o.position.y += walk(c.m, { step: c.step, go: c.go, turn: c.turn, hurt: c.hurt, t: clock, id: c.id, ...c.feel }) * c.scale; } else wear(c.feel, g, false, true);

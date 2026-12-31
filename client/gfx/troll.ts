@@ -11,7 +11,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg, tone, blend, set, models } from './brut.ts';
+import { O, seg, tone, blend, set } from './brut.ts';
 import type { Add, Entwurf, Tier } from './brut.ts';
 
 /** `bulk`: Breite des Rumpfs, `limb`: Dicke der Glieder. `moss`: wie weit das Moos reicht, `cover`: seine Farben von tief bis hell. `tusk`: Länge der Hauer. */
@@ -121,7 +121,7 @@ function head(b: Build, t: Tier, o: Look) {
     // Warzen, links und rechts dieselben
     if (fine.q) for (const [x, y, z, r] of [[0.7, -0.05, 0.75, 0.055], [0.45, 0.7, 0.6, 0.05], [1.3, 0.2, 0.18, 0.045], [0.5, -0.62, 0.9, 0.06], [1.62, 0.08, 0.1, 0.04]].slice(0, 2 + t)) { const q = f.hit([x, y, z * s]); H('skin1', new THREE.SphereGeometry(r * R, 8, 6), blend(o.skin, o.nose, 0.6), at(go(q.p, q.n, -r * 0.25))); }
   }
-  // Schopf: der rostrote Wirbel des heutigen Trolls, jetzt aus Haar. Beim Uralten ist er vermoost
+  // Schopf: der rostrote Wirbel des früheren Trolls, jetzt aus Haar. Beim Uralten ist er vermoost
   const q = chance(20 + t); for (let i = 0; i < some([13, 16, 22][t - 1]); i++) { const a = i * 2.4, w = 0.3 * Math.sqrt((i + 0.5) / 20), h = f.hit([-0.12 + Math.cos(a) * w, 1, Math.sin(a) * w * 1.1]), l = [0.52, 0.42, 0.36][t - 1] * (0.7 + q() * 0.6); line('skin1', [go(h.p, h.n, -0.05), go(h.p, [h.n[0] * 0.5 - 0.1, 1, h.n[2] * 0.7], l * 0.5), go(h.p, [h.n[0] * 0.4 - 0.75, 0.85, h.n[2] * 1.1 + (q() - 0.5) * 0.5], l)], [0.075, 0.06, 0.005], o.tuft, 5, 1, 5); }
   // Moosige Brauen und Wurzelbart. Der Bart beginnt unter der Lippe, das Maul bleibt frei
   if (t > 1) for (const s of [1, -1]) { const c = t === 3 ? o.tuft : o.cover, S = (v: V3): V3 => [v[0], v[1], v[2] * s], on = (u: number) => f.hit([0.95 - u * 0.25, 0.6 + 0.05 * Math.sin(u * 3), 0.1 + u * 0.62]); line('skin1', [0, 0.3, 0.65, 1].map(u => { const h = on(u); return S(go(h.p, h.n, 0.004)); }), [0.03, 0.062, 0.07, 0.03], [c[0], c[1], c[1]], 7, 1, 8); for (let i = 0; i < 3 + t; i++) { const u = 0.12 + (i / (2 + t)) * 0.88, h = on(u), l = 0.14 + u * (0.08 + t * 0.03); line('skin1', [S(go(h.p, h.n, 0.02)), S(go(go(h.p, h.n, 0.06), [0.05, 0.12 - u * 0.2, 1], l * 0.5)), S(go(go(h.p, h.n, 0.04), [-0.15, 0.05 - u * 0.75, 1], l))], [0.05, 0.04, 0.005], [c[1], c[1], c[2]], 5, 1, 4); } }
@@ -218,4 +218,4 @@ function draw(t: Tier): Draw {
   return { b, h: [1.28, 1.36, 1.5][t - 1], hipY: 0.42, gait: G({ reach: 0.25, stand: 0.6, lift: 0.1, bob: 0.03, lean: 0.12, roll: 0.13, sway: 0.05, twist: 0.2 }) };
 }
 /** Der neue Troll in drei Fassungen. */
-export const TROLL: Entwurf = { names: ['Moostroll', 'Steintroll', 'Uralter'], from: [5, 7, 11], grown: [1, 1.1, 1.22], model: models('troll', draw) };
+export const TROLL: Entwurf = { names: ['Moostroll', 'Steintroll', 'Uralter'], from: [5, 7, 11], grown: [1, 1.1, 1.22], draw };

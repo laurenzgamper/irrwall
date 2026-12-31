@@ -86,6 +86,7 @@ export interface Id { kind: FolkKind | CreepKind; level: number; owner: number }
 export class Fine {
   /** Lässt eine Feinheit im Hintergrund bauen, gesetzt von `workshop.ts`. */
   static order: ((id: Id, q: number) => Promise<void>) | null = null;
+  /** Die einfachste Form, für Schatten und schwache Geräte. Nur Gegner haben eine. */ low?: Shape;
   private sets: (Shape | undefined)[] = []; private build: () => Shape; private id?: Id; private asked = new Set<number>();
   constructor(build: () => Shape, id?: Id) { this.build = build; this.id = id; }
   get(q: number) { return this.sets[q]; }

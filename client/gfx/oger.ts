@@ -11,7 +11,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg, tone, blend, set, models, HORN } from './brut.ts';
+import { O, seg, tone, blend, set, HORN } from './brut.ts';
 import type { Add, Entwurf, Tier } from './brut.ts';
 
 /** `bulk`: Breite des Rumpfs, `limb`: Dicke der Glieder. `iron`: Farben des Eisens von tief bis hell, `trim`: Beschläge, `rag`: Tuch. */
@@ -280,4 +280,4 @@ function draw(t0: Tier): Draw {
   return { b, h: [1.8, 1.92][t - 1], hipY: 0.52, gait: G({ reach: 0.31, stand: 0.64, lift: 0.13, bob: 0.035, lean: 0.07, roll: 0.13, sway: 0.08, twist: 0.17 }) };
 }
 /** Der neue Oger in zwei Fassungen. */
-export const OGER: Entwurf = { names: ['Schlächter', 'Kriegsherr'], from: [10, 14], grown: [1, 1.14], model: models('ogre', draw) };
+export const OGER: Entwurf = { names: ['Schlächter', 'Kriegsherr'], from: [10, 14], grown: [1, 1.14], draw };

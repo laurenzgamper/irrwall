@@ -2,6 +2,7 @@ import { Board } from './scene.ts';
 import type { Tool } from './scene.ts';
 import { iconNow, iconSoon, stoneUrl } from './gfx/icons.ts';
 import { order, idle } from './gfx/workshop.ts';
+import { cast, tierOf } from './gfx/gegner.ts';
 import { VOICES } from './voices.ts';
 import { Governor, LEVELS } from './quality.ts';
 import { bench, card, STAGES, FINE_NAMES } from './bench.ts';
@@ -49,6 +50,9 @@ function chore() { const f = chores.shift(); if (!f) { busy = false; return; } f
 const ready = new Set<string>(); let laid = 0, layT = 0;
 function prepare(race: number, owner: number) { const key = race + ':' + owner; if (ready.has(key)) return; ready.add(key); const own = owner === ses?.slot; for (const l of [1, 2, 3]) for (const k of RACES[race].units) void (own ? iconSoon(k, l, owner, false) : order({ kind: k, level: l, owner, q: 0 })); }
 
+/** Bestellt die Gegner einer Welle und legt sie ins Lager. `soon` heisst: Sie kommen gleich. */
+async function foes(wave: number, soon = false) { await Promise.all(cast(wave).map(q => order({ kind: q.kind, level: 0, owner: q.tier, q: 0 }, soon))); board.stockFoes(wave); }
+
 // ---------- Startbild: ein Vorführspiel im Hintergrund ----------
 /** Der bisherige Kampf läuft weiter, bis alle Figuren des neuen gebaut sind. */
 async function attract(solo = -1) {
@@ -60,9 +64,9 @@ async function attract(solo = -1) {
   for (const [n, y] of rows.entries()) for (let c = G[0], gap = ends(sim.map, 0, y)[n % 2]; c <= G[2]; c++) if (c !== gap && !sim.map.base[c + y * W]) { const slot = c > (G[0] + G[2]) / 2 ? 1 : 0, cell = c + y * W; if (i++ % 2 === 0 || sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[ranks[had[slot]++ % 6]] })) sim.command(slot, { k: 'build', cell, kind: 'wall' }); if (i % 3) { sim.command(slot, { k: 'up', cell }); if (i % 5 < 2) sim.command(slot, { k: 'up', cell }); } }
   for (const [slot, cell] of [[0, spot(6, 11)], [1, spot(12, 11)]]) { sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[5] }); sim.command(slot, { k: 'up', cell }); }
   sim.wave = 7; sim.timer = 0; sim.lives = 9999; for (let i = 0; i < 160; i++) sim.step();
-  await Promise.all([...sim.units.values()].map(u => (u.kind === 'wall' ? null : order({ kind: u.kind, level: u.level, owner: u.owner, q: 0 }, true).then(() => { if (mine === wanted) board.stock(u.kind as FolkKind, u.level, u.owner); })))); await Promise.all([...CREEP_KINDS, 'bones' as const].map(kind => order({ kind, level: 0, owner: 0, q: 0 }, true))); if (mine !== wanted) return;
+  await Promise.all([...sim.units.values()].map(u => (u.kind === 'wall' ? null : order({ kind: u.kind, level: u.level, owner: u.owner, q: 0 }, true).then(() => { if (mine === wanted) board.stock(u.kind as FolkKind, u.level, u.owner); })))); await Promise.all([foes(sim.wave, true), order({ kind: 'bones', level: 0, owner: 0, q: 0 }, true)]); if (mine !== wanted) return;
   const run = ++demo; board.menu = true; board.interval = 50; board.clearBoard(); board.apply(encode(sim));      // gleich zeigen, sonst malt ein leeres Bild den Weg neu
-  const id = setInterval(() => { if (run !== demo) return clearInterval(id); if (document.hidden) return; sim.step(); if (sim.phase === 'build') { sim.wave = 7 + (sim.wave % 7); sim.timer = 0; } if (!sim.running) { clearInterval(id); return void attract(solo); } board.apply(encode(sim)); }, 50);
+  const id = setInterval(() => { if (run !== demo) return clearInterval(id); if (document.hidden) return; sim.step(); if (sim.phase === 'build') { sim.wave = 7 + (sim.wave % 7); sim.timer = 0; void foes(sim.wave + 1 > 13 ? 7 : sim.wave + 1); } if (!sim.running) { clearInterval(id); return void attract(solo); } board.apply(encode(sim)); }, 50);
 }
 
 // ---------- Sitzung ----------
@@ -76,7 +80,7 @@ function onSnap(s: Snapshot) {
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
   if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.enter(); demo++; wanted++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; tipAt = -9; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Du darfst überall bauen und verteidigst die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
   else board.apply(s); overflow(s);
-  if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
+  if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); void foes(s.w, true).then(() => { for (const g of WAVES[s.w]?.groups ?? []) void iconSoon(g.kind, tierOf(g.kind, s.w + 1), 0, false); return foes(s.w + 1); }); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
 }
 /** Meldet einmal pro Welle und Bahn, dass Gegner ins gemeinsame Feld kommen. */
@@ -184,7 +188,7 @@ function drawInfo(s: Snapshot, gold: number) {
     const d = UNITS[t.kind], p = el('div', 'port', pic(t.kind, t.level, t.owner)), folk = t.kind !== 'wall'; p.style.setProperty('--pc', bg(t.kind)); const who = s.p.length > 1 && t.owner !== ses!.slot ? `Gehört ${s.p[t.owner]?.[0]}. ` : '', has = t.level >= d.ult.from;
     if (has) { const bar = el('div', 'bar', el('div', 'fill')); bar.title = `So weit ist «${d.ult.name}» geladen. ${d.ult.info}`; p.append(bar); } if (touch) explain(p, () => { const st = stats(t.kind, t.level, true); return [el('div', 'name', d.name), el('p', '', d.info), ...(up2(t) ? [el('p', '', el('b', '', `Stufe ${t.level + 1}: `), up2(t))] : []), st, ...legend(st), ...(has ? [...ultLine(t.kind, t.level), el('p', '', LOAD)] : [])]; }); box.replaceChildren(p, el('div', '', el('div', 'name', ...(folk ? [el('span', 'rank', `Stufe ${t.level} von ${MAX_LEVEL}`), `${firstName(t)}, ${d.name}`] : [d.name])), el('div', 'desc', who + d.info), stats(t.kind, t.level, true), ...buffLine(t))); box.classList.remove('eng'); if (!small() && (box.lastElementChild as HTMLElement).offsetHeight > box.clientHeight - 10) box.classList.add('eng'); return;
   }
-  const w = WAVES[s.w - 1]; box.replaceChildren(el('div', '', el('div', 'name', (s.ph === 'build' ? 'Nächste Welle' : 'Im Anmarsch') + (s.mp === TOWN ? (s.og === 63 ? ' aus allen Stadtteilen' : ` aus ${und(gatesOf(s.og))}`) : s.mp > 1 ? ' aus jedem Tor' : '')), (() => { const n = el('div', 'next'); n.style.marginTop = '9px'; const many = s.mp > 1 && s.p.filter((p, i) => p[3] && i < MAPS[s.mp].gates.length).length > 1; for (const g of w.groups) { const foe = el('button', 'foe', el('div', '', pic(g.kind, 1, 0), el('b', '', '×' + (s.mp === TOWN ? townHeads(s, g.n) : many ? LANE_SWARM(g.n) : g.n))), el('strong', '', g.n > 1 ? plural(g.kind) : CREEPS[g.kind].name), el('small', '', trait(g.kind))); explain(foe, () => aboutFoe(g.kind, g.n)); n.append(foe); } return n; })()));
+  const w = WAVES[s.w - 1]; box.replaceChildren(el('div', '', el('div', 'name', (s.ph === 'build' ? 'Nächste Welle' : 'Im Anmarsch') + (s.mp === TOWN ? (s.og === 63 ? ' aus allen Stadtteilen' : ` aus ${und(gatesOf(s.og))}`) : s.mp > 1 ? ' aus jedem Tor' : '')), (() => { const n = el('div', 'next'); n.style.marginTop = '9px'; const many = s.mp > 1 && s.p.filter((p, i) => p[3] && i < MAPS[s.mp].gates.length).length > 1; for (const g of w.groups) { const foe = el('button', 'foe', el('div', '', pic(g.kind, tierOf(g.kind, s.w), 0), el('b', '', '×' + (s.mp === TOWN ? townHeads(s, g.n) : many ? LANE_SWARM(g.n) : g.n))), el('strong', '', g.n > 1 ? plural(g.kind) : CREEPS[g.kind].name), el('small', '', trait(g.kind))); explain(foe, () => aboutFoe(g.kind, g.n)); n.append(foe); } return n; })()));
 }
 /** So viele kommen auf der Stadtkarte insgesamt, verteilt auf alle offenen Tore. */
 function townHeads(s: Snapshot, n: number) { const on = Math.max(1, s.p.filter(p => p[3]).length); return on * (on > 1 ? LANE_SWARM(n) : n); }
@@ -438,6 +442,6 @@ requestAnimationFrame(() => setTimeout(() => {
   let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
   // Das Ladebild geht erst weg, wenn die Grafikkarte bereit ist und die ersten Bilder gezeichnet sind. Vorratsporträts kommen danach.
   void board.warm().catch(console.error).finally(() => { requestAnimationFrame(loop); let n = 4;      // auf tiefer Stufe entsteht der Schatten erst im dritten Bild
-    const open = () => { if (n--) return void requestAnimationFrame(open); $('load').className = 'off'; for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); }; open(); });
+    const open = () => { if (n--) return void requestAnimationFrame(open); $('load').className = 'off'; for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); for (let w = 1; w <= WAVES.length; w++) void foes(w); }; open(); });
 }, 30));
 (async () => { const api = await (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude?.use('room').catch(() => null); if (api) roomApi = api as RoomApi; })();

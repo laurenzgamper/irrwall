@@ -37,22 +37,22 @@ class Batch {
   remove(id: number) { this.used--; this.fine.delete(id); this.mesh.deleteInstance(id); }
 }
 export class Crowd {
-  private solid = new Batch(uber, 1500, 420_000, 900_000); private light = new Batch(mats.aura, 500, 60_000, 120_000); private all = new Map<THREE.Object3D, { solid: Part[]; light: Part[]; on: boolean }>();
+  private solid = new Batch(uber, 1800, 560_000, 1_500_000); private light = new Batch(mats.aura, 500, 60_000, 120_000); private all = new Map<THREE.Object3D, { solid: Part[]; light: Part[]; on: boolean; low?: Shape }>();
   constructor(scene: THREE.Scene) { this.solid.mesh.castShadow = this.solid.mesh.receiveShadow = true; this.light.mesh.renderOrder = 4; scene.add(this.solid.mesh, this.light.mesh); }
   /** Auf grossen Karten lohnt es sich, Teile ausserhalb des Bildes wegzulassen. */
   set cull(on: boolean) { this.solid.mesh.perObjectFrustumCulled = this.light.mesh.perObjectFrustumCulled = on; }
   /** Platz für so viele Leute. */
-  reserve(people: number) { this.solid.reserve(300_000 + 170_000 * people); }
-  /** Übernimmt alle Netze eines Modells. Das Modell muss selbst in der Szene hängen. */
-  add(root: THREE.Object3D, tint = WHITE) {
-    const e = { solid: [] as Part[], light: [] as Part[], on: true };
-    root.traverse(o => { if (!(o instanceof THREE.Mesh)) return; const b = o.material === uber ? 'solid' : o.material === mats.aura ? 'light' : null; if (!b) return; o.visible = false; const id = this[b].add(o.geometry); if (b === 'solid') this.solid.mesh.setColorAt(id, tint); e[b].push({ o, id }); });
+  reserve(people: number) { this.solid.reserve(420_000 + 170_000 * people); }
+  /** Übernimmt alle Netze eines Modells. Das Modell muss selbst in der Szene hängen. `low` ist die einfachste Form, sie wirft den Schatten. */
+  add(root: THREE.Object3D, tint = WHITE, low?: Shape) {
+    const e = { solid: [] as Part[], light: [] as Part[], on: true, low };
+    root.traverse(o => { if (!(o instanceof THREE.Mesh)) return; const b = o.material === uber ? 'solid' : o.material === mats.aura ? 'light' : null; if (!b) return; o.visible = false; const id = this[b].add(o.geometry); if (b === 'solid') { this.solid.mesh.setColorAt(id, tint); if (low) this.solid.swap(id, o.geometry, low.get(o.name) ?? o.geometry); } e[b].push({ o, id }); });
     if (e.solid.length || e.light.length) this.all.set(root, e);
   }
   /** Zeichnet dieselbe Figur mit anderen Netzen, feiner oder gröber. `null` heisst: wie gebaut. Falsch, wenn der Speicher voll ist. */
-  refine(root: THREE.Object3D, s: Shape | null) { const e = this.all.get(root); if (!e || (s && this.solid.full)) return false; for (const b of ['solid', 'light'] as const) for (const p of e[b]) this[b].swap(p.id, s?.get(p.o.name) ?? p.o.geometry, p.o.geometry); return true; }
+  refine(root: THREE.Object3D, s: Shape | null) { const e = this.all.get(root); if (!e || (s && this.solid.full)) return false; for (const b of ['solid', 'light'] as const) for (const p of e[b]) this[b].swap(p.id, s?.get(p.o.name) ?? p.o.geometry, e.low?.get(p.o.name) ?? p.o.geometry); return true; }
   /** Legt die Netze eines Modells ins Lager, ohne es zu zeigen. So verteilt sich die Arbeit, bevor viele auf einmal auftreten. */
-  stock(root: THREE.Object3D) { root.traverse(o => { if (o instanceof THREE.Mesh) { if (o.material === uber) this.solid.shape(o.geometry); else if (o.material === mats.aura) this.light.shape(o.geometry); } }); }
+  stock(root: THREE.Object3D, low?: Shape) { root.traverse(o => { if (o instanceof THREE.Mesh) { if (o.material === uber) { this.solid.shape(o.geometry); const l = low?.get(o.name); if (l) this.solid.shape(l); } else if (o.material === mats.aura) this.light.shape(o.geometry); } }); }
   remove(root: THREE.Object3D) { const e = this.all.get(root); if (!e) return; for (const p of e.solid) this.solid.remove(p.id); for (const p of e.light) this.light.remove(p.id); this.all.delete(root); }
   /** Nach der Animation: Lage aller Teile in die Sammelnetze schreiben. */
   sync() { for (const [root, e] of this.all) { if (root.visible !== e.on) { e.on = root.visible; for (const b of ['solid', 'light'] as const) for (const p of e[b]) this[b].mesh.setVisibleAt(p.id, e.on); } if (!e.on) continue; for (const p of e.solid) this.solid.mesh.setMatrixAt(p.id, p.o.matrixWorld); for (const p of e.light) this.light.mesh.setMatrixAt(p.id, p.o.matrixWorld); } }

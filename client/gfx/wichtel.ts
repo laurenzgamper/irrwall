@@ -11,7 +11,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg as segs, tone, blend, set, models } from './brut.ts';
+import { O, seg as segs, tone, blend, set } from './brut.ts';
 import type { Add, Entwurf, Tier } from './brut.ts';
 
 interface Look { skin: number; dark: number; pale: number; nose: number; coat: number; hat: number; brow: number; eye: Partial<Eye> }
@@ -174,4 +174,4 @@ function draw(t: Tier): Draw {
   return { b, h: [0.86, 0.9, 0.98][t - 1], hipY: 0.2, gait: G({ reach: 0.15, stand: 0.4, lift: 0.1, bob: 0.05, lean: 0.14, roll: 0.13, twist: 0.24 }) };
 }
 /** Der neue Wichtel in drei Fassungen. */
-export const WICHTEL: Entwurf = { names: ['Lausbub', 'Plünderer', 'Wüterich'], from: [2, 6, 12], grown: [1, 1.08, 1.18], model: models('imp', draw) };
+export const WICHTEL: Entwurf = { names: ['Lausbub', 'Plünderer', 'Wüterich'], from: [2, 6, 12], grown: [1, 1.08, 1.18], draw };

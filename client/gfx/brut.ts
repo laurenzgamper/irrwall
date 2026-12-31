@@ -1,20 +1,16 @@
-// Werkzeug für die neuen Gegner: weiche Schläuche, gefärbte Netze, Farben. Die Körper kommen aus `flesh.ts`, die Augen aus `eyes.ts`.
-// Jeder Gegner hat eine eigene Datei mit einem `Entwurf`. In `entwurf.ts` stehen alle beisammen.
+// Werkzeug für die Gegner: weiche Schläuche, gefärbte Netze, Farben. Die Körper kommen aus `flesh.ts`, die Augen aus `eyes.ts`.
+// Jeder Gegner hat eine eigene Datei mit einem `Entwurf`. In `gegner.ts` stehen alle beisammen.
 import * as THREE from 'three';
-import { make } from './creeps.ts';
-import type { Build, CreepModel, Draw } from './creeps.ts';
+import type { Build, Draw } from './creeps.ts';
 import { fine, more } from './models.ts';
 import type { Mat } from './models.ts';
 import { tube } from './flesh.ts';
 import type { V3 } from './flesh.ts';
-import type { CreepKind } from '../../shared/config.ts';
 
 /** Fassung eines Gegners: Je später die Welle, desto stärker sieht er aus. */
 export type Tier = 1 | 2 | 3;
-/** `from`: ab welcher Welle jede Fassung kommt. `grown`: wie gross sie neben dem heutigen Modell ist. */
-export interface Entwurf { names: string[]; from: number[]; grown: number[]; model: (t: Tier) => CreepModel }
-/** Baut jede Fassung nur einmal und gibt danach Kopien heraus. */
-export function models(kind: CreepKind, draw: (t: Tier) => Draw) { const cache = new Map<Tier, () => CreepModel>(); return (t: Tier): CreepModel => { let f = cache.get(t); if (!f) cache.set(t, (f = make(kind, () => draw(t)))); return f(); }; }
+/** `from`: ab welcher Welle jede Fassung kommt. `grown`: wie viel grösser sie ist als die erste. */
+export interface Entwurf { names: string[]; from: number[]; grown: number[]; draw: (t: Tier) => Draw }
 
 export type Add = ReturnType<Build['part']>;
 export const O: V3 = [0, 0, 0];

@@ -10,7 +10,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lashes, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg, tone, blend, set, hose, HORN, CLAW, models } from './brut.ts';
+import { O, seg, tone, blend, set, hose, HORN, CLAW } from './brut.ts';
 import type { Add, Entwurf, Tier } from './brut.ts';
 
 
@@ -117,4 +117,4 @@ function draw(t: Tier): Draw {
   return { b, h: [0.98, 1.04, 1.12][t - 1], hipY: 0.32, gait: G({ reach: 0.2, stand: 0.43, lift: 0.12, bob: 0.035, lean: 0.16, roll: 0.09, twist: 0.2 }) };
 }
 /** Der neue Kobold in drei Fassungen. */
-export const KOBOLD: Entwurf = { names: ['Späher', 'Schläger', 'Hauptmann'], from: [1, 7, 14], grown: [1, 1.08, 1.18], model: models('kobold', draw) };
+export const KOBOLD: Entwurf = { names: ['Späher', 'Schläger', 'Hauptmann'], from: [1, 7, 14], grown: [1, 1.08, 1.18], draw };

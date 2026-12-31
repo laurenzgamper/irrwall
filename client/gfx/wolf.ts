@@ -10,7 +10,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg, tone, blend, set, hose, HORN, CLAW, models } from './brut.ts';
+import { O, seg, tone, blend, set, hose, HORN, CLAW } from './brut.ts';
 import type { Entwurf, Tier } from './brut.ts';
 
 /** `bulk`: Breite von Brust und Schultern. `mane`: Länge des Kragens. `coat`: Länge des übrigen Fells. */
@@ -139,4 +139,4 @@ function draw(t: Tier): Draw {
   return { b, h: [0.95, 0.97, 1][t - 1], hipY: 0.5, gait: G({ reach: 0.27, stand: 0.34, lift: 0.14, bob: 0.06, lean: 0.03, roll: 0.03, twist: 0.02, rock: 0.15 }) };
 }
 /** Der neue Wolf in drei Fassungen. */
-export const WOLF: Entwurf = { names: ['Streuner', 'Rudelwolf', 'Schattenwolf'], from: [3, 8, 13], grown: [1, 1.1, 1.24], model: models('wolf', draw) };
+export const WOLF: Entwurf = { names: ['Streuner', 'Rudelwolf', 'Schattenwolf'], from: [3, 8, 13], grown: [1, 1.1, 1.24], draw };

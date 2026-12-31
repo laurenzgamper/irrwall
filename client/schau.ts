@@ -15,7 +15,8 @@ import { folk, minion } from './gfx/folk.ts';
 import type { FolkModel, MinionModel } from './gfx/folk.ts';
 import { mats } from './gfx/models.ts';
 import type { Fine } from './gfx/models.ts';
-import { creep, walk } from './gfx/creeps.ts';
+import { creep } from './gfx/gegner.ts';
+import { walk } from './gfx/creeps.ts';
 import type { CreepModel } from './gfx/creeps.ts';
 import { blowOf, feel, strike as hit, wear } from './gfx/blows.ts';
 import type { Feel } from './gfx/blows.ts';
@@ -64,7 +65,7 @@ function build() {
     const a: Actor = { m, kind, lv: l, z, more: [], o: { m, kind, lv: l, born: performance.now(), aim: 0, cell: -1, home: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, tall: 1, wide: 1 } };
     if (l >= def.ult.from) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), energyMat(HUE[def.race])); r.rotation.x = -Math.PI / 2; r.position.y = m.foot + 0.06; r.scale.setScalar(def.rank === 5 ? 1.9 : 1.35); r.renderOrder = 4; m.root.add(r); a.o.ring = r; }
     if (def.rank === 6 && !riss) { const h = fx.halo(def.race, helpRange(kind, l) + 0.5); if (list.length === 1) { m.root.add(h); a.o.halo = h; } }
-    if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, x = kind === 'crypt' ? 2.7 : Math.min(2.6, def.range * 0.8), n = list.length === 1 ? Math.min(5, (HOPS[kind] ?? 1) + (HOPS[kind] ? l - 1 : 0)) : 1, make = (_: unknown, i: number): Foe => { const c = creep(fly ? 'harpy' : 'kobold'), [u, w] = (act === 'spezial' ? LINE : kind === 'mammoth' ? RING : def.race === 2 ? ROW : PATH)[i], X = x + u, Z = z + w, y = fly ? 0.95 : 0; c.root.position.set(X, y, Z); c.root.rotation.y = Math.PI + (i ? 0.5 : 0); c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); return { m: c, at: new V(X, y + 0.35, Z), hurt: 0, cold: 0, ice: 0, feel: feel(), hot: 0, floor: y }; }; [a.foe, ...a.more] = Array.from({ length: n }, make); }
+    if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, x = kind === 'crypt' ? 2.7 : Math.min(2.6, def.range * 0.8), n = list.length === 1 ? Math.min(5, (HOPS[kind] ?? 1) + (HOPS[kind] ? l - 1 : 0)) : 1, make = (_: unknown, i: number): Foe => { const c = creep(fly ? 'harpy' : 'kobold', 1), [u, w] = (act === 'spezial' ? LINE : kind === 'mammoth' ? RING : def.race === 2 ? ROW : PATH)[i], X = x + u, Z = z + w, y = fly ? 0.95 : 0; c.root.position.set(X, y, Z); c.root.rotation.y = Math.PI + (i ? 0.5 : 0); c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); return { m: c, at: new V(X, y + 0.35, Z), hurt: 0, cold: 0, ice: 0, feel: feel(), hot: 0, floor: y }; }; [a.foe, ...a.more] = Array.from({ length: n }, make); }
     a.o.cast = t - 99; return a;
   });
   host.creeps.size = act === 'ruhe' ? 0 : 1; dress();

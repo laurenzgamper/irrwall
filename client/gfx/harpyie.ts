@@ -10,7 +10,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg, tone, blend, set, hose, models } from './brut.ts';
+import { O, seg, tone, blend, set, hose } from './brut.ts';
 import type { Add, Entwurf, Tier } from './brut.ts';
 
 /** `quill`: Schwungfedern vom Kiel zur Spitze. `long`: Länge der Schwingen. `point`: 0 runde, 1 spitze Schwungfedern. `mess`: wie zerzaust. */
@@ -193,4 +193,4 @@ function draw(t: Tier): Draw {
   return { b, h: [0.98, 1.02, 1.08][t - 1], hipY: 0.5, fly: true, gait: G({ bob: 0.1 }) };
 }
 /** Die neue Harpyie in drei Fassungen. */
-export const HARPYIE: Entwurf = { names: ['Nestling', 'Sturmharpyie', 'Furie'], from: [4, 9, 13], grown: [1, 1.1, 1.22], model: models('harpy', draw) };
+export const HARPYIE: Entwurf = { names: ['Nestling', 'Sturmharpyie', 'Furie'], from: [4, 9, 13], grown: [1, 1.1, 1.22], draw };

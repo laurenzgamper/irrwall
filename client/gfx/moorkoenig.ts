@@ -11,7 +11,7 @@ import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
-import { O, seg, tone, blend, set, models } from './brut.ts';
+import { O, seg, tone, blend, set } from './brut.ts';
 import type { Add, Entwurf } from './brut.ts';
 
 const SKIN = 0x347564, DARK = 0x0e3636, PALE = 0x88b090, RED = 0xa01c48, PLUM = 0x5c2468, MUD = 0x2c2418, GOLD = 0xd8a038, CROWN = 0xf4b438, RUST = 0x4a3420, GREEN = 0x3f8c78, IRON = 0x6a7280, BONE = [0x6a6040, 0xc4b88c, 0xb0a478], ROOT = [0x1c1412, 0x3a2a22, 0x5a4434], MOSS = [0x35501c, 0x6c8c2c, 0xa4bc4c], WEED = [0x1c3c28, 0x3c6c34, 0x7c9c3c], REED = [0x4c4a20, 0xa08c40, 0xd0b468], NAIL = [0x2c2c24, 0x6a6a50, 0xb0ac84], LAMP = 0xc8ff6a;
@@ -316,4 +316,4 @@ function draw(): Draw {
   return { b, h: 2.45, hipY: 0.52, gait: G({ reach: 0.31, stand: 0.64, lift: 0.13, bob: 0.035, lean: 0.07, roll: 0.13, sway: 0.08, twist: 0.17 }) };
 }
 /** Der neue Moorkönig. Es gibt ihn nur einmal, darum auch nur in einer Fassung. */
-export const MOORKOENIG: Entwurf = { names: ['Ertrunkener'], from: [15], grown: [1], model: models('king', draw) };
+export const MOORKOENIG: Entwurf = { names: ['Ertrunkener'], from: [15], grown: [1], draw };

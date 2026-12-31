@@ -58,7 +58,7 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 - Der Weichzeichner beim Malen des Bodens (`turf`) läuft je Füllung einmal. Viele Flächen darum mit `rags` auf einmal füllen.
 - Neue Effekte müssen `keep` beachten, damit die Grafikstufen in `quality.ts` greifen.
 - Modelle baut nie das Bild selbst, sondern ein Web Worker (`smith.ts`). `order` in `workshop.ts` nimmt die Aufträge an, das zuletzt Verlangte kommt zuerst. `pack.ts` verschickt das Ergebnis. Wer ein Modell braucht, wartet auf `order` und ruft erst dann `folk` oder `creep` auf. Fehlt es noch, bauen diese es sofort, und das Bild steht so lange still. Kann der Browser keinen Worker starten, entstehen die Modelle einzeln in Pausen.
-- Was `draw` in `folk.ts` und `creeps.ts` zurückgibt, muss sich verschicken lassen: Netze, Gruppen, Listen, `Map` und Zahlen, keine Funktionen. Der Worker hat kein `document`, `paint.ts` liefert dort leere Bilder.
+- Was `draw` in `folk.ts` und in den Dateien der Gegner zurückgibt, muss sich verschicken lassen: Netze, Gruppen, Listen, `Map` und Zahlen, keine Funktionen. Der Worker hat kein `document`, `paint.ts` liefert dort leere Bilder.
 - Porträts bestellt `iconSoon` (`icons.ts`), eines je Pause. Bis sie da sind, zeigt `pic` in `main.ts` einen leeren Platz.
 - Das Menü wechselt den Kampf im Hintergrund erst, wenn alle Figuren gebaut sind (`attract` in `main.ts`).
 - In der Lobby entstehen alle Stufen eines Volkes auf Vorrat (`prepare` in `main.ts`), Grafikprogramme beim Laden (`warm` in `scene.ts`). Das Ladebild verschwindet erst, wenn sie bereit sind, sonst steht das erste Bild still.
@@ -138,9 +138,16 @@ Der Knopf heisst «Tipps», im Code heisst die Funktion `coach` oder Trainer. Di
 
 Fehlt einer der Schritte 1, 2, 4 oder 5, meldet das `npm run check`.
 
+## Gegner
+
+- Jede Art hat eine eigene Datei (`kobold.ts`, `wichtel.ts`, …) mit ein bis drei Fassungen. `from` sagt, ab welcher Welle eine Fassung kommt. `gegner.ts` listet alle auf.
+- `guise` wählt die Fassung aus Welle und Nummer des Gegners: Jeder Vierte trägt noch die vorherige, Bosse nie. `vielfalt.ts` gibt jedem einen eigenen Farbton, eigene Proportionen und einen Platz neben der Wegmitte. Alles hängt nur an der Nummer, darum sehen im Koop alle dasselbe. Die Regeln in `sim.ts` wissen davon nichts.
+- `thin.ts` macht aus der groben Form eine noch einfachere mit rund 2000 bis 4000 Dreiecken, beim Oger und beim Moorkönig mehr. Sie wirft den Schatten, und auf der Stufe «Minimal» ist sie auch zu sehen.
+- `foes` in `main.ts` bestellt die Gegner einer Welle, bevor sie kommt.
+
 ## Schauraum für die Gegner
 
-`npm run creeps` baut nach `dist/creeps` eine eigene Seite mit allen 15 Wellen: jede Art einzeln, mit Laufen, den sechs Reaktionen auf Treffer und Tod, oder die ganze Welle im echten Abstand. Modelle, Gang und Tod kommen aus `client/gfx/creeps.ts` und `client/scene.ts`, darum zeigt die Seite immer den Stand des Spiels. Sie wird als Artefakt veröffentlicht und geht nicht mit dem Spiel online. Dort stehen auch die Entwürfe für neue Gegner neben den heutigen: je Art eine Datei, alle aufgelistet in `client/gfx/entwurf.ts`. Ins Spiel kommen sie erst nach einer Zusage.
+`npm run creeps` baut nach `dist/creeps` eine eigene Seite mit allen 15 Wellen: jede Art einzeln, mit Laufen, den sechs Reaktionen auf Treffer und Tod, oder die ganze Welle im echten Abstand. Modelle, Gang und Tod kommen aus `client/gfx/gegner.ts`, `client/gfx/creeps.ts` und `client/scene.ts`, darum zeigt die Seite immer den Stand des Spiels. Sie wird als Artefakt veröffentlicht und geht nicht mit dem Spiel online. Links neben jedem Gegner stehen zum Vergleich die ersten Modelle aus `client/gfx/frueher.ts`, die im Spiel nicht mehr vorkommen.
 
 ## Vor jedem Merge
 
