@@ -12,6 +12,14 @@
 
 Der Server rechnet die Partie in Schritten zu 0,05 Sekunden und schickt zehnmal pro Sekunde den ganzen Stand als kurzen Text (`encode` in `sim.ts`, Zahlen in Basis 92). Der Browser zeigt nur an und erkennt an Änderungen, welche Effekte und Klänge fällig sind.
 
+## Tempo
+
+`Sim.advance` rechnet die vergangene Zeit in Schritte um. Bei 2× und 4× macht es mehr Schritte, nie grössere, darum bleibt die Partie dieselbe. `Sim.pace` ist das gewählte Tempo (Feld `sp` im Spielstand), `Sim.tempo` das gerade gültige: In der Baupause ist es immer 1.
+
+- Wer umstellen darf, steht in `HOST_ONLY` (`sim.ts`). Nimmt man `speed` dort heraus, dürfen es alle.
+- Bei 4× schickt der Server zwanzig statt zehn Stände je Sekunde, sonst schneiden Gegner in der Anzeige die Ecken.
+- In `scene.ts` gibt es zwei Uhren. Figuren, Gegner und Effekte folgen der Spielzeit (`clock`, je Bild `g`), Kamera, Licht und Oberfläche der echten Zeit (`t`, `dt`). So sind bei 4× nicht mehr Effekte gleichzeitig zu sehen als bei 1×. Neue Effekte über `fx.run` oder `Sparks` machen das von selbst richtig.
+
 ## Karten
 
 Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67 Feldern. Ein Feld hat darum auf jeder Karte dieselbe Nummer: `Spalte + Zeile * W`. Was nicht zur Karte gehört, ist gesperrt.
@@ -70,6 +78,18 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 ## Stimmen
 
 `npm run stimmen` erzeugt die Sprüche aus `client/voices.ts` neu und legt sie als `client/stimmen/0.ts` bis `3.ts` ab. Die Stimmen stammen aus Thorsten (CC0) und CSS10 (Coqui, BSD-3) und werden je Volk verfremdet.
+
+## Strategie-Tipps
+
+Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich eine Regel, eine Einheit oder ein ganzes Volk, gehören die Sätze dort im selben Merge-Request angepasst. Zahlen aus `config.ts` setzt die Datei selbst ein. Der Test «Tipps» prüft Anzahl, Länge und ob nur eigene Leute vorkommen, nicht aber, ob der Rat noch stimmt.
+
+## Trainer
+
+`advise` in `shared/coach.ts` rät zum nächsten Schritt: jemanden aufstellen, ausbauen, eine Reihe Palisaden setzen oder die Welle starten. Dazu schätzt es für die nächsten vier Wellen, wie viel Schaden jede Gruppe Gegner abbekommt, und sucht, was pro Gold am meisten Fehlendes ergänzt.
+
+- Es stehen keine Kaufpläne und keine Namen im Code. Ändern sich Preise, Werte, Wellen oder Völker in `config.ts`, passt sich der Rat an. Eine neue Art von Wirkung (ein neues Feld in `UnitDef`) gehört in `harm` oder `helps`, sonst übersieht sie der Trainer.
+- Die Sätze stehen in `client/coach.ts`. `mirror` baut die Partie aus dem Spielstand nach, darum braucht der Server nichts davon zu wissen.
+- Ob der Rat taugt, zeigen die Bots «Trainer: …» in `npm run balance`. Sie tun nichts anderes, als ihm zu folgen. Nach jedem Umbau der Werte laufen lassen.
 
 ## Eine neue Einheit
 

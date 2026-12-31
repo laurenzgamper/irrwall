@@ -25,8 +25,10 @@
   <div id="res">
     <span class="gold" title="Dein Gold"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="15" rx="7" ry="4.6"/><ellipse cx="9" cy="12.4" rx="7" ry="4.6"/><ellipse cx="15" cy="8" rx="7" ry="4.6"/></svg><b id="gold">0</b></span>
     <span class="life" title="Leben der Quelle"><svg viewBox="0 0 24 24"><path d="M12 2 19 10 12 22 5 10Z"/><path d="M5 10h14M12 2v20"/></svg><b id="lives">20</b></span>
-    <div id="tools"><button id="fps" title="Bildrate, Grafik und Ton"><canvas id="fpsLine" width="68" height="34"></canvas><b id="fpsNo">60</b><small>FPS</small></button><button id="mute" class="ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><button id="full" class="ton" title="Vollbild ein und aus"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="feedBtn" title="Wunsch oder Reklamation schreiben">Feedback</button><button id="menuBtn" title="Spiel verlassen">Menü</button></div><button id="pause" class="ton" title="Anhalten und weiter (Taste P)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="speed" title="Tempo">1×</button><button id="more" class="ton" aria-label="Mehr"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div id="tools"><button id="fps" title="Bildrate, Grafik und Ton"><canvas id="fpsLine" width="68" height="34"></canvas><b id="fpsNo">60</b><small>FPS</small></button><button id="mute" class="ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button><button id="full" class="ton" title="Vollbild ein und aus"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="feedBtn" title="Wunsch oder Reklamation schreiben">Feedback</button><button id="coachTool" aria-pressed="false">Trainer</button><button id="menuBtn" title="Spiel verlassen">Menü</button></div><button id="pause" class="ton" title="Anhalten und weiter (Taste P)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="speed"><svg viewBox="0 0 24 24"><path d="M3 5v14l9-7zM12 5v14l9-7z"/></svg><b id="speedNo">1×</b></button><button id="more" class="ton" aria-label="Mehr"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </div>
+  <div id="coach"><button id="coachBtn" aria-pressed="false" title="Rät dir zum nächsten Schritt und sagt, wieso (Taste H)"><kbd>H</kbd>Trainer</button>
+    <div id="rat" hidden><button id="ratPic" title="Stelle zeigen"></button><div><div class="name" id="ratHead" role="status"></div><p id="ratWhy"></p><button id="ratGo"></button></div></div></div>
   <div id="console">
     <div class="well" id="mapBox"><canvas id="map" width="300" height="220"></canvas><button id="viewBtn" title="Ganze Karte oder eigene Bahn zeigen (Taste C)" hidden><kbd>C</kbd>Karte</button></div>
     <div class="well" id="info"></div>
@@ -61,7 +63,7 @@
       <div id="codebox"><span>Raumcode</span><b id="roomCode"></b><button id="copy" class="big alt">Kopieren</button></div>
       <claude-share></claude-share>
       <ul id="seats"></ul><p id="mapInfo"></p>
-      <div id="folk"><span class="lab">Dein Volk</span><div id="races"></div><p id="raceInfo"></p><div id="parade"></div></div>
+      <div id="folk"><span class="lab">Dein Volk</span><div id="races"></div><p id="raceInfo"></p><ul id="raceTips" aria-label="Strategie-Tipps"></ul><div id="parade"></div></div>
       <fieldset id="maps"><legend>Karte</legend></fieldset>
       <fieldset id="diff"><legend>Schwierigkeit</legend></fieldset>
       <button class="big" id="startBtn">Spiel starten</button>

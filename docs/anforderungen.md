@@ -25,6 +25,7 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S14 | Spezialattacken wenden einen Kampf, gewinnen ihn aber nicht allein. | Balance-Bots |
 | S19 | Niemand wartet unnötig: Die Pause dauert 14 Sekunden, vor der ersten Welle 35. Sind alle bereit, geht es sofort los. Ist mehr als die Hälfte bereit, bleiben noch fünf Sekunden. Wer schon während der Welle auf bereit stellt, spart die nächste Pause. | Test «Pause» |
 | S20 | Der Schluss zeigt eine Auswertung: Spielzeit, Schaden, Besiegte, Durchgelassene, Leute, Ausbauten und Gold je Person, dazu Auszeichnungen, verlorene Leben je Welle und den Schaden je Rang. | Test «Auswertung» |
+| S21 | Die Welle läuft auf Wunsch doppelt oder viermal so schnell. Das Ergebnis bleibt dasselbe wie bei 1×, die Baupause dauert immer gleich lang. Im Koop gilt das Tempo für alle, umstellen kann es, wer den Raum eröffnet hat. | Tests «Tempo», «Raum: Nur wer eröffnet hat» |
 | S12 | Niemand kann Gegner dauerhaft festhalten. Nach jeder Betäubung sind sie kurz dagegen gefeit. | Test «festhalten» |
 
 Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen auf der Lichtung zwischen 15 und 70 % ihrer Partien. Winterthur ist schwieriger, dort schaffen es Bots höchstens in einem Drittel der Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, in Winterthur je nach Bot und Personenzahl zwischen 8 und 92 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
@@ -55,6 +56,8 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | B3 | Jede Absage sagt, warum etwas nicht geht. |
 | B4 | Feedback-Knopf im Menü und im Spiel. Allein steht das Spiel still, solange jemand schreibt. |
 | B6 | Beim Aufstellen sprechen die Figuren. Text erscheint nur bei ausgeschaltetem Ton. |
+| B13 | Wer in der Wartehalle ein Volk wählt, liest darunter, wie es sich spielt, und drei kurze Tipps. Sie stimmen immer mit den Regeln im Spiel überein. |
+| B14 | Während der Partie lässt sich ein Trainer ein- und ausschalten (Taste H, auf dem Handy im Menü). Er rät zum nächsten sinnvollen Schritt, sagt jedes Mal, wieso, zeigt die Stelle auf dem Feld und führt den Rat auf Knopfdruck aus. Der Rat folgt der Lage: Gold, kommende Wellen, Karte und was schon steht. Wer allein auf Normal jedem Rat folgt, gewinnt mit jedem Volk. |
 | B5 | Der Startknopf der Wartehalle ist ab 720 Pixel Höhe ohne Scrollen sichtbar. Wellentitel und Goldleiste überdecken sich ab 1280 Pixel Breite nie. |
 
 ## Technik

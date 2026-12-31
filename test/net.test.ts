@@ -34,3 +34,8 @@ test('Raum: der neunte Gast erfährt, dass kein Platz frei ist', async () => {
   const api = hall(), A = await room(api, 'A', 'ABCD', true); watch(A); const all = [A]; for (const n of ['B', 'C', 'D', 'F', 'G', 'H', 'I']) { asTab(n); const s = await room(api, n, 'ABCD', false); watch(s); all.push(s); await wait(60); }
   asTab('E'); const E = await room(api, 'E', 'ABCD', false), e = watch(E); all.push(E); for (let i = 0; i < 80 && !e.t; i++) await wait(100); assert.match(e.t, /voll/); all.forEach(s => s.leave());
 });
+
+test('Raum: Nur wer eröffnet hat, stellt das Tempo um, und alle sehen es', async () => {
+  const api = hall(), A = await room(api, 'A', 'ABCD', true), a = watch(A); asTab('B'); const B = await room(api, 'B', 'ABCD', false), b = watch(B); await wait(250);
+  A.send({ k: 'start', diff: 1 }); await wait(200); B.send({ k: 'speed', n: 4 }); await wait(400); assert.equal(a.s!.sp, 1); A.send({ k: 'speed', n: 2 }); await wait(400); assert.equal(b.s!.sp, 2); A.leave(); B.leave();
+});
