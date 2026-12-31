@@ -154,7 +154,6 @@ export const RIDGE = { radius: 0.7, time: 3 };               // Eisgrat des Eisk
 export const CURSE = 0.3;                                    // Schattenhof: So viel mehr Schaden nehmen Verfluchte
 export const RISE = { every: 3, share: 1, dead: 3, again: 0.25, speed: 1.9, cap: 24, hits: [2, 3, 4], wake: 5 };  // Skelette. dead: Schläge eines Auferstandenen; again: so viel zählt, wen ein Skelett erschlägt; wake: so viele steigen aus dem Schwarzen Loch
 export const KING_CAP = 1;         // Könige pro Person
-export const KIND_CAP = 3;         // so viele vom Gleichen darf eine Person aufstellen
 export const KING_RING = 2.3;      // so weit reicht, was ein König bei seinen Nachbarn bewirkt
 /** So viel langsamer geht es durch den Sumpf. */
 export const MUD = 0.35;
@@ -173,16 +172,17 @@ export const UP_RANGE = [0, 0.2, 0.45];
 export const UP_RING = [0, 0.5, 0.7];                    // Umkreis von Häusern und Königen je Stufe
 
 export type CreepKind = 'kobold' | 'imp' | 'wolf' | 'troll' | 'harpy' | 'ogre' | 'king';
+/** `armor`: Anteil des Schadens, den die Rüstung schluckt. Wer sie durchschlägt oder wegbrennt, trifft härter. */
 export interface CreepDef { name: string; hp: number; speed: number; armor: number; fly: boolean; gold: number; lives: number; r: number }
 export const CREEP_KINDS: CreepKind[] = ['kobold', 'imp', 'wolf', 'troll', 'harpy', 'ogre', 'king'];
 export const CREEPS: Record<CreepKind, CreepDef> = {
   kobold: { name: 'Kobold',    hp: 32,  speed: 1.7, armor: 0, fly: false, gold: 4,  lives: 1,  r: 0.30 },
   imp:    { name: 'Wichtel',   hp: 12,  speed: 1.9,  armor: 0, fly: false, gold: 2,  lives: 1,  r: 0.22 },
   wolf:   { name: 'Wolf',      hp: 26,  speed: 2.99,  armor: 0, fly: false, gold: 4,  lives: 1,  r: 0.30 },
-  troll:  { name: 'Troll',     hp: 95, speed: 1.16, armor: 3, fly: false, gold: 9,  lives: 2,  r: 0.40 },
+  troll:  { name: 'Troll',     hp: 80, speed: 1.16, armor: 0.4, fly: false, gold: 9,  lives: 2,  r: 0.40 },
   harpy:  { name: 'Harpyie',   hp: 23,  speed: 1.7, armor: 0, fly: true,  gold: 5,  lives: 1,  r: 0.32 },
-  ogre:   { name: 'Oger',      hp: 540, speed: 1.02, armor: 3, fly: false, gold: 60, lives: 7, r: 0.55 },
-  king:   { name: 'Moorkönig', hp: 820, speed: 0.95, armor: 4, fly: false, gold: 0,  lives: 20, r: 0.62 },
+  ogre:   { name: 'Oger',      hp: 430, speed: 1.02, armor: 0.5, fly: false, gold: 60, lives: 7, r: 0.55 },
+  king:   { name: 'Moorkönig', hp: 650, speed: 0.95, armor: 0.55, fly: false, gold: 0,  lives: 20, r: 0.62 },
 };
 
 export interface Group { kind: CreepKind; n: number; gap: number; delay?: number }
@@ -206,7 +206,6 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 export const HP_GROWTH = 1.25;             // Lebenspunkte pro Welle
 /** Die ersten Wellen sind zäher, als die Kurve verlangt, sonst ist der Anfang gemütlich. */
 export const EARLY = [1.3, 1.3, 1.22, 1.08, 1.1, 1.05];
-export const ARMOR_GROWTH = 0.45;         // Rüstung pro Welle, nur bei gerüsteten Gegnern
 export const LANE_HP = [0.72, 0.67, 0.6, 0.67, 0.72, 0.8, 0.86, 0.92];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
 /** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */

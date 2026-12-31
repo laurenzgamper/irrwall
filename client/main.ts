@@ -13,7 +13,7 @@ import { solo, server, room, newCode } from './net.ts';
 import type { Session, RoomApi } from './net.ts';
 import { Sim, encode, isBoss, asUnit, HOST_ONLY, unitDamage, ultDamage, unitRange, helpRange, hops, upgradeCost, buffsAt, colOf, rowOf } from '../shared/sim.ts';
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
-import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, KIND_CAP, KING_CAP, HARVEST, GROWTH, FREEZE, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
+import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, KING_CAP, HARVEST, GROWTH, FREEZE, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
 import { TIPS } from './tips.ts';
 import { because, headline, mirror, PLURAL } from './coach.ts';
 import { advise, orders } from '../shared/coach.ts';
@@ -171,10 +171,10 @@ function sellFor(t: UnitView) { let v = UNITS[t.kind].cost; for (let l = 1; l < 
 /** Ohne Maus gibt es keine Erklärung beim Darüberfahren, darum steht auf den Knöpfen, was sie tun. */
 const NAMES: Record<string, string> = { upBtn: 'Ausbauen', ultBtn: 'Spezial', moveBtn: 'Umziehen', sellBtn: 'Entlassen', pingBtn: 'Zeigen', backCard: 'Zurück' };
 function drawCard(s: Snapshot, gold: number) {
-  const t = board.units.find(q => q.cell === board.selected), up = t ? upgradeCost(t.kind, t.level) : 0, own = t && (t.owner === ses!.slot || !s.p[t.owner]?.[3]), mine = board.units.filter(u => u.owner === ses!.slot), ready = mine.filter(u => u.energy > 0.99).length, K = kit(), full = K.map(k => k !== 'wall' && mine.filter(u => u.kind === k).length >= (UNITS[k].rank === 5 ? KING_CAP : KIND_CAP)), fulls = full.map(Number).join('');
+  const t = board.units.find(q => q.cell === board.selected), up = t ? upgradeCost(t.kind, t.level) : 0, own = t && (t.owner === ses!.slot || !s.p[t.owner]?.[3]), mine = board.units.filter(u => u.owner === ses!.slot), ready = mine.filter(u => u.energy > 0.99).length, K = kit(), full = K.map(k => k !== 'wall' && UNITS[k].rank === 5 && mine.filter(u => u.kind === k).length >= KING_CAP), fulls = full.map(Number).join('');
   const key = t ? ['t', t.cell, t.kind, t.level, t.fresh, gold >= up, own, s.ph, t.energy > 0.99, ...(t.kind === 'wall' ? K.map(k => +(gold >= UNITS[k].cost)) : []), fulls].join() : 'b' + K.map(k => +(gold >= UNITS[k].cost)).join('') + board.tool + s.p.length + '.' + fulls + Math.min(ready, 9); if (key === keyCard) return; keyCard = key; const c = $('card'); if (!touch) tip(null);
   const cell = (k: string, body: Node, f: () => void, o: { em?: string; bc?: string; cls?: string; id?: string; tip?: () => Node[]; off?: boolean } = {}) => { const b = el('button', o.cls ?? '', el('kbd', '', k), body) as HTMLButtonElement; if (o.em) b.append(el('em', '', o.em)); if (touch && o.id && NAMES[o.id]) b.append(el('small', '', NAMES[o.id])); if (o.bc) b.style.setProperty('--bc', o.bc); if (o.id) b.id = o.id; b.disabled = !!o.off; b.onclick = f; if (o.tip && !touch) { b.onmouseenter = () => tip(o.tip!()); b.onmouseleave = () => tip(null); } return b; };
-  const list: Node[] = [], buyable = (k: UnitKind, i: number, price: number, f: () => void, on = false) => cell(KEYS[i], pic(k), f, { id: 'b-' + k, em: full[i] ? (i === 7 ? 'steht' : 'genug') : String(price), bc: bg(k), cls: (gold < price || full[i] ? 'poor ' : '') + (on ? 'on ' : '') + (i === 7 ? 'king' : ''), tip: () => about(k) });
+  const list: Node[] = [], buyable = (k: UnitKind, i: number, price: number, f: () => void, on = false) => cell(KEYS[i], pic(k), f, { id: 'b-' + k, em: full[i] ? 'steht' : String(price), bc: bg(k), cls: (gold < price || full[i] ? 'poor ' : '') + (on ? 'on ' : '') + (i === 7 ? 'king' : ''), tip: () => about(k) });
   const spark = 'M13 2 4 14h7l-1 8 10-13h-7z';
   if (t) {
     if (up) list.push(cell('E', pic(t.kind, t.level + 1, t.owner), () => gold >= up ? send({ k: 'up', cell: t.cell }) : toast(`Dafür fehlen dir ${up - gold} Gold.`, true), { id: 'upBtn', em: String(up), bc: '#4fa83a', cls: 'wide' + (gold < up ? ' poor' : ''), tip: () => [el('span', 'cost', String(up)), el('div', 'name', `Ausbau auf Stufe ${t.level + 1}`), el('p', '', UNITS[t.kind].ups[t.level - 1]), stats(t.kind, t.level, true), ...ultLine(t.kind, t.level + 1)] }));
@@ -195,7 +195,6 @@ const about = (k: UnitKind) => [el('span', 'cost', String(UNITS[k].cost)), el('d
 function place(cell: number, kind: UnitKind, gold: number, quiet = false) {
   const say = (m: string) => { if (!quiet) toast(m, true); }, cost = UNITS[kind].cost;
   if (UNITS[kind].rank === 5 && board.units.some(u => u.owner === ses!.slot && UNITS[u.kind].rank === 5)) return say('Du hast schon einen König. Zwei vertragen sich nicht.');
-  if (kind !== 'wall' && board.units.filter(u => u.owner === ses!.slot && u.kind === kind).length >= KIND_CAP) return say(`${UNITS[kind].name}: Drei davon stehen schon, mehr geht nicht. Bau sie lieber aus.`);
   if (gold < cost) return say(`Dafür fehlen dir ${cost - gold} Gold.`); const no = allowed(cell, kind, gold);
   if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der ${home1()}.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Felsen kommt kein Gegner. Stell dort lieber jemanden hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : no === 'bridge' ? shutText() : 'Hier kannst du nicht bauen.');
   send({ k: 'build', cell, kind }); if (touch) tip(null); if (kind !== 'wall') setTimeout(() => speak(cell, kind), 180); if (UNITS[kind].rank === 5) setTool(null);

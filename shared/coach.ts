@@ -2,7 +2,7 @@
 // Er kennt keine Namen und keine festen Baupläne. Alles rechnet er aus `config.ts`, der Karte und dem, was schon steht.
 // Ändern sich Preise, Werte, Wellen oder Völker, ändert sich sein Rat von selbst. Die Sätze dazu stehen in `client/coach.ts`.
 import { Sim, flow, pathCells, bridgeShut, buffsAt, unitDamage, unitRange, helpRange, hops, wide, beyond, ultDamage, upgradeCost, colOf, rowOf } from './sim.ts';
-import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, MELT, HARVEST, GROWTH, HOP, FREEZE, CURSE, BURN_TIME, ULT_TIME, ARMOR_GROWTH, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
+import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, MELT, HARVEST, GROWTH, HOP, FREEZE, CURSE, BURN_TIME, ULT_TIME, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
 import { ends, mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
 import type { Command } from './sim.ts';
@@ -40,8 +40,8 @@ function cover(way: number[], cell: number, r: number) { let n = 0; const x = ce
 const seen = new Map<number, number>();
 function coverSky(m: GameMap, gate: number, cell: number, r: number) { const key = ((m.id * 8 + gate) * W * H + cell) * 512 + Math.round(r * 20); let v = seen.get(key); if (v !== undefined) return v; let n = 0; const x = cell % W, y = (cell / W) | 0, q = r * r + 1e-6; for (const [a, b] of skyway(m, gate)) if ((a - x) ** 2 + (b - y) ** 2 <= q) n++; seen.set(key, (v = n / 3)); return v; }
 
-const hit = (raw: number, armor: number) => Math.max(raw * 0.25, raw - armor);
-/** Was nach der Rüstung übrig bleibt. Wer brennt, hat weniger davon. */
+const hit = (raw: number, armor: number) => raw * (1 - armor);
+/** Anteil, den die Rüstung schluckt. Wer brennt, hat weniger davon. */
 const armorOf = (k: UnitKind, f: Foe, melt = UNITS[k].race === 0 ? MELT : 0) => f.armor * (1 - UNITS[k].pierce) * (1 - melt);
 /** Schaden, den eine Figur an einer Gruppe macht, bis sie vorbei ist. `len` ist die Strecke in Reichweite, `grow` ihr Zuwachs. */
 function harm(k: UnitKind, lv: number, b: Aura, f: Foe, len: number, grow = 0): number {
@@ -164,7 +164,7 @@ function scout(s: Sim, gates: number[]): Foe[] {
   const out: Foe[] = [], load = s.load, split = s.map.town ? Math.max(1, s.open.length) / load : 1;
   AHEAD.forEach((weight, k) => { const wave = s.wave + k, w = WAVES[wave - 1]; if (!w) return; for (const g of w.groups) {
     const n = Math.max(1, Math.round((load > 1 ? LANE_SWARM(g.n) : g.n) / split)), every = (g.gap * g.n) / n, c = CREEPS[g.kind], share = Math.min(1, c.lives * n / 12) + 0.15;
-    for (const gate of gates) out.push({ gate, kind: g.kind, wave, n, every, gap: Math.max(0.12, every * c.speed), armor: c.armor ? c.armor + ARMOR_GROWTH * (wave - 1) : 0, need: n * s.creepHp(g.kind, wave) * (g.n / ((load > 1 ? LANE_SWARM(g.n) : g.n))), have: 0, weight: weight * share });
+    for (const gate of gates) out.push({ gate, kind: g.kind, wave, n, every, gap: Math.max(0.12, every * c.speed), armor: c.armor, need: n * s.creepHp(g.kind, wave) * (g.n / ((load > 1 ? LANE_SWARM(g.n) : g.n))), have: 0, weight: weight * share });
   } });
   return out;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, bridgeShut, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
-import { HIGH, GROWTH, KIND_CAP, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
+import { HIGH, GROWTH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
 import type { CreepKind } from '../shared/config.ts';
 import { W, H, MAPS, SHARED, TOWN, ends, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
@@ -89,9 +89,9 @@ test('Häuser helfen auch den Leuten der Mitspieler, gleiche Häuser zählen nur
   s.command(0, { k: 'build', cell: f(59), kind: 'lamp' }); assert.deepEqual(buff(), [0.6, 3, 0]); s.command(0, { k: 'up', cell: f(59) }); s.command(0, { k: 'up', cell: f(59) }); assert.deepEqual(buff(), [0.6, 2, 0]);
   s.command(1, { k: 'build', cell: f(71), kind: 'inn' }); assert.deepEqual(buff(), [0.6, 2, 3]); s.command(0, { k: 'sell', cell: f(59) }); s.command(0, { k: 'sell', cell: f(61) }); assert.deepEqual(buff(), [0, 0, 3]); assert.equal(buffsAt(f(60), decodeUnits(encode(s).un)).grow, 3);
 });
-test('Höchstens drei vom Gleichen pro Person', () => {
-  const s = crowd(2); s.players[1].race = s.players[0].race; for (const p of s.players) p.gold = 1e5; const kind = RACES[s.players[0].race].units[0]; for (let i = 0; i < KIND_CAP; i++) assert.equal(s.command(0, { k: 'build', cell: f(56 + i), kind }), '');
-  assert.equal(s.command(0, { k: 'build', cell: f(62), kind }), 'many'); assert.equal(s.command(1, { k: 'build', cell: f(62), kind }), ''); s.command(0, { k: 'sell', cell: f(56) }); assert.equal(s.command(0, { k: 'build', cell: f(63), kind }), '');
+test('Vom Gleichen darf man beliebig viele aufstellen, aber nur einen König', () => {
+  const s = crowd(1); s.players[0].gold = 1e5; const [, kind, , , , , king] = RACES[s.players[0].race].units; for (let i = 0; i < 5; i++) assert.equal(s.command(0, { k: 'build', cell: f(56 + i), kind }), '');
+  assert.equal(s.command(0, { k: 'build', cell: f(62), kind: king }), ''); assert.equal(s.command(0, { k: 'build', cell: f(63), kind: king }), 'king');
 });
 test('Gleiche Befehle ergeben die gleiche Partie', () => { const a = play(STYLES[1], 2, 1, 5), b = play(STYLES[1], 2, 1, 5); assert.deepEqual(a, b); });
 test('Jede Welle nennt bekannte Gegner', () => { assert.equal(WAVES.length, 15); assert.ok(Object.keys(UNITS).length === UNIT_KINDS.length); });
