@@ -44,19 +44,19 @@ function lane(c0: number, side: -1 | 1): Lane {
   const fields = [span(0, WIDE - 1, 0, p0 - 1), span(0, WIDE - 1, p1 + 1, LONG - 1)], pass = span(mid - 1, mid + 1, p0, p1);
   return { gate: { cell: at(c0 + mid, side < 0 ? 0 : H - 1), side, rect: span(0, WIDE - 1, 0, LONG - 1), fields, pass }, open: [...fields, pass], rock: [span(mid - 3, mid - 2, p0, p1), span(mid + 2, mid + 3, p0, p1)] };
 }
-/** Der Umriss eines Tals, Zeile für Zeile vom Tor weg: `4-12` ist offenes Land, `^5-7` ein Felsen zum Besetzen, alles andere Wildnis. */
+/** Der Umriss eines Tals, Zeile für Zeile vom Tor weg: `4-12` ist offenes Land, `^5-7` eine Anhöhe zum Besetzen, alles andere Wildnis. */
 interface Valley { wide: number; gate: number; fields: [r0: number, r1: number][]; pass: [r0: number, r1: number]; rows: string }
 /** Das Tal für eine Person. */
 const TAL: Valley = { wide: 17, gate: 8, fields: [[0, 9], [14, 23]], pass: [10, 13], rows: `
-  5-12 | 2-13 | 0-13 | 0-14 | 0-14 | 0-14 | 1-15 | 1-15 | 2-15 | 4-14
-  ^5-8 9-13 ^14-15 | ^9-9 10-12 ^13-13 | ^9-9 10-12 ^13-13 | ^6-8 9-13 ^14-16
-  6-15 | 4-16 | 3-16 | 2-16 | 1-16 | 1-16 | 0-15 | 0-15 | 0-15 | 0-14
+  5-12 | 2-13 | 0-13 | 0-14 | 0-14 | 0-14 | 1-15 | 1-15 | ^0-1 2-15 | ^1-3 4-14
+  ^2-8 9-13 ^14-15 | ^9-9 10-12 ^13-13 | ^9-9 10-12 ^13-13 | ^2-8 9-13 ^14-16
+  ^1-5 6-15 | ^0-3 4-16 | ^0-2 3-16 | 2-16 | 1-16 | 1-16 | 0-15 | 0-15 | 0-15 | 0-14
   1-6 ^7-10 | 2-4 ^5-10 | 2-4 ^5-9 | 2-6 ^7-10` };
 /** Das Tal je Person, wenn mehrere spielen. Jedes zweite ist gespiegelt, darum sind alle gleich lang. */
 const SEITENTAL: Valley = { wide: WIDE, gate: 6, fields: [[0, 8], [14, 22]], pass: [9, 13], rows: `
-  2-10 | 1-11 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 2-12
-  ^3-6 7-11 ^12-12 | ^7-7 8-10 ^11-11 | ^7-7 8-10 ^11-11 | ^3-6 7-11 ^12-12 | ^3-5 6-11 ^12-12
-  2-12 | 1-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 1-12` };
+  2-10 | 1-11 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | ^0-1 2-12
+  ^1-6 7-11 ^12-12 | ^7-7 8-10 ^11-11 | ^7-7 8-10 ^11-11 | ^1-6 7-11 ^12-12 | ^0-5 6-11 ^12-12
+  ^0-1 2-12 | 1-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 1-12` };
 /** Legt ein Tal ab Spalte c0 aus, auf Wunsch gespiegelt oder von rechts her. */
 function valley(v: Valley, c0: number, side: -1 | 1, flip = false): Lane {
   const C = (c: number) => c0 + (flip ? v.wide - 1 - c : c), R = (r: number) => (side < 0 ? r : H - 1 - r), span = (c1: number, c2: number, r1: number, r2: number): Rect => [Math.min(C(c1), C(c2)), Math.min(R(r1), R(r2)), Math.max(C(c1), C(c2)), Math.max(R(r1), R(r2))];

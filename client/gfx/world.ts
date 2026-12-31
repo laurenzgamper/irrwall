@@ -1,7 +1,7 @@
 // Die Landschaft: Hochebene mit Klippen, Fluss, Wald, Ruinen, Fackeln.
 import * as THREE from 'three';
 import * as P from './paint.ts';
-import { Kit, fine, boulder, conifer, broadleaf, portal, fountain, torch, ruin, stump, guardian, bridge, crystals, toadstool, reeds, mats, TEAM } from './models.ts';
+import { Kit, fine, boulder, conifer, broadleaf, portal, fountain, torch, ruin, stump, guardian, bridge, ladder, crystals, toadstool, reeds, mats, TEAM } from './models.ts';
 import { W, H, bend } from '../../shared/maps.ts';
 import * as T from './town.ts';
 import { terrain } from './terrain.ts';
@@ -25,7 +25,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Halbe Länge und Breite der Karte in Feldern, vom Rand der äussersten Felder aus. */
 export const extent = (m: GameMap) => { const [c0, r0, c1, r1] = m.rect; return { hx: (r1 - r0) / 2, hz: (c1 - c0) / 2 }; };
 /** So hoch liegt ein Felsvorsprung über dem Boden der Schlucht. */
-export const LEDGE = 0.6;
+export const LEDGE = 1;
 type Box = [x0: number, z0: number, x1: number, z1: number];
 const boxOf = ([c0, r0, c1, r1]: Rect): Box => [X(r0) - 0.5, Z(c0) - 0.5, X(r1) + 0.5, Z(c1) + 0.5];
 const away = (b: Box, x: number, z: number) => Math.hypot(Math.max(0, b[0] - x, x - b[2]), Math.max(0, b[1] - z, z - b[3]));
@@ -46,7 +46,7 @@ function relief(m: GameMap) {
   const brook = brooks.length ? finder(brooks.flat(), 3) : () => 99, plan = m.town ? city(hx, hz, doors.map(([side, z]) => ({ side, z })), brook, pads) : null;
   const passes = m.wild ? [] : m.gates.map(g => { const [, r0, , r1] = g.pass; return { x0: X(r0) - 0.5, x1: X(r1) + 0.5, z: Z(colOf(g.cell)), w: (g.rect[2] - g.rect[0]) / 2 + 0.5 }; });
   /** Felsvorsprung mit ausgebrochener Kante. */
-  const ledge = (h: number, d: number, x: number, z: number) => { if (d >= 0.75) return h; const e = Math.max(0, noise(x * 1.25 + 7, z * 1.25 + 60) * 0.42 + noise(x * 3.7, z * 3.7 + 9) * 0.16 - 0.17); return Math.max(h, LEDGE * (1 - smooth(0.02 + e, 0.24 + e * 1.35, d))); };
+  const ledge = (h: number, d: number, x: number, z: number) => { if (d >= 0.75) return h; const e = Math.max(0, noise(x * 1.25 + 7, z * 1.25 + 60) * 0.42 + noise(x * 3.7, z * 3.7 + 9) * 0.16 - 0.17) * 0.75; return Math.max(h, LEDGE * (1 - smooth(0.02 + e, 0.24 + e * 1.35, d))); };
   const wild = m.wild ? terrain(m, X(0), Z(0)) : null;
   /** Abstand zu allem, worauf jemand steht oder läuft. */
   const off = wild ? wild.off : (x: number, z: number) => { let d = 99; for (const b of land) d = Math.min(d, away(b, x, z)); for (const b of ledges) d = Math.min(d, away(b, x, z)); return d; };
@@ -124,7 +124,7 @@ export function makeWorld(map: GameMap): World {
   const pos = geo.attributes.position, pave = new Float32Array(pos.count), tint = new Float32Array(pos.count * 3), kind = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), h = height(x, z), e = 0.22, s = Math.hypot(height(x + e, z) - height(x - e, z), height(x, z + e) - height(x, z - e)) / (2 * e); pos.setY(i, h); if (plan) { const d = plan.road(x, z); pave[i] = Math.abs(x) < hx + 1.2 && z > -hz - 1 ? 0 : 1 - smooth(0.55, 0.95, d); } kind[i] = smooth(0.55, 1.15, s) + smooth(-0.25, -0.7, h) * 0.75; const n = fbm(x * 0.5, z * 0.5), k = 0.8 + n * 0.45; tint.set([k * (0.9 + n * 0.25), k, k * (0.95 - n * 0.2)], i * 3); }
   geo.computeVertexNormals(); geo.setAttribute('color', new THREE.BufferAttribute(tint, 3)); geo.setAttribute('aRock', new THREE.BufferAttribute(kind, 1)); geo.setAttribute('aPave', new THREE.BufferAttribute(pave, 1));
-  const cw = hx * 2 + 4, ch = hz * 2 + 4, res = area > 14 ? 32 : area > 3 ? 46 : 64, to = (b: Box) => [(b[0] + cw / 2) * res, (b[1] + ch / 2) * res, (b[2] + cw / 2) * res, (b[3] + ch / 2) * res], turf = P.turf(Math.round(cw * res), Math.round(ch * res), res, grassT.image as HTMLCanvasElement, { field: fields.map(to), pass: passes.map(p => to([p.x0, p.z - 1.5, p.x1, p.z + 1.5])), ledge: ledges.map(to), bog: map.bogs.map(boxOf).map(to), isle: [(wx + cw / 2) * res, (wz + ch / 2) * res, (ISLE + 0.12) * res, (MOAT - 0.06) * res], roads: town ? map.gates.map(q => { const x0 = X(rowOf(q.cell)), z0 = Z(colOf(q.cell)), e = q.side * (hx - 22.5), e2 = wx + q.side * (MOAT + 0.7); return ([[x0 + q.side, z0], [q.side * (hx - 11), z0], [e, z0], [(e + e2) / 2 + q.side * 2, z0 * 0.62], [(e + e2) / 2 - q.side * 1.5, z0 * 0.2], [e2, 0], [wx + q.side * MOAT, 0]] as const).map(([x, z]) => [(x + cw / 2) * res, (z + ch / 2) * res]); }) : [] });
+  const cw = hx * 2 + 4, ch = hz * 2 + 4, res = area > 14 ? 32 : area > 3 ? 46 : 64, to = (b: Box) => [(b[0] + cw / 2) * res, (b[1] + ch / 2) * res, (b[2] + cw / 2) * res, (b[3] + ch / 2) * res], turf = P.turf(Math.round(cw * res), Math.round(ch * res), res, grassT.image as HTMLCanvasElement, { field: (wild ? [...fields, ...ledges] : fields).map(to), hill: wild ? ledges.map(to) : [], pass: passes.map(p => to([p.x0, p.z - 1.5, p.x1, p.z + 1.5])), ledge: wild ? [] : ledges.map(to), bog: map.bogs.map(boxOf).map(to), isle: [(wx + cw / 2) * res, (wz + ch / 2) * res, (ISLE + 0.12) * res, (MOAT - 0.06) * res], roads: town ? map.gates.map(q => { const x0 = X(rowOf(q.cell)), z0 = Z(colOf(q.cell)), e = q.side * (hx - 22.5), e2 = wx + q.side * (MOAT + 0.7); return ([[x0 + q.side, z0], [q.side * (hx - 11), z0], [e, z0], [(e + e2) / 2 + q.side * 2, z0 * 0.62], [(e + e2) / 2 - q.side * 1.5, z0 * 0.2], [e2, 0], [wx + q.side * MOAT, 0]] as const).map(([x, z]) => [(x + cw / 2) * res, (z + ch / 2) * res]); }) : [] });
   const ground = new THREE.MeshStandardMaterial({ map: grassT, vertexColors: true, roughness: 0.95 });
   ground.onBeforeCompile = s => {
     s.uniforms.saum = { value: new THREE.Vector2(38 + ox + far, 20 + oz + far / 2 + south / 2) }; s.uniforms.dunst = { value: new THREE.Color(SKY) }; s.uniforms.rockMap = { value: rockT }; s.uniforms.turfMap = { value: turf }; s.uniforms.turfS = { value: new THREE.Vector2(cw, ch) };
@@ -172,6 +172,8 @@ export function makeWorld(map: GameMap): World {
   for (const b of map.bridges.map(boxOf)) put(bridge(b[2] - b[0] + 1.3, 2.9), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1, 0, 0.02);
   // Am Rand der Felder: Riesenpilze, Baumstümpfe, Säulenreste
   for (let i = 0, n = 0; !town && i < 600 && n < 9 + area * 4; i++) { const x = (r() - 0.5) * (hx * 2 + 3), z = (r() - 0.5) * (hz * 2 + 3), d = off(x, z); if (d < 0.75 || d > 1.7 || (town && (brook(x, z) < 1.5 || ridges.some(b => away(b, x, z) < 0.1) || pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.4))) || doors.some(([q, gz]) => x * q > hx - 1 && Math.abs(z - gz) < 3) || Math.hypot(x - wx, z - wz) < MOAT + 1.5 || z > hz + 0.6 || (!!wild && brook(x, z) < 1.9) || passes.some(p => x > p.x0 - 1 && x < p.x1 + 1 && z > p.z && z < p.z + p.w)) continue; n++; const v = r(); put(v < 0.55 ? toadstool(i, [0xe8402e, 0xff9a3a, 0x9a5cf0, 0x3ac8b0][(r() * 4) | 0]) : v < 0.78 ? stump() : ruin(0.6 + r(), i), x, z, 0.75 + r() * 0.6, r() * 6); }
+  // An jeder Anhöhe lehnt eine Leiter, damit man sieht: Hier kann jemand hinauf
+  if (wild) for (const [c, r] of steps(map)) put(ladder(LEDGE), X(r), Z(c) + 0.66, 1, ((c * 7 + r) % 5 - 2) * 0.05, 0);
   flowing(map, { put, hx, hz, wx, wz, brooks, g }, off);
   const mitte = map.gates.length > 2, gates = map.gates.map(q => ({ p: new THREE.Vector3(X(rowOf(q.cell)) + q.side * 1.55, 0, Z(colOf(q.cell))), side: q.side as number })); const tick = town ? coarse(() => settle(map, { put, height, hx, hz, wx, wz, ISLE, pads, brooks, ridges, g, plan: plan!, passes })) : null; if (!town) put(fountain(), wx, wz, 1.3, 0, 0); void mitte;
   const swirl = new THREE.ShaderMaterial({ uniforms: { t: uTime }, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float t; varying vec2 u; void main(){ float r=length(u),a=atan(u.y,u.x); float s=sin(a*4.+r*11.-t*3.2)*.5+.5; float s2=sin(a*7.-r*17.+t*4.7)*.5+.5; vec3 c=mix(vec3(.16,.0,.3),vec3(1.5,.18,1.05),s*(1.-r*.55)); c+=pow(s2,5.)*vec3(.9,.5,1.3)*(1.-r); c+=exp(-r*5.)*vec3(1.8,1.2,1.9); gl_FragColor=vec4(c,smoothstep(1.,.86,r)); }' }), fires: THREE.Vector3[] = [], swirls: THREE.Object3D[] = [];
@@ -192,6 +194,13 @@ export function makeWorld(map: GameMap): World {
 }
 
 interface Ground { put: (o: THREE.Object3D, x: number, z: number, s?: number, ry?: number, y?: number) => THREE.Object3D; height: (x: number, z: number) => number; hx: number; hz: number; wx: number; wz: number; ISLE: number; pads: Spot[]; plan: City; passes: { x0: number; x1: number; z: number; w: number }[]; brooks: (readonly [number, number])[][]; ridges: Box[]; g: THREE.Group }
+/** Je Anhöhe das Feld, an dessen vorderer Kante offener Boden liegt, möglichst in der Mitte. */
+function steps(m: GameMap): [col: number, row: number][] {
+  const seen = new Set<number>(), out: [number, number][] = [];
+  for (let i = 0; i < W * H; i++) { if (!m.high[i] || seen.has(i)) continue; const hill = [i]; seen.add(i); for (const c of hill) for (const q of [c - 1, c + 1, c - W, c + W]) if (m.high[q] && !seen.has(q)) { seen.add(q); hill.push(q); }
+    const foot = hill.filter(c => c % W < W - 1 && !m.base[c + 1] && !m.mud[c + 1]).sort((a, b) => a - b); if (hill.length > 3 && foot.length) { const c = foot[foot.length >> 1]; out.push([colOf(c), rowOf(c)]); } }
+  return out;
+}
 /** Bäche: ein Band, das auf offenem Land als flache Furt über den Boden läuft und draussen tiefer liegt. Vor der Karte fällt es bis zum Fluss ab. */
 function flowing(m: GameMap, { put, hx, hz, wx, wz, brooks, g }: Pick<Ground, 'put' | 'hx' | 'hz' | 'wx' | 'wz' | 'brooks' | 'g'>, dry: (x: number, z: number) => number) {
   const r = P.rnd(61);

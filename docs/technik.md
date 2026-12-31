@@ -86,6 +86,8 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 `creeps.ts` baut die Gegner aus Gelenken. `walk` setzt die Füsse: Am Boden bleibt ein Fuss an seinem Ort, in der Luft schwingt er nach vorn. Knie und Hüfte rechnen sich daraus aus. `pace` bestimmt, wie viel Weg ein Schritt braucht, sonst rutschen die Füsse. Kopf, Schwanz, Ohren und Mütze folgen etwas später.
 
+`blows.ts` legt fest, wie ein Gegner auf welchen Turm reagiert: gestaucht (`stoss`), zappelnd (`feuer`), festgehalten (`dorn`), steif (`kalt`), hochgeworfen (`stampf`) oder gekrümmt (`seele`). `flinch` in `creeps.ts` rechnet daraus die Haltung, `walk` legt sie über den Gang und gibt zurück, wie hoch es ihn vom Boden hebt. Der Server weiss davon nichts: Die Reaktion startet mit dem Einschlag des Schusses auf dem Bildschirm. Schwächere Treffer unterbrechen keine stärkeren, sonst würde ein Gegner im Dauerfeuer nur noch zucken.
+
 `playback.ts` spielt die Spielstände ab. Massgebend ist der Rechenschritt im Stand (`t`), nie die Ankunftszeit: Der Browser verschiebt Timer, und das Netz stockt. Das Bild liegt so weit zurück, wie zuletzt höchstens zwischen zwei Ständen verging, darum hat es fast immer einen nächsten Stand, auf den es zulaufen kann. Das Feld `cf` nennt die Orte der Gegner auf rund ein Hundertstel Feld genau. Gröber gerundet ruckeln sie, weil ein Schritt kaum länger ist als die Rundung. Im Raum des Artefakts fällt `cf` weg, sobald es nicht mehr in die 4 KB passt.
 
 ## Stimmen
@@ -120,7 +122,7 @@ Fehlt einer der Schritte 1, 2, 4 oder 5, meldet das `npm run check`.
 
 ## Schauraum für die Gegner
 
-`npm run creeps` baut nach `dist/creeps` eine eigene Seite mit allen 15 Wellen: jede Art einzeln, mit Laufen, Treffer und Tod, oder die ganze Welle im echten Abstand. Modelle, Gang und Tod kommen aus `client/gfx/creeps.ts` und `client/scene.ts`, darum zeigt die Seite immer den Stand des Spiels. Sie wird als Artefakt veröffentlicht und geht nicht mit dem Spiel online. Dort stehen auch die Entwürfe für neue Gegner neben den heutigen: je Art eine Datei, alle aufgelistet in `client/gfx/entwurf.ts`. Ins Spiel kommen sie erst nach einer Zusage.
+`npm run creeps` baut nach `dist/creeps` eine eigene Seite mit allen 15 Wellen: jede Art einzeln, mit Laufen, den sechs Reaktionen auf Treffer und Tod, oder die ganze Welle im echten Abstand. Modelle, Gang und Tod kommen aus `client/gfx/creeps.ts` und `client/scene.ts`, darum zeigt die Seite immer den Stand des Spiels. Sie wird als Artefakt veröffentlicht und geht nicht mit dem Spiel online. Dort stehen auch die Entwürfe für neue Gegner neben den heutigen: je Art eine Datei, alle aufgelistet in `client/gfx/entwurf.ts`. Ins Spiel kommen sie erst nach einer Zusage.
 
 ## Vor jedem Merge
 

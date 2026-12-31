@@ -71,5 +71,5 @@ export function because(a: Advice, at: Scene): string {
   if (w.reason === 'armor') return `${foe}, und die tragen Rüstung. ${art(a.kind) === 'die' ? 'Bei der' : 'Beim'} ${d.name} zählt die ${d.pierce >= 1 ? 'gar nicht' : d.pierce === 0.5 ? 'nur halb' : `nur zu ${percent(1 - d.pierce)}`}.`;
   if (w.reason === 'boss') return `${foe}. ${many ? 'Jeder davon' : 'Der'} hält so viel aus wie ${Math.round(CREEPS[w.foe].hp / CREEPS.kobold.hp)} Kobolde.`;
   if (w.reason === 'swarm') return `${foe}. ${sweep(a.kind)}`;
-  return `${foe}. ${n === 0 ? 'Noch hält sie niemand auf.' : w.short ? 'Dafür sind deine Leute noch zu schwach.' : ''} ${w.spot === 'high' ? `Auf dem Felsen trifft ${it} weiter und macht ${percent(HIGH.dmg)} mehr Schaden.` : w.spot === 'wall' ? `Auf der Palisade verändert ${it} den Weg nicht.` : `Vom markierten Feld aus deckt ${it} ${w.reach} Felder Weg ab.`}`.replace('  ', ' ');
+  return `${foe}. ${n === 0 ? 'Noch hält sie niemand auf.' : w.short ? 'Dafür sind deine Leute noch zu schwach.' : ''} ${w.spot === 'high' ? `Auf der Anhöhe trifft ${it} weiter und macht ${percent(HIGH.dmg)} mehr Schaden.` : w.spot === 'wall' ? `Auf der Palisade verändert ${it} den Weg nicht.` : `Vom markierten Feld aus deckt ${it} ${w.reach} Felder Weg ab.`}`.replace('  ', ' ');
 }
