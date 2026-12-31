@@ -12,8 +12,8 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 | Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | zuckt, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
-| Augen | Iris wie Glut mit senkrechtem Schlitz, das Weisse gelblich, strenge Lider | gross, rund und feucht wie bei Tieren, wenig Weiss, jede Figur in eigener Farbe | klares Gletscherblau mit kleiner Pupille, blasses Weiss, schwere Lider | noch offen |
-| Angriff | knallt: Funken, Feuer, Druckwelle | keimt und springt: Blüten, Wurzeln, Laub, Erde | geht gerade durch alle hindurch: Eis, Reif, Nordlicht | noch offen |
+| Augen | Iris wie Glut mit senkrechtem Schlitz, das Weisse gelblich, strenge Lider | gross, rund und feucht wie bei Tieren, wenig Weiss, jede Figur in eigener Farbe | klares Gletscherblau mit kleiner Pupille, blasses Weiss, schwere Lider | giftgrüne Iris in dunklem Augapfel, tief in der Höhle, fast ohne Weiss |
+| Angriff | knallt: Funken, Feuer, Druckwelle | keimt und springt: Blüten, Wurzeln, Laub, Erde | geht gerade durch alle hindurch: Eis, Reif, Nordlicht | greift aus der Erde: Hände, Fäden, Abgrund, dann fliegt die Seele zum Turm zurück |
 | Spielweise | Kettenbrand | Wachstum und Ernte | Einfrieren | Skelette |
 | Nur hier | Flammenrohr | Kürbisschleuder | Mammutreiter | Beinhaus |
 
@@ -23,7 +23,7 @@ Die Formensprache steckt in den Grundkörpern `ball`, `cyl`, `cone`, `box` und `
 
 ## Ränge
 
-Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Bei Glutklan, Dornhain und Firnvolk stehen die Grössen dafür in `SNUG` (`folk.ts`), der Schattenhof folgt. Beim Mammut ragen nur die Stosszähne über den Rand. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
+Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stufe 3 rund 1,4 Felder breit. Grösser darf niemand werden, sonst verdeckt er die Nachbarn. In Ruhe bleibt jede Figur samt Waffe in ihrem Feld, nur der König ragt darüber hinaus. Die Grössen dafür stehen in `SNUG` (`folk.ts`). Beim Mammut ragen nur die Stosszähne über den Rand. Ob es passt, zeigt «Volles Feld» im Schauraum (`schau.html`). Den Ausbau sieht man darum am Sockel: Stufe 2 trägt einen silbernen Ring, Sterne und ein Fähnchen, Stufe 3 einen leuchtenden goldenen Ring mit Steinen und Zacken.
 
 | Rang | Aufgabe | Effekte |
 | --- | --- | --- |
@@ -116,7 +116,32 @@ Wer im Firnvolk angreift, trifft alle auf einer geraden Linie. Nichts hüpft, ni
 | Nordlichtschamanin | ein Vorhang aus Nordlicht rollt sich auf einer Linie aus | Himmelslanze |
 | Eiskönig | stösst die Lanze auf, ein Eisgrat schiesst quer durchs Feld | Weisser Sturm |
 
-Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden, beim Firnvolk Eisnadeln, Zapfen und Schnee. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
+| Schattenhof | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
+| --- | --- | --- | --- | --- |
+| Totengräber | dürr, höflich, unheimlich | eingefallene Wangen, lange Nase, ein Auge ist blind | schiefer Zylinder, neben ihm ein frisches Grab | Kerzen auf dem Hut, Hände aus dem Grab |
+| Seelenjägerin | eine Fledermaus, lautlos | grosse Ohren mit Rippen, Blatt auf der Nase, zwei Reisszähne | Sense, am Gürtel gefangene Seelen | Flügel: zu wie ein Umhang, halb offen, weit offen |
+| Knochenritter | aus vielen Toten zusammengesetzt | in einer Augenhöhle ein Auge, in der anderen eine violette Flamme | schlägt mit dem eigenen Grabstein zu | Risse und Kerzen am Stein |
+| Beinhaus | eine schiefe Gruft und ihre Küsterin, eine alte Ratte | die Ratte hat gelbe Nagezähne, im Dunkel der Tür sitzen zwei Augen | Wände aus Schädeln und Knochen | Kerzen am Sims, Türmchen mit Glocke |
+| Leerenweberin | halb Frau, halb Spinne | blass und glatt, acht Augen | hinter ihr ein Netz mit Kokons | Netz und Kokons |
+| Schattenkönig | seit tausend Jahren tot und immer noch eitel | Haut spannt über dem Schädel, gebleckte Zähne | in der Brust dreht sich ein Schwarzes Loch | Krone aus Fingern, Geisterhände |
+| Seelenaltar | ein Altar zwischen den Rippen eines Riesen | davor ein kahler Geier mit Weihrauchfass | Kerzen, Wachs, aufsteigende Seelen | Seelen und Kerzen |
+
+Beim Schattenhof ist alles tot, aber niemand gibt es zu. Haut ist fahl, Knochen ist gelblich, Stoff ist zerfetzt. Giftgrün gehört den Seelen und Augen, Violett der Magie.
+
+Wer im Schattenhof angreift, schickt nichts zum Gegner. Es greift aus der Erde oder zieht sich um ihn zusammen, ohne Explosion und ohne Druckwelle. Danach fliegt eine Seele aus dem Getroffenen zum Turm zurück (`reap` in `fx.ts`).
+
+| Schattenhof | Angriff | Spezialattacke |
+| --- | --- | --- |
+| Totengräber | unter dem Gegner geht ein Grab auf, Hände greifen nach ihm | |
+| Seelenjägerin | lautlose Sicheln aus Licht schneiden durch ihn | |
+| Knochenritter | rammt den Grabstein in den Boden, eine Knochenhand schliesst sich | Totenhand |
+| Beinhaus | die Ratte läutet, die Tür geht auf, ein Skelett klettert heraus | |
+| Leerenweberin | Fäden wickeln ihn in einen Kokon, acht Augen gehen über ihm auf | Seelensense |
+| Schattenkönig | der Boden wird zum Abgrund, Geisterhände ziehen mehrere Seelen heraus | Schwarzes Loch |
+
+Kein Tier kommt in zwei Völkern als Turm vor. Die Sternschützin ist eine Eule, darum ist die Seelenjägerin eine Fledermaus.
+
+Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden, beim Firnvolk Eisnadeln, Zapfen und Schnee, beim Schattenhof Kerzen, Hände und Seelen. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
 Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, höchstens sechs Wörter lang. Geräte brauchen immer eine Mannschaft, die etwas tut, während sie wartet. Bauern dürfen klagen, Könige nicht.
 
