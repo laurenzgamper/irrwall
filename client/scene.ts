@@ -11,7 +11,7 @@ import type { GameMap } from '../shared/maps.ts';
 import type { UnitKind, FolkKind } from '../shared/config.ts';
 import { decodeCreeps, decodeShots, decodeCasts, decodeMinions, decodeUnits, decodeWalls, flow, pathCells, bridgeShut, unitRange, helpRange, hops, beyond, buffsAt, colOf, rowOf, isBoss } from '../shared/sim.ts';
 import type { CreepView, MinionView, Snapshot, UnitView } from '../shared/sim.ts';
-import { log, laneFlag, fine, TEAM } from './gfx/models.ts';
+import { log, mark, laneFlag, fine, TEAM } from './gfx/models.ts';
 import type { Fine } from './gfx/models.ts';
 import { creep, walk, pace } from './gfx/creeps.ts';
 import type { Blow, CreepModel } from './gfx/creeps.ts';
@@ -212,18 +212,18 @@ export class Board {
   /** Sichtbarer Ausschnitt in Zeilen und Spalten: links oben, rechts unten. */
   frameOn() { const h = this.el.clientHeight || innerHeight, w = this.el.clientWidth || innerWidth, u = this.unit(), a0 = (w / 2) * u, b0 = ((h - this.insets.top - this.insets.bottom) / 2) * u * 1.28, r = -X(0), c = -Z(0); let a = a0, b = b0; if (this.turned) [a, b] = [b0, a0]; return [this.view.x - a + r, this.view.z - b + c, this.view.x + a + r, this.view.z + b + c]; }
   look(x: number, z: number) { this.zoomTo = 0; this.vel = [0, 0]; this.goal = { x, z, zoom: Math.max(this.view.zoom, 1.5) }; }
-  /** Übersetzt alle Effekte im Voraus, sonst ruckelt die erste Spezialattacke. */
-  async warm() { const g = this.fx.samples(); g.add(new THREE.Mesh(this.iceG, this.iceM), new THREE.Mesh(this.pad.geometry, energyMat(1))); g.position.y = -60; this.scene.add(g); g.updateMatrixWorld(true); this.compile(); this.scene.remove(g); await this.ripe(); }
+  /** Übersetzt alles im Voraus, sonst ruckeln das erste Bild und die erste Spezialattacke. Die Sammelnetze kennen ihre Programme erst mit einer Figur, darum liegt eine winzige tief unter dem Boden. */
+  async warm() { const dot = mark(); dot.position.y = -60; this.scene.add(dot); this.crowd.add(dot); const g = this.fx.samples(); g.add(new THREE.Mesh(this.iceG, this.iceM), new THREE.Mesh(this.pad.geometry, energyMat(1))); g.position.y = -60; this.scene.add(g); g.updateMatrixWorld(true); this.compile(); this.scene.remove(g); await this.ripe(3000); }
   /** Übersetzt für dasselbe Ziel, in das auch das Bild entsteht. Sonst entstehen Programme, die niemand braucht. */
   private compile() { const R = this.renderer, t = R.getRenderTarget(); R.setRenderTarget(this.composer.renderTarget1); try { R.compile(this.scene, this.cam); if (this.q.bloom) R.compile(this.glare, this.cam); } catch { /* dann eben beim ersten Einsatz */ } finally { R.setRenderTarget(t); } }
-  /** Wartet, bis die Grafikkarte alle Programme fertig hat, höchstens acht Sekunden, und nimmt sie verteilt über mehrere Bilder in Betrieb. */
-  private async ripe() {
-    const end = performance.now() + 8000, nap = (ms: number) => new Promise(ok => setTimeout(ok, ms)); let t = performance.now();
+  /** Wartet, bis die Grafikkarte alle Programme fertig hat, höchstens `most` Millisekunden, und nimmt sie verteilt über mehrere Bilder in Betrieb. */
+  private async ripe(most = 8000) {
+    const end = performance.now() + most, nap = (ms: number) => new Promise(ok => setTimeout(ok, ms)); let t = performance.now();
     for (const p of [...this.renderer.info.programs ?? []] as unknown as { isReady(): boolean; getUniforms(): unknown }[]) { const gone = () => !(this.renderer.info.programs as unknown[]).includes(p); while (!gone() && !p.isReady() && performance.now() < end) await nap(50); if (performance.now() > end) return; if (gone()) continue; p.getUniforms(); if (performance.now() - t > 4) { await nap(20); t = performance.now(); } }
   }
   /** Schaltet die Lichter einer Stufe. Eine andere Zahl von Lichtern verlangt neue Programme. */
   private lamps(q: Level) { this.lights.sun.castShadow = q.shadow > 0; this.lightPool.forEach((l, i) => (l.visible = i < q.lights)); this.kingLights.forEach((l, i) => (l.visible = i < Math.min(2, q.lights))); this.lights.fires.forEach(l => (l.visible = q.lights > 0)); }
-  /** Stellt eine höhere Stufe ein, sobald ihre Programme im Hintergrund übersetzt sind. So stockt das Bild nicht. `still` sagt, ob sie dann noch gewünscht ist. */
+  /** Stellt eine andere Stufe ein, sobald ihre Programme im Hintergrund übersetzt sind. So stockt das Bild nicht. `still` sagt, ob sie dann noch gewünscht ist. */
   async raise(q: Level, still: () => boolean) { const old = this.q; this.q = q; this.lamps(q); this.compile(); this.q = old; this.lamps(old); await this.ripe(); if (still()) this.quality(q); }
   /** Stellt Auflösung, Schatten, Leuchten und Teilchenmenge ein. */
   quality(q: Level) {
