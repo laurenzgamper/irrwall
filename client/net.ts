@@ -106,7 +106,7 @@ export async function room(api: RoomApi, name: string, code: string, create: boo
     seen = true; clearTimeout(lost); lost = undefined;
     const ack = me && (h.presence.k as Record<string, [number, number]> | undefined)?.[me.peer];
     if (ack) { s.slot = ack[0]; const left = open.filter(o => o[0] > ack[1]); if (left.length !== open.length) { open = left; push(); } }
-    const part = h.presence.s as Partial<Snapshot> | undefined; if (!part) return; const snap = (last = { ...last, ...part } as Snapshot); if (snap.ph !== 'won' && snap.ph !== 'lost') delete snap.st;
+    const part = h.presence.s as Partial<Snapshot> | undefined; if (!part) return; const snap = (last = { ...last, ...part, cf: part.cr === undefined ? last?.cf : part.cf, ct: part.cr === undefined ? last?.ct ?? last?.t : part.t } as Snapshot); if (snap.ph !== 'won' && snap.ph !== 'lost') delete snap.st;
     if (s.slot < 0 && snap.p.length >= MAX_PLAYERS && ++full > 25) return s.onStatus('Dieser Raum ist voll.', true);
     if (s.slot >= 0) s.onSnap(snap);
   }, () => s.onStatus('Der Raum ist nicht mehr erreichbar.', true));

@@ -4,6 +4,7 @@ import * as P from './paint.ts';
 import { Kit, fine, boulder, conifer, broadleaf, portal, fountain, torch, ruin, stump, guardian, bridge, crystals, toadstool, reeds, mats, TEAM } from './models.ts';
 import { W, H, bend } from '../../shared/maps.ts';
 import * as T from './town.ts';
+import { terrain } from './terrain.ts';
 import { city, finder } from './city.ts';
 import type { City, Spot } from './city.ts';
 import type { GameMap, Rect } from '../../shared/maps.ts';
@@ -41,28 +42,39 @@ function places(m: GameMap): Spot[] {
 function relief(m: GameMap) {
   const { hx, hz } = extent(m), doors = m.gates.map(g => [g.side as number, Z(colOf(g.cell))]), land = m.rects.map(boxOf), ledges = m.ledges.map(boxOf), ridges = m.ridge.map(boxOf), wx = X(m.well[1]), wz = Z(m.well[0]), ISLE = m.isle, MOAT = m.moat, fall = wx + MOAT + 3 > hx;
   // Bäche als dichte Punktfolge, dazu ebene Plätze für die Häuser rund um die Tore
-  const brooks = (m.town?.streams ?? []).map(l => bend(l, 9).map(([c, r]) => [X(r), Z(c)] as const)), pads = m.town ? places(m) : [];
+  const brooks = m.streams.map(l => bend(l, 9).map(([c, r]) => [X(r), Z(c)] as const)), pads = m.town ? places(m) : [];
   const brook = brooks.length ? finder(brooks.flat(), 3) : () => 99, plan = m.town ? city(hx, hz, doors.map(([side, z]) => ({ side, z })), brook, pads) : null;
-  const passes = m.gates.map(g => { const [, r0, , r1] = g.pass; return { x0: X(r0) - 0.5, x1: X(r1) + 0.5, z: Z(colOf(g.cell)), w: (g.rect[2] - g.rect[0]) / 2 + 0.5 }; });
+  const passes = m.wild ? [] : m.gates.map(g => { const [, r0, , r1] = g.pass; return { x0: X(r0) - 0.5, x1: X(r1) + 0.5, z: Z(colOf(g.cell)), w: (g.rect[2] - g.rect[0]) / 2 + 0.5 }; });
+  /** Felsvorsprung mit ausgebrochener Kante. */
+  const ledge = (h: number, d: number, x: number, z: number) => { if (d >= 0.75) return h; const e = Math.max(0, noise(x * 1.25 + 7, z * 1.25 + 60) * 0.42 + noise(x * 3.7, z * 3.7 + 9) * 0.16 - 0.17); return Math.max(h, LEDGE * (1 - smooth(0.02 + e, 0.24 + e * 1.35, d))); };
+  const wild = m.wild ? terrain(m, X(0), Z(0)) : null;
   /** Abstand zu allem, worauf jemand steht oder läuft. */
-  const off = (x: number, z: number) => { let d = 99; for (const b of land) d = Math.min(d, away(b, x, z)); for (const b of ledges) d = Math.min(d, away(b, x, z)); return d; };
+  const off = wild ? wild.off : (x: number, z: number) => { let d = 99; for (const b of land) d = Math.min(d, away(b, x, z)); for (const b of ledges) d = Math.min(d, away(b, x, z)); return d; };
+  /** Wie felsig eine Gegend ist: 0 sanfter Waldboden, 1 Felswand. */
+  const crag = (x: number, z: number) => smooth(0.4, 0.6, fbm(x * 0.13 + 31, z * 0.13 + 17) + (wild!.rock(x, z) < 1.6 ? 0.25 : 0));
+  /** Das Tal: Hügel, Felswände und Böschungen, die direkt am Rand des offenen Landes beginnen. Vorne bleiben sie so niedrig, dass sie niemanden verdecken. */
+  const hills = (x: number, z: number, d: number, n: number) => {
+    const e = d + (noise(x * 1.1 + 12, z * 1.1) - 0.5) * 0.5, k = crag(x, z), rise = smooth(0.12, 0.95, e) * (0.3 + n * 0.35 + k * (0.75 + n * 0.8)) + smooth(1.5, 2.6, e) * (0.35 + k * 0.9) + smooth(3, 4.4, e) * (0.4 + k * 0.6);
+    return Math.min(rise, 0.22 + 0.7 * wild!.behind(x, z));
+  };
   const height = (x: number, z: number) => {
-    const n = fbm(x * 0.32 + 9, z * 0.32 + 5), dx = Math.max(0, Math.abs(x) - hx - 1.1), back = Math.max(0, -z - hz - 0.9), front = Math.max(0, z - hz - 0.95), wob = (n - 0.5) * 1.1, near = off(x, z);
+    const n = fbm(x * 0.32 + 9, z * 0.32 + 5), dx = Math.max(0, Math.abs(x) - hx - 1.1), back = Math.max(0, -z - hz - 0.9), wob = (n - 0.5) * 1.1, near = off(x, z), front = Math.max(0, z - hz - 0.95 + (wild ? (noise(x * 0.24 + 70, 3.5) * 2.7 - 0.7) * smooth(0.4, 1.8, near) : 0));
     let gate = 0; for (const [side, gz] of doors) if (x * side > 0) gate = Math.max(gate, 1 - smooth(1.4, 2.6, Math.abs(z - gz)));
     let h = 0;
     if (plan) { h += smooth(0.2, 1.2, Math.max(dx, back) + wob * 0.3) * (0.26 + n * 0.1) * (1 - gate * (1 - smooth(1, 3, dx))) + plan.rise(x, z) * (1 + (n - 0.5) * 0.35); if (Math.abs(z - plan.rail) < 2.4) h += (0.2 - h) * (1 - smooth(1.5, 2.4, Math.abs(z - plan.rail))); }
+    else if (wild) { const d = Math.max(near, dx + 0.3, back); h += hills(x, z, d, n) * (1 - gate * (1 - smooth(3, 5, dx))) * (1 - smooth(0.1, 1.2, front)) + smooth(2.6, 3.6, back + wob) * 1.1 + smooth(5.4, 6.6, back + wob) * 1.5 + smooth(4, 5.4, dx + wob) * 1.1 * (1 - smooth(-1, 3, front)); }
     else {
     h += smooth(0.1, 0.75, back + wob * 0.55) * (1.5 + n * 0.9) + smooth(2.6, 3.4, back + wob) * 1.5 + smooth(5.4, 6.4, back + wob) * 1.6;
     h += smooth(0.3, 1.0, dx + wob * 0.6) * (0.95 + n * 0.7) * (1 - gate) * (1 - smooth(0.2, 1.6, front)) + smooth(4, 5.2, dx + wob) * 1.3 * (1 - smooth(-1, 3, front));
     }
     h -= smooth(0.15, 1.0, front + wob * 0.5) * 1.25 * (1 - smooth(4.4, 6.2, front + wob * 1.6)); h += smooth(5.6, 7, front + wob) * 0.6;
-    if (!dx && !back && !front && near > 0.05) {
+    if (!wild && !dx && !back && !front && near > 0.05) {
       let rid = 9, gorge = 0, north = 0; for (const b of ridges) rid = Math.min(rid, away(b, x, z)); if (!m.town) for (const p of passes) if (Math.abs(z - p.z) < p.w + 0.6) { const k = smooth(0, 0.8, Math.min(x - p.x0, p.x1 - x) + 0.35 + (noise(x * 0.9 + 12, z * 0.9) - 0.55) * 1.6); if (k > gorge) { gorge = k; north = z < p.z ? 1 : 0; } }
       const open = m.town ? smooth(0.1, 0.7, near) * 0.22 : rid < 0.1 ? smooth(0.12, 0.8, near + wob * 0.35) * (0.62 + n * 0.8) : smooth(0.5, 1.4, near + wob * 0.5) * (0.8 + n * 0.8);
       h = Math.max(open, gorge * smooth(0.05, 0.95, near + wob * 1.1 + (noise(x * 2.6, z * 2.6 + 33) - 0.5) * 0.4) * (north ? 2.1 + n * 1.7 : 0.85 + n * 1.3));           // hinten hohe Wände, vorne niedrige, damit sie nichts verdecken
     }
     if (near < 0.95) h *= smooth(0.05 + noise(x * 1.7 + 40, z * 1.7) * 0.5, 0.95, near + 0.1);                    // wo gebaut wird, ist der Boden ganz flach, sonst ragt er durch den Pfad
-    for (const b of ledges) { const d = away(b, x, z); if (d < 0.75) { const e = Math.max(0, noise(x * 1.25 + 7, z * 1.25 + 60) * 0.42 + noise(x * 3.7, z * 3.7 + 9) * 0.16 - 0.17); h = Math.max(h, LEDGE * (1 - smooth(0.02 + e, 0.24 + e * 1.35, d))); } }
+    if (wild) h = ledge(h, wild.rock(x, z), x, z); else for (const b of ledges) h = ledge(h, away(b, x, z), x, z);
     for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 1.6) h += (p.h - h) * (1 - smooth(p.r, p.r + 1.6, d)); }
     if (brooks.length && near > 0.02) { const d = brook(x, z) + (noise(x * 1.4 + 5, z * 1.4) - 0.5) * 0.35; if (d < 2.4) { const k = smooth(0, 0.9, near); h += (Math.min(h, -0.8 * k) - h) * (1 - smooth(0.85, dx ? 2.2 : 1.35, d)); } }
     // Wassergraben um die Quelle, auf Karten mit Klippe dahinter führt ein Bach vom Wasserfall hinein
@@ -70,7 +82,7 @@ function relief(m: GameMap) {
     if (fall) { const run = Math.min(1.0 - Math.abs(z - wz), x - wx - MOAT + 0.9, wx + MOAT + 1.75 - x); if (run > -0.2) h -= smooth(-0.15, 0.35, run) * (h + 0.95); if (x > wx + MOAT + 1.4 && Math.abs(z - wz) < 4) h = Math.max(h, smooth(1.5, 2.1, x - wx - MOAT) * (1 - smooth(2.2, 4, Math.abs(z - wz))) * (2.9 + n * 0.6)); }
     return h + (dx || back || front ? (fbm(x * 0.9, z * 0.9) - 0.5) * 0.22 * smooth(0, 0.6, dx + back + front) : 0);
   };
-  return { height, off, hx, hz, doors, passes, land, ledges, ridges, wx, wz, fall, ISLE, MOAT, brooks, brook, pads, plan };
+  return { height, off, hx, hz, doors, passes, land, ledges, ridges, wx, wz, fall, ISLE, MOAT, brooks, brook, pads, plan, wild };
 }
 /** Wasser mit wandernden Lichtadern. */
 const waterMat = (deep = 0, saum = 1e4) => new THREE.ShaderMaterial({
@@ -104,7 +116,7 @@ export function makeLights(scene: THREE.Scene): Lights {
 }
 /** Baut die Landschaft einer Karte. Steht noch nicht in der Szene. */
 export function makeWorld(map: GameMap): World {
-  const g = new THREE.Group(), { height, off, hx, hz, doors, passes, land: fields, ledges, ridges, wx, wz, fall, ISLE, MOAT, brooks, brook, pads, plan } = relief(map), town = map.town, ox = hx - 7, oz = hz - 5, area = ((hx * 2 + 1) * (hz * 2 + 1)) / 165;
+  const g = new THREE.Group(), { height, off, hx, hz, doors, passes, land: fields, ledges, ridges, wx, wz, fall, ISLE, MOAT, brooks, brook, pads, plan, wild } = relief(map), town = map.town, ox = hx - 7, oz = hz - 5, area = ((hx * 2 + 1) * (hz * 2 + 1)) / 165;
 
   const far = plan ? 10 : 0, south = plan ? 13 : 0;                  // so viel weiter reicht das Land rund um eine Stadt
   // Boden: Gras, Fels an Steilhängen, Erde am Ufer
@@ -134,7 +146,7 @@ export function makeWorld(map: GameMap): World {
 
   // Wald, als Instanzen mit Wind im Shader
   const r = P.rnd(23), spots: { x: number; z: number; h: number; k?: number }[] = [], near = plan ? finder(plan.lots.map(l => [l.x, l.z] as const), 3) : () => 99;
-  const many0 = plan ? 1800 : 330 + 100 * Math.min(area, 9); for (let i = 0; i < 2600 * area && spots.length < many0; i++) { const x = (r() - 0.5) * (62 + ox * 2 + far * 2), z = -21 - oz - far * 0.8 + r() * (32 + oz * 2 + far * 0.8 + south), h = height(x, z), d = off(x, z), wall = Math.abs(x) < hx + 0.6 && Math.abs(z) < hz + 0.6, grat = wall && (ridges.some(b => away(b, x, z) < 0.4) || passes.some(p => x > p.x0 - 1.6 && x < p.x1 + 1.6 && Math.abs(z - p.z) < p.w + 0.8)) || (fall && Math.abs(z - wz) < 1.6 && x > wx), inside = wall ? d < 1.55 : d < 1.6 || (Math.abs(x) < hx + 2.1 && z > -hz - 1.7 && z < hz + 2); if (inside || grat || h < 0.1 || pads.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 0.5) ** 2) || (town && brook(x, z) < 1.5) || (plan && z < hz + 1 && (Math.abs(x) < hx + 1.4 && z > -hz - 3.7 || plan.road(x, z) < 0.85 || near(x, z) < 1.0 || Math.abs(z - plan.rail) < 1.6 || plan.rise(x, z) < 0.9 && r() < 0.35)) || doors.some(([s, gz]) => x * s > 0 && Math.abs(z - gz) < 2.6 && Math.abs(x) < hx + 5)) continue; if (Math.abs(height(x + 0.4, z) - height(x - 0.4, z)) + Math.abs(height(x, z + 0.4) - height(x, z - 0.4)) > 0.75) continue; if (z > hz && z < hz + 6.5) continue; if (spots.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < 0.95)) continue; spots.push({ x, z, h, k: plan && z < hz + 1 && plan.rise(x, z) < 0.9 ? 0.55 : 1 }); }
+  const many0 = plan ? 1800 : (wild ? 400 : 330) + 100 * Math.min(area, 9); for (let i = 0; i < 2600 * area && spots.length < many0; i++) { const x = (r() - 0.5) * (62 + ox * 2 + far * 2), z = -21 - oz - far * 0.8 + r() * (32 + oz * 2 + far * 0.8 + south), h = height(x, z), d = off(x, z), wall = Math.abs(x) < hx + 0.6 && Math.abs(z) < hz + 0.6, grat = !wild && wall && (ridges.some(b => away(b, x, z) < 0.4) || passes.some(p => x > p.x0 - 1.6 && x < p.x1 + 1.6 && Math.abs(z - p.z) < p.w + 0.8)) || (fall && Math.abs(z - wz) < 1.6 && x > wx), inside = wild && x > -hx - 4 && x < hx + 4 ? d < 0.85 || (z > hz - 0.5 && d < 2) : wall ? d < 1.55 : d < 1.6 || (Math.abs(x) < hx + 2.1 && z > -hz - 1.7 && z < hz + 2); if (inside || grat || h < 0.1 || pads.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 0.5) ** 2) || (brooks.length > 0 && brook(x, z) < 1.5) || (plan && z < hz + 1 && (Math.abs(x) < hx + 1.4 && z > -hz - 3.7 || plan.road(x, z) < 0.85 || near(x, z) < 1.0 || Math.abs(z - plan.rail) < 1.6 || plan.rise(x, z) < 0.9 && r() < 0.35)) || doors.some(([s, gz]) => x * s > 0 && Math.abs(z - gz) < 2.6 && Math.abs(x) < hx + 5)) continue; if (Math.abs(height(x + 0.4, z) - height(x - 0.4, z)) + Math.abs(height(x, z + 0.4) - height(x, z - 0.4)) > 0.75) continue; if (z > hz && z < hz + 6.5) continue; if (spots.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < 0.95)) continue; spots.push({ x, z, h, k: plan ? (z < hz + 1 && plan.rise(x, z) < 0.9 ? 0.55 : 1) : wild ? Math.min(1, 0.24 + wild.behind(x, z) * 0.19, 0.25 + d * 0.4) : 1 }); }
   const trees = () => [conifer(1, 0x4fc46a), conifer(2, 0x36a878), conifer(3, 0x86d450), broadleaf(4, 0x9ee04a), broadleaf(5, 0xffa62e), broadleaf(6, 0xf2553a)].map(k => k.build().children as THREE.Mesh[]);
   const pick = spots.map(() => { const v = r(); return v < 0.27 ? 0 : v < 0.52 ? 1 : v < 0.7 ? 2 : v < 0.84 ? 3 : v < 0.94 ? 4 : 5; }), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), lean = new THREE.Euler(), tone = new THREE.Color();
   // Jedes Waldstück und jeder Fels hat eine feine und eine grobe Form. Der Wald ist in Streifen geteilt, damit nur zählt, was im Bild steht.
@@ -148,7 +160,7 @@ export function makeWorld(map: GameMap): World {
   rocks(() => new Kit().add('rock', boulder(0.55, 31, 1), 0xfff4e4), blocks);
   // Grasbüschel, damit die Ebene lebt
   const tk = new Kit(); for (let i = 0; i < 5; i++) tk.add('cloth', new THREE.ConeGeometry(0.028, 0.26 + (i % 3) * 0.07, 3), i % 2 ? 0xb8f05a : 0x86d044, [Math.cos(i * 1.3) * 0.06, 0.12, Math.sin(i * 1.3) * 0.06], [Math.sin(i * 1.3) * 0.35, 0, -Math.cos(i * 1.3) * 0.35]);
-  const tm = tk.build().children[0] as THREE.Mesh, many = Math.round(620 * Math.min(2.4, area)), ti = new THREE.InstancedMesh(tm.geometry, tm.material, many); let n = 0; while (n < many) { const x = (r() - 0.5) * (21 + ox * 2), z = (r() - 0.5) * (14 + oz * 2) - 0.4, h = height(x, z); if (h < -0.3 || Math.hypot(x - wx, z - wz) < MOAT + 1.1 || (town && brook(x, z) < 1.3) || passes.some(p => x > p.x0 - 0.2 && x < p.x1 + 0.2 && Math.abs(z - p.z) < 3.8)) continue; ti.setMatrixAt(n++, m4.compose(new THREE.Vector3(x, h, z), q.setFromAxisAngle(UP, r() * 6), new THREE.Vector3(1, 0.7 + r() * 0.6, 1).multiplyScalar(0.6 + r() * 0.35))); } ti.receiveShadow = true; g.add(ti);
+  const tm = tk.build().children[0] as THREE.Mesh, many = Math.round(620 * Math.min(2.4, area)), ti = new THREE.InstancedMesh(tm.geometry, tm.material, many); let n = 0; while (n < many) { const x = (r() - 0.5) * (21 + ox * 2), z = (r() - 0.5) * (14 + oz * 2) - 0.4, h = height(x, z); if (h < -0.3 || Math.hypot(x - wx, z - wz) < MOAT + 1.1 || (brooks.length > 0 && brook(x, z) < 1.3) || passes.some(p => x > p.x0 - 0.2 && x < p.x1 + 0.2 && Math.abs(z - p.z) < 3.8)) continue; ti.setMatrixAt(n++, m4.compose(new THREE.Vector3(x, h, z), q.setFromAxisAngle(UP, r() * 6), new THREE.Vector3(1, 0.7 + r() * 0.6, 1).multiplyScalar(0.6 + r() * 0.35))); } ti.receiveShadow = true; g.add(ti);
 
   const put = (o: THREE.Object3D, x: number, z: number, s = 1, ry = 0, y?: number) => { o.position.set(x, y ?? height(x, z), z); o.scale.setScalar(s); o.rotation.y = ry; g.add(o); return o; };
   // Schilf an den Ecken der Sümpfe
@@ -159,7 +171,8 @@ export function makeWorld(map: GameMap): World {
   if (!town) passes.forEach((p, i) => { const own = map.gates.length > 1 ? TEAM[i] : 0x5cd8ff; for (const x of [p.x0 + 0.2, p.x1 - 0.2]) put(guardian(i * 2 + (x > 0 ? 1 : 0)), x, p.z - 4.75, 1.08, 0, height(x, p.z - 4.75) * 0.55); for (const [x, z, q] of [[p.x0 + 1.7, -4.3, 0.9], [p.x1 - 1.5, -4.6, 0.7], [p.x0 - 0.1, 4.7, 0.75], [p.x1 + 0.1, 4.5, 0.6]]) put(crystals(own, i * 7 + q * 10), x, p.z + z, q, i + q); });
   for (const b of map.bridges.map(boxOf)) put(bridge(b[2] - b[0] + 1.3, 2.9), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1, 0, 0.02);
   // Am Rand der Felder: Riesenpilze, Baumstümpfe, Säulenreste
-  for (let i = 0, n = 0; !town && i < 600 && n < 9 + area * 4; i++) { const x = (r() - 0.5) * (hx * 2 + 3), z = (r() - 0.5) * (hz * 2 + 3), d = off(x, z); if (d < 0.75 || d > 1.7 || (town && (brook(x, z) < 1.5 || ridges.some(b => away(b, x, z) < 0.1) || pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.4))) || doors.some(([q, gz]) => x * q > hx - 1 && Math.abs(z - gz) < 3) || Math.hypot(x - wx, z - wz) < MOAT + 1.5 || z > hz + 0.6 || passes.some(p => x > p.x0 - 1 && x < p.x1 + 1 && z > p.z && z < p.z + p.w)) continue; n++; const v = r(); put(v < 0.55 ? toadstool(i, [0xe8402e, 0xff9a3a, 0x9a5cf0, 0x3ac8b0][(r() * 4) | 0]) : v < 0.78 ? stump() : ruin(0.6 + r(), i), x, z, 0.75 + r() * 0.6, r() * 6); }
+  for (let i = 0, n = 0; !town && i < 600 && n < 9 + area * 4; i++) { const x = (r() - 0.5) * (hx * 2 + 3), z = (r() - 0.5) * (hz * 2 + 3), d = off(x, z); if (d < 0.75 || d > 1.7 || (town && (brook(x, z) < 1.5 || ridges.some(b => away(b, x, z) < 0.1) || pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.4))) || doors.some(([q, gz]) => x * q > hx - 1 && Math.abs(z - gz) < 3) || Math.hypot(x - wx, z - wz) < MOAT + 1.5 || z > hz + 0.6 || (!!wild && brook(x, z) < 1.9) || passes.some(p => x > p.x0 - 1 && x < p.x1 + 1 && z > p.z && z < p.z + p.w)) continue; n++; const v = r(); put(v < 0.55 ? toadstool(i, [0xe8402e, 0xff9a3a, 0x9a5cf0, 0x3ac8b0][(r() * 4) | 0]) : v < 0.78 ? stump() : ruin(0.6 + r(), i), x, z, 0.75 + r() * 0.6, r() * 6); }
+  flowing(map, { put, hx, hz, wx, wz, brooks, g }, off);
   const mitte = map.gates.length > 2, gates = map.gates.map(q => ({ p: new THREE.Vector3(X(rowOf(q.cell)) + q.side * 1.55, 0, Z(colOf(q.cell))), side: q.side as number })); const tick = town ? coarse(() => settle(map, { put, height, hx, hz, wx, wz, ISLE, pads, brooks, ridges, g, plan: plan!, passes })) : null; if (!town) put(fountain(), wx, wz, 1.3, 0, 0); void mitte;
   const swirl = new THREE.ShaderMaterial({ uniforms: { t: uTime }, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float t; varying vec2 u; void main(){ float r=length(u),a=atan(u.y,u.x); float s=sin(a*4.+r*11.-t*3.2)*.5+.5; float s2=sin(a*7.-r*17.+t*4.7)*.5+.5; vec3 c=mix(vec3(.16,.0,.3),vec3(1.5,.18,1.05),s*(1.-r*.55)); c+=pow(s2,5.)*vec3(.9,.5,1.3)*(1.-r); c+=exp(-r*5.)*vec3(1.8,1.2,1.9); gl_FragColor=vec4(c,smoothstep(1.,.86,r)); }' }), fires: THREE.Vector3[] = [], swirls: THREE.Object3D[] = [];
   const fire = (x: number, z: number) => { put(torch(), x, z, 1.05); fires.push(new THREE.Vector3(x, height(x, z) + 1.36, z)); };
@@ -179,6 +192,18 @@ export function makeWorld(map: GameMap): World {
 }
 
 interface Ground { put: (o: THREE.Object3D, x: number, z: number, s?: number, ry?: number, y?: number) => THREE.Object3D; height: (x: number, z: number) => number; hx: number; hz: number; wx: number; wz: number; ISLE: number; pads: Spot[]; plan: City; passes: { x0: number; x1: number; z: number; w: number }[]; brooks: (readonly [number, number])[][]; ridges: Box[]; g: THREE.Group }
+/** Bäche: ein Band, das auf offenem Land als flache Furt über den Boden läuft und draussen tiefer liegt. Vor der Karte fällt es bis zum Fluss ab. */
+function flowing(m: GameMap, { put, hx, hz, wx, wz, brooks, g }: Pick<Ground, 'put' | 'hx' | 'hz' | 'wx' | 'wz' | 'brooks' | 'g'>, dry: (x: number, z: number) => number) {
+  const r = P.rnd(61);
+  for (const l of brooks) {
+    const p0: number[] = [], idx: number[] = [], stones = new Kit(); l.forEach(([x, z], i) => {
+      const [ax, az] = l[Math.max(0, i - 1)], [bx, bz] = l[Math.min(l.length - 1, i + 1)], q = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / q, nz = (bx - ax) / q, d = dry(x, z), out = smooth(0, 1.1, d), ring = smooth(m.moat + 0.5, m.moat - 0.3, Math.hypot(x - wx, z - wz)), drop = m.wild ? smooth(hz + 0.3, hz + 1.8, z) : 0, y = 0.034 - 0.33 * Math.max(out, ring) - 0.62 * drop, w = 0.86 + out * 0.75;
+      for (const s of [-1, 1]) p0.push(x + nx * s * w, y, z + nz * s * w); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+      if (d < 0.3 && ring < 0.4) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) stones.add('rock', boulder(0.13 + r() * 0.1, i * 4 + k + s, 1), 0xf0e8dc, [x + nx * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3, 0.03, z + nz * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3], [r(), r() * 6, r()], [1.2, 0.6, 1]);
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p0, 3)); geo.setIndex(idx); const mat = waterMat(1, hx + 41); mat.side = THREE.DoubleSide; const band = new THREE.Mesh(geo, mat); band.renderOrder = 1; g.add(band); if (stones.parts.size) put(stones.build(0.35), 0, 0, 1, 0, 0);
+  }
+}
 /** Bebaut eine Stadtkarte: Altstadt mit Kirche auf der Insel, ein Dorf je Tor, Häuserzeilen zwischen den Bahnen, Bäche, Reben und Schilder. */
 function settle(m: GameMap, { put, height, hx, hz, wx, wz, ISLE, pads, brooks, ridges, g, plan, passes }: Ground) {
   const town = m.town!, r = P.rnd(61), add = (k: Kit, x = 0, z = 0, s = 1, ry = 0, y?: number) => put(k.build(0.35), x, z, s, ry, y);
@@ -201,16 +226,6 @@ function settle(m: GameMap, { put, height, hx, hz, wx, wz, ISLE, pads, brooks, r
   add(village, 0, 0, 1, 0, 0);
   // Reben am Südhang hinter Veltheim und Oberwinterthur
   const wine = new Kit(); for (const x0 of [-hx * 0.52, hx * 0.58]) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + (j - 1.5) * 2.5, z = -hz - 2.0 - i * 0.62; T.put(wine, T.vines(6, i * 5 + j), x, height(x, z) - 0.03, z, (r() - 0.5) * 0.06); } add(wine, 0, 0, 1, 0, 0);
-  // Bäche: ein Band, das im Feld als flache Furt über den Boden läuft und draussen tiefer liegt
-  const inner = m.rects.map(boxOf), dry = (x: number, z: number) => Math.min(...inner.map(b => away(b, x, z)));
-  for (const l of brooks) {
-    const p0: number[] = [], idx: number[] = [], stones = new Kit(); l.forEach(([x, z], i) => {
-      const [ax, az] = l[Math.max(0, i - 1)], [bx, bz] = l[Math.min(l.length - 1, i + 1)], q = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / q, nz = (bx - ax) / q, d = dry(x, z), out = smooth(0, 1.1, d), ring = smooth(m.moat + 0.5, m.moat - 0.3, Math.hypot(x - wx, z - wz)), y = 0.034 - 0.33 * Math.max(out, ring), w = 0.86 + out * 0.75;
-      for (const s of [-1, 1]) p0.push(x + nx * s * w, y, z + nz * s * w); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
-      if (d < 0.3 && ring < 0.4) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) stones.add('rock', boulder(0.13 + r() * 0.1, i * 4 + k + s, 1), 0xf0e8dc, [x + nx * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3, 0.03, z + nz * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3], [r(), r() * 6, r()], [1.2, 0.6, 1]);
-    });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p0, 3)); geo.setIndex(idx); const mat = waterMat(1, hx + 41); mat.side = THREE.DoubleSide; const band = new THREE.Mesh(geo, mat); band.renderOrder = 1; g.add(band); if (stones.parts.size) add(stones, 0, 0, 1, 0, 0);
-  }
   for (const [x, z] of [[X(24), Z(27)], [X(42.4), Z(12.6)], [X(41), Z(17.6)], [X(25), Z(31.2)]]) put(reeds(x + z), x, z, 0.9, x);
   // Ortsschilder an den Toren, kleine Schilder an Hügeln und Bach
   for (const p of pads) if (town.gates.includes(p.what)) { const o = T.placard(p.what, 1.05, 3.75), q = Math.sign(p.x), z = p.z + 1.95; void z; put(o, q * (hx + 1.7), p.z + 4.5, 1, 0, 0); }

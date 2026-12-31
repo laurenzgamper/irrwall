@@ -15,7 +15,7 @@ interface Leg extends LegDef { hip: THREE.Object3D; knee: THREE.Object3D; foot: 
 export interface CreepModel { root: THREE.Group; J: Record<string, THREE.Object3D>; legs: Leg[]; hipY: number; gait: Gait; h: number; fly: boolean; kind: CreepKind }
 
 /** Zeichnet Teile in Koordinaten der ganzen Figur und rechnet sie auf ihr Gelenk um. */
-class Build {
+export class Build {
   kits = new Map<string, { k: Kit; at: V3; up: string }>(); legs: LegDef[] = [];
   part(name: string, at: V3, up = 'body') { const k = new Kit(); this.kits.set(name, { k, at, up }); return (m: Mat, g: THREE.BufferGeometry, c: number, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], s: V3 | number = 1, uv = 1, lit = 1) => { k.add(m, g, c, [p[0] - at[0], p[1] - at[1], p[2] - at[2]], r, s, uv, lit); }; }
   /** Bein aus Oberschenkel, Unterschenkel und Fuss mit Zehen. `y` ist die Höhe der Hüfte, `bend` 1 heisst Knie nach vorn. */
@@ -27,8 +27,8 @@ class Build {
 }
 /** Augen mit dunklen Brauen. */
 const eyes = (add: ReturnType<Build['part']>, x: number, y: number, z: number, r: number, c: number) => { for (const s of [-1, 1]) { add('glow', ball(r, 8, 6), c, [x, y, z * s], [0, 0, 0], 1, 1, 1.7); add('hide', box(r * 1.5, r * 0.7, r * 2.6), 0x3a1c24, [x - r * 0.2, y + r * 1.25, z * s], [s * -0.45, 0, -0.2]); } };
-interface Draw { b: Build; gait: Gait; h: number; hipY: number; fly?: boolean }
-const G = (g: Partial<Gait>): Gait => ({ reach: 0.2, stand: 0.45, lift: 0.1, bob: 0.03, lean: 0.12, roll: 0.06, sway: 0.02, twist: 0.12, rock: 0, ...g });
+export interface Draw { b: Build; gait: Gait; h: number; hipY: number; fly?: boolean }
+export const G = (g: Partial<Gait>): Gait => ({ reach: 0.2, stand: 0.45, lift: 0.1, bob: 0.03, lean: 0.12, roll: 0.06, sway: 0.02, twist: 0.12, rock: 0, ...g });
 
 const DRAW: Record<CreepKind, () => Draw> = {
   kobold: () => {
@@ -104,9 +104,10 @@ function brute(K: boolean): Draw {
 }
 
 const cache = new Map<CreepKind, () => CreepModel>();
-export function creep(kind: CreepKind): CreepModel { let f = cache.get(kind); if (!f) cache.set(kind, (f = make(kind))); return f(); }
-function make(kind: CreepKind): () => CreepModel {
-  const figures = (d: Draw) => [...d.b.kits].map(([n, k]) => [n, k.k.figure(n)] as const), D = DRAW[kind](), F = figures(D), fine = new Fine(() => shapeOf(figures(DRAW[kind]()).map(q => q[1]))), K = D.b.kits;
+export function creep(kind: CreepKind): CreepModel { let f = cache.get(kind); if (!f) cache.set(kind, (f = make(kind, DRAW[kind]))); return f(); }
+/** Baut aus einer Zeichnung ein bewegliches Modell. */
+export function make(kind: CreepKind, draw: () => Draw): () => CreepModel {
+  const figures = (d: Draw) => [...d.b.kits].map(([n, k]) => [n, k.k.figure(n)] as const), D = draw(), F = figures(D), fine = new Fine(() => shapeOf(figures(draw()).map(q => q[1]))), K = D.b.kits;
   return () => {
     const root = new THREE.Group(), J: Record<string, THREE.Object3D> = {}; root.userData.fine = fine;
     for (const [n, g] of F) { const o = new THREE.Group(), { at, up } = K.get(n)!, U = up ? K.get(up)!.at : [0, 0, 0]; o.add(...g.clone().children); o.position.set(at[0] - U[0], at[1] - U[1], at[2] - U[2]); J[n] = o; } for (const [n] of F) (J[K.get(n)!.up] ?? root).add(J[n]);

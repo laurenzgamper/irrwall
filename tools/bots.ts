@@ -1,7 +1,7 @@
 // Bots für die Balance. Sie benutzen dieselben Befehle wie ein Mensch.
 import { Sim, flow, unitRange, helpRange, hops, unitDamage, ultDamage, upgradeCost, colOf, rowOf } from '../shared/sim.ts';
 import { W, H, UNITS, CREEPS, TICK, MAX_LEVEL, WAVES, ULT_TIME, UP_DMG, RACES, KING_RING } from '../shared/config.ts';
-import { MAPS, SHARED, mayBuild } from '../shared/maps.ts';
+import { MAPS, SHARED, ends, mayBuild } from '../shared/maps.ts';
 import type { GameMap } from '../shared/maps.ts';
 import { advise, orders, skyway, skyWatch } from '../shared/coach.ts';
 import type { Command } from '../shared/sim.ts';
@@ -18,7 +18,7 @@ export function planMaze(m: GameMap, gate: number, rows: number, rand: () => num
   // Mauerreihen: eng heisst jede zweite Zeile, sonst so viele wie gewünscht, verteilt auf beide Felder
   const every = rows > 8 ? 2 : 3, ys: number[] = []; G.fields.forEach(([, r0, , r1], f) => { for (let d = 1; d <= r1 - r0 - (f ? 0 : 1); d += every) ys.push(G.side < 0 ? r0 + d : r1 - d); });      // vor der Schlucht bleibt eine Zeile frei
   if (rows < 5) ys.splice(0, ys.length, ...ys.filter((_, i) => i % 2 === 0)); if (rows > 8) tries = 1;
-  let best: { cells: number[]; length: number } = { cells: [], length: 0 }, cur = ys.map((_, i) => (i % 2 ? 0 : wide - 1)), curL = 0;
+  let best: { cells: number[]; length: number } = { cells: [], length: 0 }, cur = ys.map((y, i) => ends(m, gate, y)[i % 2 ? 0 : 1] - c0), curL = 0;
   for (let k = 0; k < tries; k++) {
     const g = curL && rand() > 0.05 ? [...cur] : k ? ys.map(() => (rand() * wide) | 0) : [...cur]; if (curL) g[(rand() * ys.length) | 0] = (rand() * wide) | 0;
     const b = m.base.slice(), cells: number[] = [];

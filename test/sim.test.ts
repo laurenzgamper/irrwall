@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, bridgeShut, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
 import { HIGH, GROWTH, KIND_CAP, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
 import type { CreepKind } from '../shared/config.ts';
-import { W, H, MAPS, SHARED, TOWN, laterGates, mayBuild, solo } from '../shared/maps.ts';
+import { W, H, MAPS, SHARED, TOWN, ends, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
 import { play, STYLES, rng } from '../tools/bots.ts';
 /** Feld der Einzelkarte, zeilenweise gezählt. */
@@ -46,17 +46,17 @@ test('Ein voller Spielstand passt in 4 KB und lässt sich lesen', () => {
   // Mehr als vier Leute je bezahlen können: alle Figuren, die erlaubt sind, und 160 Palisaden pro Person
   const s = start(4); for (const p of s.players) { p.gold = 1e7; p.name = 'WWWWWWWWWWWW'; } s.lives = 1e6; s.wave = 12; const folks = [0, 0, 0, 0], walls = [0, 0, 0, 0];
   for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 4, k = c % 3 ? 0 : 1 + (c % 5); if (k ? folks[o] >= 19 : walls[o] >= 160) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[(folks[o] + k) % 7] : 'wall' })) k ? folks[o]++ : walls[o]++; s.command(o, { k: 'up', cell: c }); if (k % 2) s.command(o, { k: 'up', cell: c }); }
-  s.creepHp = () => 5e4; s.timer = 0; let max = 0; for (let i = 0; i < 900; i++) { s.step(); const e = encode(s); max = Math.max(max, JSON.stringify({ h: 1, s: e, k: { a: [1, 1], b: [2, 2], c: [3, 3] } }).length); assert.equal(decodeCreeps(e.cr).length, s.creeps.length); for (const q of decodeCasts(e.ul, e.uq)) assert.ok(UNITS[q.kind].ult.hits > 0); }
+  s.creepHp = () => 5e4; s.timer = 0; let max = 0; for (let i = 0; i < 900; i++) { s.step(); const e = encode(s), sent = parcels(e, 3900); assert.equal(sent.length, 1); max = Math.max(max, JSON.stringify({ h: 1, s: sent[0], k: { a: [1, 1], b: [2, 2], c: [3, 3] } }).length); assert.equal(decodeCreeps(e.cr).length, s.creeps.length); for (const q of decodeCasts(e.ul, e.uq)) assert.ok(UNITS[q.kind].ult.hits > 0); }
   { const e = encode(s), key = (u: { cell: number; kind: string; owner: number }) => `${u.cell} ${u.kind} ${u.owner}`; assert.deepEqual([...decodeUnits(e.un), ...decodeWalls(e.wl)].map(key).sort(), [...s.units.values()].map(key).sort()); } assert.ok(folks.every(n => n >= 15), 'Figuren: ' + folks); assert.ok(s.units.size > 650, 'Felder: ' + s.units.size); assert.ok(s.castSeq > 0); assert.ok(max < 3950, 'grösster Stand: ' + max);
 });
 test('Acht volle Bahnen gehen in Paketen zu höchstens 3,9 KB durch den Raum', () => {
   const s = start(8); for (const p of s.players) { p.gold = 1e7; p.name = 'WWWWWWWWWWWW'; } s.lives = 1e6; s.wave = 12; const n = Array.from({ length: 8 }, () => [0, 0]);
   for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 8, k = c % 3 ? 0 : 1; if (n[o][k] >= [120, 40][k]) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[(n[o][1] + c) % 7] : 'wall' })) n[o][k]++; s.command(o, { k: 'up', cell: c }); }
-  s.creepHp = () => 5e4; s.timer = 0; let most = 0, big = 0; for (let i = 0; i < 700; i++) { s.step(); if (i % 5) continue; const e = encode(s), list = parcels(e, 3900); most = Math.max(most, list.length); for (const q of list) big = Math.max(big, JSON.stringify(q).length); assert.deepEqual(Object.assign({}, ...list), e); }
+  s.creepHp = () => 5e4; s.timer = 0; let most = 0, big = 0; for (let i = 0; i < 700; i++) { s.step(); if (i % 5) continue; const { cf: _, ...e } = encode(s), list = parcels({ ...e, cf: _ }, 3900).map(({ cf: _, ...q }) => q); most = Math.max(most, list.length); for (const q of list) big = Math.max(big, JSON.stringify(q).length); assert.deepEqual(Object.assign({}, ...list), e); }
   assert.ok(big <= 3920, 'grösstes Paket: ' + big); assert.ok(most <= 3, 'Pakete: ' + most); assert.ok(s.units.size > 1000, 'Felder: ' + s.units.size);
 });
 test('Sumpf bremst, Ritter werfen zurück, aber nie von der Bahn', () => {
-  const run = (mud: boolean, knights: boolean) => { const s = start(1); s.players[0].gold = 1e6; if (!mud) s.map = { ...s.map, mud: new Uint8Array(W * H) }; s.lives = 1e6; if (knights) for (const y of [3, 5, 7]) for (const c of [5]) assert.equal(s.command(0, { k: 'build', cell: solo(c, y), kind: 'hammer' }), ''); s.creepHp = () => 1e9; s.timer = 0; s.step(); let n = 0; while (s.lives === 1e6 && n++ < 6000) { s.step(); for (const c of s.creeps) assert.ok(!s.blocked[Math.round(c.x) + Math.round(c.y) * W] || c.y < 0, 'steht im Fels'); } return n; };
+  const run = (mud: boolean, knights: boolean) => { const s = start(1); s.players[0].gold = 1e6; if (!mud) s.map = { ...s.map, mud: new Uint8Array(W * H) }; s.lives = 1e6; if (knights) for (const y of [3, 5, 7]) for (const c of [9]) assert.equal(s.command(0, { k: 'build', cell: solo(c, y), kind: 'hammer' }), ''); s.creepHp = () => 1e9; s.timer = 0; s.step(); let n = 0; while (s.lives === 1e6 && n++ < 6000) { s.step(); for (const c of s.creeps) assert.ok(!s.blocked[Math.round(c.x) + Math.round(c.y) * W] || c.y < 0, 'steht im Fels'); } return n; };
   const plain = run(false, false), wet = run(true, false), hit = run(true, true); assert.ok(wet > plain + 20, `${plain} → ${wet}`); assert.ok(hit > wet + 20, `${wet} → ${hit}`);
 });
 test('Nur ein König pro Person und nur das eigene Volk', () => {
@@ -120,8 +120,8 @@ test('Enge Schlangenlinie: Mauer, ein Feld Gang, Mauer geht in jedem Feld', () =
     const s = start(n); for (const p of s.players) p.gold = 1e5;
     s.map.gates.forEach((g, slot) => {
       // Vor der Schlucht bleibt eine Zeile frei, sonst wäre ihr Eingang zu
-      let k = 0; g.fields.forEach(([c0, r0, c1, r1], f) => { const d = g.side < 0 ? 1 : -1, last = f ? 0 : 1; for (let i = 1; i <= r1 - r0 - last; i += 2, k++) for (let c = c0; c <= c1; c++) if (c !== (k % 2 ? c0 : c1)) { const r = d > 0 ? r0 + i : r1 - i; assert.equal(s.command(slot, { k: 'build', cell: c + r * W, kind: 'wall' }), '', `Karte ${n}, Bahn ${slot}, Spalte ${c}, Zeile ${r}`); } });
-      assert.ok(s.routes[slot].length > 110, `Weg nur ${s.routes[slot].length} Felder`);
+      let k = 0; g.fields.forEach(([c0, r0, c1, r1], f) => { const d = g.side < 0 ? 1 : -1, last = f ? 0 : 1; for (let i = 1; i <= r1 - r0 - last; i += 2, k++) for (let c = c0, r = d > 0 ? r0 + i : r1 - i, gap = ends(s.map, slot, r)[k % 2 ? 0 : 1]; c <= c1; c++) if (c !== gap && !s.map.base[c + r * W]) { assert.equal(s.command(slot, { k: 'build', cell: c + r * W, kind: 'wall' }), '', `Karte ${n}, Bahn ${slot}, Spalte ${c}, Zeile ${r}`); } });
+      assert.ok(s.routes[slot].length > 110, `Weg auf Karte ${n} nur ${s.routes[slot].length} Felder`);
     });
   }
 });

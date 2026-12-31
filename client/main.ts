@@ -18,7 +18,7 @@ import { TIPS } from './tips.ts';
 import { because, headline, mirror, PLURAL } from './coach.ts';
 import { advise, orders } from '../shared/coach.ts';
 import type { Advice } from '../shared/coach.ts';
-import { W, H, MAPS, TOWN, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
+import { W, H, MAPS, TOWN, ends, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
 import type { RaceId, UnitKind, FolkKind, CreepKind, Difficulty } from '../shared/config.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -50,10 +50,10 @@ function prepare(race: number, owner: number) { const key = race + ':' + owner; 
 // ---------- Startbild: ein Vorführspiel im Hintergrund ----------
 function attract(solo = -1) {
   const sim = new Sim(); sim.join('a'); sim.join('b'); sim.command(0, { k: 'start', diff: 2 }); sim.lay(1); sim.players.forEach(p => (p.gold = 99999));
-  sim.players[0].race = solo < 0 ? demo % 4 : solo; sim.players[1].race = solo < 0 ? (demo + 2) % 4 : solo; const rows: [number, number][] = [[2, 0], [5, 12], [7, 2], [15, 11], [18, 0], [21, 12]];
+  sim.players[0].race = solo < 0 ? demo % 4 : solo; sim.players[1].race = solo < 0 ? (demo + 2) % 4 : solo; const rows = [2, 5, 8, 15, 18, 21], G = sim.map.gates[0].rect;
   const ranks = [1, 2, 0, 4, 3, 6], had = [0, 0]; let i = 0;
-  for (const [y, gap] of rows) for (let x = 0; x < 13; x++) if (x !== gap) { const slot = x > 6 ? 1 : 0, cell = spot(x, y); if (i++ % 2 === 0 || sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[ranks[had[slot]++ % 6]] })) sim.command(slot, { k: 'build', cell, kind: 'wall' }); if (i % 3) { sim.command(slot, { k: 'up', cell }); if (i % 5 < 2) sim.command(slot, { k: 'up', cell }); } }
-  for (const [slot, cell] of [[0, spot(4, 11)], [1, spot(8, 11)]]) { sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[5] }); sim.command(slot, { k: 'up', cell }); }
+  for (const [n, y] of rows.entries()) for (let c = G[0], gap = ends(sim.map, 0, y)[n % 2]; c <= G[2]; c++) if (c !== gap && !sim.map.base[c + y * W]) { const slot = c > (G[0] + G[2]) / 2 ? 1 : 0, cell = c + y * W; if (i++ % 2 === 0 || sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[ranks[had[slot]++ % 6]] })) sim.command(slot, { k: 'build', cell, kind: 'wall' }); if (i % 3) { sim.command(slot, { k: 'up', cell }); if (i % 5 < 2) sim.command(slot, { k: 'up', cell }); } }
+  for (const [slot, cell] of [[0, spot(6, 11)], [1, spot(12, 11)]]) { sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[5] }); sim.command(slot, { k: 'up', cell }); }
   sim.wave = 7; sim.timer = 0; sim.lives = 9999; const run = ++demo; board.menu = true; board.interval = 50; board.clearBoard(); for (let i = 0; i < 160; i++) sim.step();
   const id = setInterval(() => { if (run !== demo) return clearInterval(id); if (document.hidden) return; sim.step(); if (sim.phase === 'build') { sim.wave = 7 + (sim.wave % 7); sim.timer = 0; } if (!sim.running) { clearInterval(id); return attract(solo); } board.apply(encode(sim)); }, 50);
 }

@@ -1,6 +1,6 @@
 // Strategie-Tipps je Volk für die Wartehalle. Wer ein Volk umbaut, tauscht hier seine Sätze aus.
 // Zahlen kommen aus `config.ts`, damit sie nach dem Balancen noch stimmen. Jeder Tipp muss mit den Regeln in `sim.ts` übereinstimmen.
-import { GROWTH, HARVEST, UNITS, WAVES } from '../shared/config.ts';
+import { GROWTH, HARVEST, RISE, UNITS, WAVES } from '../shared/config.ts';
 import type { RaceId } from '../shared/config.ts';
 
 const percent = (n: number) => `${Math.round(n * 100)}\u00a0%`;
@@ -29,6 +29,6 @@ export const TIPS: Record<RaceId, string[]> = {
   3: [
     'Stell den Totengräber dorthin, wo viele Gegner sterben. In seiner Reichweite steht jeder zweite Tote auf.',
     'Gegner unter 40\u00a0% Leben trifft der Hof viel härter. Stell Seelenjägerinnen ans Ende des Wegs.',
-    'Stell den Seelenaltar neben den Totengräber. Skelette, die dort aufstehen, schlagen doppelt so oft zu.',
+    `Stell den Seelenaltar neben den Totengräber. Skelette, die dort aufstehen, schlagen ${RISE.dead + UNITS.altar.help!.bones![0]}-mal statt ${RISE.dead}-mal zu.`,
   ],
 };

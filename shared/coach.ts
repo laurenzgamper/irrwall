@@ -3,7 +3,7 @@
 // Ändern sich Preise, Werte, Wellen oder Völker, ändert sich sein Rat von selbst. Die Sätze dazu stehen in `client/coach.ts`.
 import { Sim, flow, pathCells, bridgeShut, buffsAt, unitDamage, unitRange, helpRange, hops, wide, beyond, ultDamage, upgradeCost, colOf, rowOf } from './sim.ts';
 import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, MELT, HARVEST, GROWTH, HOP, FREEZE, CURSE, BURN_TIME, ULT_TIME, ARMOR_GROWTH, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
-import { mayBuild } from './maps.ts';
+import { ends, mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
 import type { Command } from './sim.ts';
 import type { Aura, CreepKind, FolkKind, UnitKind } from './config.ts';
@@ -49,7 +49,7 @@ function harm(k: UnitKind, lv: number, b: Aura, f: Foe, len: number, grow = 0): 
   const time = len / c.speed + (f.n - 1) * f.every, room = (r: number) => 1 + Math.min(f.n - 1, (2 * r) / f.gap) * 0.7, w = wide(k, lv), n = Math.min(f.n, f.gap > HOP ? 1 : hops(k, lv, b));
   const many = d.line ? room(0.5 + Math.min(4, beyond(k, lv)) * 0.35) : d.cone ? room((unitRange(k, lv) * w) / 2) : d.nova ? room(unitRange(k, lv)) : d.splash ? room(d.splash * w) : d.chain ? (d.fall < 1 ? (1 - d.fall ** n) / (1 - d.fall) : n) + (d.bump ? room(d.bump) * 0.5 : 0) : 1;
   // Was das Volk dazugibt: Explosionen, Skelette, Eis, Wachstum
-  const crowd = Math.min(f.n - 1, 2 / f.gap), own = c.fly ? 1 : d.race === 0 ? 1 + Math.min(0.6, crowd * 0.1) : d.race === 3 && f.n > 2 ? 1.4 : 1, ice = d.race === 2 ? 1 + 0.3 * (FREEZE.hits / Math.min(d.frost || FREEZE.hits, b.frost || 99) - 0.6) : 1, more = 1 + grow + GROWTH.step * 2 * (d.race === 1 ? Math.max(1, b.grow) * d.root : Math.max(0, b.grow - 1));
+  const crowd = Math.min(f.n - 1, 2 / f.gap), own = c.fly ? 1 : d.race === 0 ? 1 + Math.min(0.6, crowd * (d.rank ? 0.1 : 0)) : d.race === 3 && f.n > 2 ? 1.4 : 1, ice = d.race === 2 ? 1 + 0.3 * (FREEZE.hits / Math.min(d.frost || FREEZE.hits, b.frost || 99) - 0.6) : 1, more = 1 + grow + GROWTH.step * 2 * (d.race === 1 ? Math.max(1, b.grow) * d.root : Math.max(0, b.grow - 1));
   const raw = unitDamage(k, lv) * (1 + b.dmg) * more * (1 + d.execute * 0.4) * (c.fly ? 1 + d.airBonus : 1) * (d.cone ? 1.3 : 1), top = lv >= MAX_LEVEL && (d.top === 'twin' || d.top === 'back' || d.top === 'cut') ? 1.6 : 1;
   const u = d.ult, extra = lv >= u.from ? (ultDamage(k, lv) * u.hits * (u.aim === 'path' || u.aim === 'scatter' ? 0.25 : 0.8) * room(u.radius) * (1 + b.charge)) / ULT_TIME : 0, one = hit(raw, armorOf(k, f)) * top * own * ice;
   const dps = (d.summon ? one * (RISE.hits[lv - 1] + 1) : one * many) / d.cd + d.burn * UP_DMG[lv - 1] * (1 + b.dmg) * many * Math.min(1, BURN_TIME / d.cd) * 0.5;
@@ -143,11 +143,11 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
   // ---------- Eine Reihe Palisaden ----------
   if (folk.length > 1) for (const g of gates) {
     const G = m.gates[g], from = ways[g].length; if (!mine(G.cell) && slot < m.gates.length) continue;
-    for (const y of lanes(m, g)) for (const gap of [G.rect[0], G.rect[2]]) {
+    for (const y of lanes(m, g)) for (const gap of ends(m, g, y)) {
       const cells: number[] = []; for (let x = G.rect[0]; x <= G.rect[2]; x++) { const c = x + y * W; if (x !== gap && !s.blocked[c] && !m.keep[c]) cells.push(c); } if (!cells.length || s.blocked[gap + y * W]) continue;
       const b = s.blocked.slice(); for (const c of cells) b[c] = 1; const d = flow(b, [m.exit]); if (m.gates.some(q => d[q.cell] > 1e8) || bridgeShut(m, b)) continue; const way = pathCells(b, m, g, d), longer = way.length - from; if (longer < 3) continue;
       if (s.creeps.some(c => !CREEPS[c.kind].fly && Math.abs(c.y - y) < 1.6)) continue;
-      const add = foes.map(f => (f.gate === g && !CREEPS[f.kind].fly ? (f.have + f.need * 0.5) * (longer / from) : 0)), v = gain(add), order = gap === G.rect[0] ? cells.reverse() : cells;      // zuerst weit weg von der Lücke
+      const add = foes.map(f => (f.gate === g && !CREEPS[f.kind].fly ? (f.have + f.need * 0.5) * (longer / from) : 0)), v = gain(add), order = gap - G.rect[0] < G.rect[2] - gap ? cells.reverse() : cells;      // zuerst weit weg von der Lücke
       offer({ act: 'row', kind: 'wall', cells: order, level: 1, cost: cells.length * UNITS.wall.cost }, v.sum, () => ({ ...reason(v.best, 'wall', cells[0], 0), longer }));
     }
   }

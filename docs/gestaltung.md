@@ -41,8 +41,10 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 
 - Das Land soll weit wirken. Dafür sorgen der flache Blick (48 Grad), der weite Winkel, Wald bis zum Rand, ziehende Wolkenschatten und kleine Vögel.
 - Zum Start zeigt die Kamera das ganze Land und gleitet dann zur eigenen Bahn.
+- Die Lichtung ist eine Landschaft, die zufällig eine gute Karte abgibt. Jede Engstelle hat einen Grund im Gelände: eine Furt im Bach, ein Felsen, eine Waldzunge. Gerade Ränder und Rechtecke gibt es nur dort, wo Menschen gebaut haben, also in Winterthur.
+- Hügel und Bäume vor einem Weg bleiben niedrig, dahinter dürfen sie hoch sein. `behind` in `terrain.ts` rechnet das aus.
 - Sümpfe sind ausgefranste Tümpel mit Moos, Schlamm und Wasserlinsen, nie Rechtecke.
-- Zwischen zwei Bahnen liegt ein Felsgrat, drei Felder breit und niedrig genug, dass er niemanden verdeckt.
+- Zwischen zwei Tälern liegt ein bewachsener Grat, mindestens drei Felder breit und niedrig genug, dass er niemanden verdeckt.
 - Fahnen und gestrichelte Linien in der Farbe der Person zeigen, wo eine Bahn aufhört. Das Raster erscheint nur dort, wo man bauen darf. Wer etwas in der Hand hält, sieht freie Felder hell: Wiese grün, Sumpf kräftiger, Felsvorsprünge golden.
 - Winterthur ist eine ganze Stadt. Rund um die Baufelder stehen dichte Quartiere mit Strassen, dazu Wahrzeichen mit Ortsschild. Wald gibt es nur auf den Hügeln. Die Baufelder bleiben frei, gemalte Gärten und Pflaster stören niemanden.
 - Wahrzeichen sind vereinfacht nachgebaut, ohne Logos und Firmennamen.
