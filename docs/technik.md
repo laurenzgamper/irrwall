@@ -69,8 +69,18 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 
 - `inset()` meldet der Kamera, was die Oberfläche verdeckt, auch links und rechts. `Board.turnTo` dreht die Karte im Hochformat, `reach` vertauscht dann Länge und Breite. Was zur Kamera schaut, zum Beispiel Ortsschilder, dreht `World.face` mit.
 - Gesten stehen in `scene.ts` bei den Zeigern: `press`, `pan`, `paint`, `aim` (lange drücken), `pinch` (zwei Finger).
-- Handys beginnen auf «Niedrig». Weil ihre Bildpunkte klein sind, zählt die Bilddichte dort 1,7-fach (`fit`).
+- Weil ihre Bildpunkte klein sind, zählt die Bilddichte dort 1,7-fach (`fit`).
 - Prüfen in Chrome mit eingeschalteter Geräteansicht, hoch und quer, mit einer und mit acht Personen. Danach einmal auf einem echten Handy.
+
+## Grafikstufen
+
+`Governor` in `quality.ts` misst die Bildrate und wählt die Stufe. Ein neues Gerät beginnt auf «Niedrig» und steigt nach drei guten Sekunden um eine Stufe, bis «Voll» oder bis es stockt.
+
+- Im Browser liegt unter `irrwall-leistung` ein Text wie `3:4:2`: Stufe 3 lief in einer Welle flüssig, Stufe 4 war zu viel, der dritte Wert zählt die Fehlschläge. Der nächste Start beginnt mit der ersten Zahl. Die zu hohe Stufe kommt erst nach einer Pause wieder dran, die sich mit jedem Fehlschlag verdoppelt.
+- Das Menü allein beweist höchstens «Mittel», weil Wellen mehr brauchen. Beim Start der Partie geht `enter` darum auf die bewährte Stufe zurück.
+- Bringt Senken nichts, ist die Grafik nicht schuld (Bildschirm mit 30 Hz, Stromsparmodus). Dann gilt die gemessene Bildrate als flüssig.
+- Hinauf geht es über `Board.raise`: Mehr Lichter verlangen neue Programme, die Grafikkarte übersetzt sie im Hintergrund, erst dann wechselt das Bild. `compile` braucht dafür dasselbe Ziel wie das Bild, sonst entstehen die falschen Programme.
+- Eine von Hand gewählte Stufe liegt unter `irrwall-grafik` und bleibt fest.
 
 ## Feinheit der Figuren
 

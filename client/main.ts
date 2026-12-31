@@ -74,7 +74,7 @@ let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, last
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; wanted++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; tipAt = -9; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.enter(); demo++; wanted++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; tipAt = -9; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
@@ -357,9 +357,12 @@ $('feed').onsubmit = async e => {
 $('feedText').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') feedOpen(false); });
 
 // ---------- Bildrate und Grafikstufe ----------
-const saved = store.get('grafik'), gov = new Governor(/^[0-4]$/.test(saved) ? +saved : /^a[0-4]$/.test(saved) ? Math.max(small() ? 0 : 2, +saved[1]) : small() ? 1 : 3); if (/^[0-4]$/.test(saved)) gov.auto = false;
-const keepLevel = () => store.set('grafik', (gov.auto ? 'a' : '') + gov.level);
-gov.onChange = (l, why) => { board.quality(LEVELS[l]); keepLevel(); if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`); drawGfx(); };
+const saved = store.get('grafik'), gov = new Governor(store.get('leistung'), /^[0-4]$/.test(saved) ? +saved : undefined); gov.auto = !/^[0-4]$/.test(saved);      // «grafik»: von Hand gewählt. «leistung»: was dieses Gerät erwiesenermassen schafft
+gov.onKeep = m => store.set('leistung', m);
+gov.onChange = (l, why) => {
+  drawGfx(); if (why === 'up') { gov.busy = true; void board.raise(LEVELS[l], () => gov.level === l).finally(() => { if (gov.level === l) gov.busy = false; }); return; }
+  gov.busy = false; board.quality(LEVELS[l]); if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`);
+};
 function graph(cv: HTMLCanvasElement, big: boolean) {
   const c = cv.getContext('2d')!, w = cv.width, h = cv.height, v = gov.hist, n = big ? 60 : 20, top = Math.max(70, ...v), y = (f: number) => h - 3 - (Math.min(f, top) / top) * (h - 8); c.clearRect(0, 0, w, h);
   if (big) { c.font = '800 20px "Alegreya Sans"'; for (const f of [30, 60]) { c.strokeStyle = 'rgba(190,205,255,.25)'; c.lineWidth = 2; c.beginPath(); c.moveTo(34, y(f)); c.lineTo(w, y(f)); c.stroke(); c.fillStyle = '#b9c3e6'; c.fillText(String(f), 6, y(f) + 7); } }
@@ -370,7 +373,7 @@ function drawGfx() {
   text($('gfxNote'), `${f} Bilder pro Sekunde, das langsamste brauchte ${Math.round(gov.worst)} ms. ${gov.auto ? `Die Automatik hat «${LEVELS[gov.level].name}» gewählt.` : `Fest auf «${LEVELS[gov.level].name}».`}`); graph($<HTMLCanvasElement>('gfxLine'), true);
   $('gfxSet').querySelectorAll('button').forEach((q, i) => q.classList.toggle('on', i ? !gov.auto && gov.level === LEVELS.length - i : gov.auto));
 }
-$('gfxSet').append(...['Automatisch', ...LEVELS.map(l => l.name).reverse()].map((t, i) => { const b = el('button', '', t) as HTMLButtonElement; b.onclick = () => { gov.choose(i ? LEVELS.length - i : -1); keepLevel(); drawGfx(); }; return b; }));
+$('gfxSet').append(...['Automatisch', ...LEVELS.map(l => l.name).reverse()].map((t, i) => { const b = el('button', '', t) as HTMLButtonElement; b.onclick = () => { gov.choose(i ? LEVELS.length - i : -1); store.set('grafik', i ? String(LEVELS.length - i) : ''); drawGfx(); }; return b; }));
 for (const id of ['full', 'fullMenu']) { show(id, document.fullscreenEnabled); $(id).onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Dein Browser erlaubt hier kein Vollbild.', true)); }
 $('fps').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; $('gfxMenu').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; setInterval(() => board && (!$('hud').hidden || !$('gfx').hidden) && drawGfx(), 1000);
 
@@ -397,6 +400,6 @@ requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); layout(); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
   document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); void attract();
   const c = new URLSearchParams(location.search).get('raum'); if (isServer && c && /^[A-Za-z]{4}$/.test(c)) code.value = c.toUpperCase();
-  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) gov.push(t - before); } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
+  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
 }, 30));
 (async () => { const api = await (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude?.use('room').catch(() => null); if (api) roomApi = api as RoomApi; })();
