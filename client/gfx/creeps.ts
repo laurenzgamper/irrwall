@@ -1,7 +1,7 @@
 // Die Gegner: Modelle mit Gelenken und ihr Gang. Blick entlang +X, Füsse bei y = 0, Höhe etwa 1.
 // Die Füsse haften beim Auftreten am Boden. Knie, Hüfte, Kopf und Schwanz ergeben sich daraus.
 import * as THREE from 'three';
-import { Kit, Fine, shapeOf, box, cyl, cone, ball, boulder, ringOf, more } from './models.ts';
+import { Kit, Fine, fine, shapeOf, box, cyl, cone, ball, boulder, ringOf, more } from './models.ts';
 import type { Mat } from './models.ts';
 import type { CreepKind } from '../../shared/config.ts';
 
@@ -105,11 +105,17 @@ function brute(K: boolean): Draw {
 
 const cache = new Map<CreepKind, () => CreepModel>();
 export function creep(kind: CreepKind): CreepModel { let f = cache.get(kind); if (!f) cache.set(kind, (f = make(kind, DRAW[kind]))); return f(); }
-/** Baut aus einer Zeichnung ein bewegliches Modell. */
-export function make(kind: CreepKind, draw: () => Draw): () => CreepModel {
-  const figures = (d: Draw) => [...d.b.kits].map(([n, k]) => [n, k.k.figure(n)] as const), D = draw(), F = figures(D), fine = new Fine(() => shapeOf(figures(draw()).map(q => q[1]))), K = D.b.kits;
+const figures = (d: Draw) => [...d.b.kits].map(([n, k]) => [n, k.k.figure(n)] as const);
+/** Was der Hintergrund baut (`smith.ts`): den groben Gegner mit allen Gelenken, oder nur seine Netze in einer Feinheit. */
+export const sketchCreep = (kind: CreepKind, draw = DRAW[kind]) => { const D = draw(); return { D, F: figures(D) }; }, shapeCreep = (kind: CreepKind, q: number) => { const keep = fine.q; fine.q = q; try { return shapeOf(sketchCreep(kind).F.map(f => f[1])); } finally { fine.q = keep; } };
+export const creepKnown = (kind: CreepKind) => cache.has(kind);
+/** Übernimmt einen Gegner aus dem Hintergrund. */
+export function learnCreep(kind: CreepKind, d: ReturnType<typeof sketchCreep>) { if (!cache.has(kind)) cache.set(kind, make(kind, DRAW[kind], d)); }
+/** Baut aus einer Zeichnung ein bewegliches Modell. Entwürfe mit eigener Zeichnung entstehen immer hier, der Hintergrund kennt sie nicht. */
+export function make(kind: CreepKind, draw: () => Draw, done?: ReturnType<typeof sketchCreep>): () => CreepModel {
+  const { D, F } = done ?? sketchCreep(kind, draw), fein = new Fine(() => shapeOf(sketchCreep(kind, draw).F.map(q => q[1])), draw === DRAW[kind] ? { kind, level: 0, owner: 0 } : undefined), K = D.b.kits;
   return () => {
-    const root = new THREE.Group(), J: Record<string, THREE.Object3D> = {}; root.userData.fine = fine;
+    const root = new THREE.Group(), J: Record<string, THREE.Object3D> = {}; root.userData.fine = fein;
     for (const [n, g] of F) { const o = new THREE.Group(), { at, up } = K.get(n)!, U = up ? K.get(up)!.at : [0, 0, 0]; o.add(...g.clone().children); o.position.set(at[0] - U[0], at[1] - U[1], at[2] - U[2]); J[n] = o; } for (const [n] of F) (J[K.get(n)!.up] ?? root).add(J[n]);
     const legs = D.b.legs.map(l => ({ ...l, hip: J[l.name], knee: J[l.name + 'k'], foot: J[l.name + 'f'], a: l.r * 0.6, l: (l.y - l.r * 0.6) * 0.545 })), m: CreepModel = { root, J, legs, hipY: D.hipY, gait: D.gait, h: D.h, fly: !!D.fly, kind }; walk(m, { step: 0, go: 0, turn: 0, hurt: 0, t: 0, id: 0 }); return m;
   };

@@ -1062,8 +1062,13 @@ function draw(kind: FolkKind, level: number, owner: number) {
   if (!snug && level === MAX_LEVEL && rank > 0 && rank !== 3 && rank !== 6) r.j('head').add('glow', torus(king ? 0.34 : 0.23, 0.011, 6, 26), RACE_GLOW[race][1], [-0.08, king ? 0.62 : 0.52, 0], [1.4, 0, 0], 1, 1, 1.5);
   return { r, top, h: base.h, scale, foot: snug ? (king ? snug.king : snug.foot) : 1, race, rank, bg: base.k.figure('fuss'), parts: [...r.k].map(([n, k]) => [n, k.figure(n)] as const) };
 }
-function make(kind: FolkKind, level: number, owner: number): () => FolkModel {
-  const { r, top, h, scale, foot, race, rank, bg, parts } = draw(kind, level, owner), f = new Fine(() => { const q = draw(kind, level, owner); return shapeOf([q.bg, ...q.parts.map(p => p[1])]); });
+/** Was der Hintergrund baut (`smith.ts`): die grobe Figur mit allen Gelenken, oder nur ihre Netze in einer Feinheit. */
+export const sketch = draw, shape = (kind: FolkKind, level: number, owner: number, q: number) => { const keep = fine.q; fine.q = q; try { const d = draw(kind, level, owner); return shapeOf([d.bg, ...d.parts.map(p => p[1])]); } finally { fine.q = keep; } };
+export const folkKnown = (kind: FolkKind, level: number, owner: number) => cache.has(kind + level + owner);
+/** Übernimmt eine Figur aus dem Hintergrund. */
+export function learnFolk(kind: FolkKind, level: number, owner: number, d: ReturnType<typeof draw>) { const key = kind + level + owner; if (!cache.has(key)) cache.set(key, make(kind, level, owner, d)); }
+function make(kind: FolkKind, level: number, owner: number, done?: ReturnType<typeof draw>): () => FolkModel {
+  const { r, top, h, scale, foot, race, rank, bg, parts } = done ?? draw(kind, level, owner), f = new Fine(() => { const q = draw(kind, level, owner); return shapeOf([q.bg, ...q.parts.map(p => p[1])]); }, { kind, level, owner });
   return () => {
     const root = new THREE.Group(), body = new THREE.Group(), J: FolkModel['J'] = {}, all = new Map<string, THREE.Object3D>(); root.userData.fine = f; root.add(bg.clone(), body); root.children[0].scale.set(foot, 1, foot); body.position.y = h; body.scale.setScalar(scale);
     for (const [n, g] of parts) { const o = new THREE.Group(); const kids = g.clone().children; if (kids.length) o.add(...kids); o.position.set(...r.at.get(n)!); o.scale.setScalar(r.size.get(n) ?? 1); all.set(n, o); if (n !== 'hip') J[n as Joint] = o; }
@@ -1098,14 +1103,15 @@ const ZERO: V3 = [0, 0, 0];
 // ---------- Skelette des Schattenhofs ----------
 export interface MinionModel { root: THREE.Group; limbs: { o: THREE.Object3D; amp: number; phase: number }[] }
 let mini: (() => MinionModel) | null = null;
-export function minion(): MinionModel {
-  if (!mini) {
+export const minionKnown = () => !!mini;
+/** Übernimmt das Skelett aus dem Hintergrund oder baut es selbst. */
+export function learnMinion(done?: ReturnType<typeof sketchMinion>) { if (mini) return mini; const d = done ?? sketchMinion(); mini = () => { const root = new THREE.Group(); root.add(d.bg.clone()); return { root, limbs: d.limbs.map(l => { const o = l.g.clone(); o.position.set(...l.at); root.add(o); return { o, amp: l.amp, phase: l.phase }; }) }; }; return mini; }
+export const minion = (): MinionModel => learnMinion()();
+export function sketchMinion() {
     const keep = fine.q; fine.q = 1; F = 3; const b = new Kit(), limbs: { k: Kit; at: V3; amp: number; phase: number }[] = []; b.add('skin', tube([[-0.02, 0.34, 0], [-0.045, 0.46, 0], [-0.02, 0.6, 0], [0.02, 0.72, 0]], [0.032, 0.026, 0.03, 0.022], 7, [BEIN[1], BEIN[2]], [1], 1, 16), 0xffffff); b.add('skin', ball(0.085, 10, 8), BEIN[1], [-0.02, 0.36, 0], ZERO, [0.7, 0.55, 1.25]);
     for (let i = 0; i < 4; i++) for (const z of [-1, 1]) { const y = 0.66 - i * 0.06, r = [0.1, 0.12, 0.115, 0.095][i]; b.add('skin', tube([[-0.03, y, 0], [-0.02, y + 0.01, r * z], [0.07, y - 0.025, r * 0.9 * z], [0.1, y - 0.035, 0.02 * z]], [0.012, 0.017, 0.014, 0.008], 5, [BEIN[1], BEIN[2]], [1], 1, 12), 0xffffff, ZERO, ZERO, 1, 1, 1.1); } b.add('skin', tube([[-0.01, 0.7, -0.15], [0.02, 0.73, 0], [-0.01, 0.7, 0.15]], [0.016, 0.02, 0.016], 6, [BEIN[2]]), 0xffffff); pate(b, [0.04, 0.86, 0], 0.135, [0, 0, -0.06], 0x9cf05a);
     b.add('cloth', tatter(0.2, 0.1, 0.13, 0x5a4a6a, { teeth: 7, rag: 0.4, seed: 5 }), 0xffffff, [-0.01, 0.4, 0]); b.add('aura', new THREE.SphereGeometry(0.085, 8, 6), 0x3a9a4a, [0.02, 0.56, 0], ZERO, 1, 1, 0.8);
     const limb = (at: V3, amp: number, phase: number, f: (k: Kit) => void) => { const k = new Kit(); f(k); limbs.push({ k, at, amp, phase }); }; for (const z of [-1, 1]) limb([-0.01, 0.35, z * 0.08], 0.75, z > 0 ? 0 : 3.14, k => { bone(k, [0, 0, 0], [0.03, -0.17, 0], 0.021); bone(k, [0.03, -0.18, 0], [0, -0.33, 0], 0.018); k.add('skin', tube([[-0.03, -0.34, 0], [0.04, -0.335, 0.005 * z], [0.1, -0.35, 0.01 * z]], [0.018, 0.024, 0.012], 6, [BEIN[1], BEIN[2]]), 0xffffff); });
     limb([0, 0.69, 0.16], 0.6, 3.14, k => { bone(k, [0, 0, 0], [0.02, -0.17, 0.03], 0.018); bone(k, [0.02, -0.17, 0.03], [0.16, -0.12, 0.02], 0.015); bone(k, [0.17, -0.2, 0.02], [0.24, 0.3, 0], 0.03, [0x7a6a50, 0xb8a888, 0xe0d4b0]); reach(k, [0.17, -0.12, 0.02], [0, 0, -1.5], 0.11, 0.9, { arm: 0 }); }); limb([0, 0.69, -0.16], 0.45, 0, k => { bone(k, [0, 0, 0], [0.06, -0.15, -0.03], 0.018); bone(k, [0.06, -0.15, -0.03], [0.21, -0.09, -0.02], 0.015); reach(k, [0.23, -0.08, -0.02], [0, 0, -1.1], 0.15, 0.25, { arm: 0, left: true }); });
-    const bg = b.figure(), lg = limbs.map(l => l.k.figure()); fine.q = keep; mini = () => { const root = new THREE.Group(); root.add(bg.clone()); return { root, limbs: limbs.map((l, i) => { const o = lg[i].clone(); o.position.set(...l.at); root.add(o); return { o, amp: l.amp, phase: l.phase }; }) }; };
-  }
-  return mini();
+    const bg = b.figure(), made = limbs.map(({ k, at, amp, phase }) => ({ g: k.figure(), at, amp, phase })); fine.q = keep; return { bg, limbs: made };
 }

@@ -1,7 +1,7 @@
 import { Board } from './scene.ts';
 import type { Tool } from './scene.ts';
-import { icon, stoneUrl } from './gfx/icons.ts';
-import { folk } from './gfx/folk.ts';
+import { iconNow, iconSoon, stoneUrl } from './gfx/icons.ts';
+import { order, idle } from './gfx/workshop.ts';
 import { VOICES } from './voices.ts';
 import { Governor, LEVELS } from './quality.ts';
 import { bench, card, STAGES, FINE_NAMES } from './bench.ts';
@@ -28,7 +28,7 @@ const COLORS = ['#f2402e', '#2f8cf6', '#ffc02a', '#a955f2', '#1fc4c0', '#ff7ac0'
 /** Tasten für Palisade, die Ränge und das Haus. Der König kommt zuletzt. */
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8'];      // WASD bewegt die Kamera
 
-let board: Board, ses: Session | null = null, snap: Snapshot | null = null, roomApi: RoomApi | null = null, diff: Difficulty = 1, demo = 0;
+let board: Board, ses: Session | null = null, snap: Snapshot | null = null, roomApi: RoomApi | null = null, diff: Difficulty = 1, /** Nummer des laufenden und des zuletzt bestellten Vorführspiels. */ demo = 0, wanted = 0;
 declare const __BUILD__: string;
 const isServer = !!document.querySelector('meta[name="irrwall-server"]');
 const me = () => snap?.p[ses?.slot ?? -1];
@@ -37,37 +37,44 @@ const myRace = () => RACES[me()?.[6] ?? 0], kit = (): UnitKind[] => { const u = 
 const firstName = (u: UnitView) => (u.kind === 'wall' ? '' : RACES[UNITS[u.kind].race].names[u.who]);
 const text = (e: HTMLElement, v: string) => { if (e.textContent !== v) e.textContent = v; };
 function el(tag: string, cls = '', ...kids: (Node | string)[]) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
-const pic = (kind: UnitKind | CreepKind, level = 1, owner = ses?.slot ?? 0) => { const i = document.createElement('img'); i.src = icon(kind, level, Math.max(0, owner)); i.alt = ''; i.draggable = false; return i; };
+/** Platzhalter, bis das Bild einer Figur fertig ist. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const pic = (kind: UnitKind | CreepKind, level = 1, owner = ses?.slot ?? 0) => { const i = document.createElement('img'), o = Math.max(0, owner), u = iconNow(kind, level, o); i.src = u ?? BLANK; if (!u) void iconSoon(kind, level, o).then(v => { i.src = v; }); i.alt = ''; i.draggable = false; return i; };
 const svg = (d: string) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`; return t.content.firstChild!; };
 
 // ---------- Vorausarbeiten ----------
-/** Baut Modelle und Bilder eines Volkes in Pausen, damit im Spiel nichts stockt. */
-let chores: (() => void)[] = [], busy = false; const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
+/** Kleine Arbeiten für Pausen. Modelle und Bilder der Figuren entstehen dagegen im Hintergrund, siehe `gfx/workshop.ts`. */
+let chores: (() => void)[] = [], busy = false;
 function chore() { const f = chores.shift(); if (!f) { busy = false; return; } f(); idle(chore); }
 const ready = new Set<string>(); let laid = 0, layT = 0;
-function prepare(race: number, owner: number) { const key = race + ':' + owner; if (ready.has(key)) return; ready.add(key); const own = owner === ses?.slot; for (const l of [1, 2, 3]) for (const k of RACES[race].units) chores.push(() => { if (own) icon(k, l, owner); else folk(k, l, owner); }); if (!busy) { busy = true; idle(chore); } }
+function prepare(race: number, owner: number) { const key = race + ':' + owner; if (ready.has(key)) return; ready.add(key); const own = owner === ses?.slot; for (const l of [1, 2, 3]) for (const k of RACES[race].units) void (own ? iconSoon(k, l, owner, false) : order({ kind: k, level: l, owner, q: 0 })); }
 
 // ---------- Startbild: ein Vorführspiel im Hintergrund ----------
-function attract(solo = -1) {
+/** Der bisherige Kampf läuft weiter, bis alle Figuren des neuen gebaut sind. */
+async function attract(solo = -1) {
+  const mine = ++wanted; if (!board.menu) { demo++; board.menu = true; board.clearBoard(); }      // aus einer Partie zurück: das alte Feld weg
+ 
   const sim = new Sim(); sim.join('a'); sim.join('b'); sim.command(0, { k: 'start', diff: 2 }); sim.lay(1); sim.players.forEach(p => (p.gold = 99999));
   sim.players[0].race = solo < 0 ? demo % 4 : solo; sim.players[1].race = solo < 0 ? (demo + 2) % 4 : solo; const rows = [2, 5, 8, 15, 18, 21], G = sim.map.gates[0].rect;
   const ranks = [1, 2, 0, 4, 3, 6], had = [0, 0]; let i = 0;
   for (const [n, y] of rows.entries()) for (let c = G[0], gap = ends(sim.map, 0, y)[n % 2]; c <= G[2]; c++) if (c !== gap && !sim.map.base[c + y * W]) { const slot = c > (G[0] + G[2]) / 2 ? 1 : 0, cell = c + y * W; if (i++ % 2 === 0 || sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[ranks[had[slot]++ % 6]] })) sim.command(slot, { k: 'build', cell, kind: 'wall' }); if (i % 3) { sim.command(slot, { k: 'up', cell }); if (i % 5 < 2) sim.command(slot, { k: 'up', cell }); } }
   for (const [slot, cell] of [[0, spot(6, 11)], [1, spot(12, 11)]]) { sim.command(slot, { k: 'build', cell, kind: RACES[sim.players[slot].race].units[5] }); sim.command(slot, { k: 'up', cell }); }
-  sim.wave = 7; sim.timer = 0; sim.lives = 9999; const run = ++demo; board.menu = true; board.interval = 50; board.clearBoard(); for (let i = 0; i < 160; i++) sim.step();
-  const id = setInterval(() => { if (run !== demo) return clearInterval(id); if (document.hidden) return; sim.step(); if (sim.phase === 'build') { sim.wave = 7 + (sim.wave % 7); sim.timer = 0; } if (!sim.running) { clearInterval(id); return attract(solo); } board.apply(encode(sim)); }, 50);
+  sim.wave = 7; sim.timer = 0; sim.lives = 9999; for (let i = 0; i < 160; i++) sim.step();
+  await Promise.all([...sim.units.values()].map(u => (u.kind === 'wall' ? null : order({ kind: u.kind, level: u.level, owner: u.owner, q: 0 }, true).then(() => { if (mine === wanted) board.stock(u.kind as FolkKind, u.level, u.owner); })))); await Promise.all([...CREEP_KINDS, 'bones' as const].map(kind => order({ kind, level: 0, owner: 0, q: 0 }, true))); if (mine !== wanted) return;
+  const run = ++demo; board.menu = true; board.interval = 50; board.clearBoard(); board.apply(encode(sim));      // gleich zeigen, sonst malt ein leeres Bild den Weg neu
+  const id = setInterval(() => { if (run !== demo) return clearInterval(id); if (document.hidden) return; sim.step(); if (sim.phase === 'build') { sim.wave = 7 + (sim.wave % 7); sim.timer = 0; } if (!sim.running) { clearInterval(id); return void attract(solo); } board.apply(encode(sim)); }, 50);
 }
 
 // ---------- Sitzung ----------
-function begin(s: Session) { ses?.leave(); ses = s; $('pause').classList.remove('on'); show('pauseSign', false); snap = null; demo++; lastPhase = ''; board.clearBoard(); board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
+function begin(s: Session) { ses?.leave(); ses = s; $('pause').classList.remove('on'); show('pauseSign', false); snap = null; lastPhase = ''; board.interval = s.interval; s.onStatus = (t, fatal) => { if (fatal) { home(); $('note').textContent = t; } else if (t) toast(t, true); }; s.onSnap = onSnap; }
 let page = '-';
 function section(id: 'home' | 'lobby' | 'end' | '') { if (id === page) return; page = id; feedOpen(false); giftClose(); show('menu', !!id); for (const k of ['home', 'lobby', 'end']) show(k, k === id); show('hud', !id); void wake(!id); }
-function home() { if (speaker.s) speaker.s.mood = { ...speaker.s.mood, phase: 'menu', boss: false }; tonPhase = ''; ses?.leave(); ses = null; snap = null; setTool(null); section('home'); attract(); }
+function home() { if (speaker.s) speaker.s.mood = { ...speaker.s.mood, phase: 'menu', boss: false }; tonPhase = ''; ses?.leave(); ses = null; snap = null; setTool(null); section('home'); void attract(); }
 let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, lastPhase = '', keyMates = '', keyInfo = '', keyCard = '';
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; wanted++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
@@ -218,11 +225,12 @@ function drawMap(s: Snapshot) {
 }
 /** Grösse und Lage der Karte im kleinen Bild. */
 function mapScale() { const [c0, r0, c1, r1] = board.map.rect, K = Math.min(300 / (r1 - r0 + 1), 220 / (c1 - c0 + 1)); return { K, ox: (300 - (r1 - r0 + 1) * K) / 2, oy: (220 - (c1 - c0 + 1) * K) / 2 }; }
+let keySeats = '';
 function drawLobby(s: Snapshot) {
   const land = s.ld ? TOWN : s.p.length; if (land !== laid) { laid = land; clearTimeout(layT); if (laid > 1) layT = window.setTimeout(() => { const n = laid; chores.unshift(() => board.ready(n)); if (!busy) { busy = true; idle(chore); } }, 1500); }      // erst wenn niemand mehr dazukommt, eine grosse Karte braucht Zeit
   section('lobby'); const multi = ses!.kind !== 'solo'; show('codebox', multi); show('seats', multi); text($('roomCode'), ses!.code);
-  $('seats').replaceChildren(...Array.from({ length: Math.min(MAX_PLAYERS, Math.max(4, s.p.length + 2 - (s.p.length % 2))) }, (_, i) => { const p = s.p[i], li = el('li', p ? '' : 'free', el('i'), p ? p[0] + (i === ses!.slot ? ' (du)' : '') : 'Frei', ...(p ? [el('small', '', RACES[p[6]].name)] : [])); li.style.setProperty('--c', COLORS[i]); return li; }));
-  const mine = s.p[ses!.slot]?.[6] ?? 0, rk = mine + ':' + s.p.map(p => p[6]).join(); if (rk !== keyRace) { if (!keyRace.startsWith(mine + ':')) attract(mine); keyRace = rk; $('races').replaceChildren(...RACES.map((r, i) => { const b = el('button', i === mine ? 'on' : '', pic(r.units[2], 1, ses!.slot), el('span', '', r.name)) as HTMLButtonElement; b.type = 'button'; b.style.setProperty('--rc', r.color); b.onclick = () => { store.set('volk', String(i)); send({ k: 'race', r: i }); }; return b; })); $('parade').replaceChildren(...[0, 1, 2, 3, 4, 6, 5].map(q => RACES[mine].units[q]).map((k, i) => { const d = el('div', '', pic(k, 1, ses!.slot), el('small', '', UNITS[k].name)); d.style.setProperty('--h', [38, 45, 58, 56, 60, 62, 92][i] + 'px'); return d; })); $('raceInfo').replaceChildren(RACES[mine].info + ' ', el('b', '', RACES[mine].trait)); $('raceTips').replaceChildren(...TIPS[mine as RaceId].map(t => el('li', '', t))); }
+  const sk = JSON.stringify([ses!.slot, s.p.map(p => [p[0], p[6]])]); if (sk !== keySeats) { keySeats = sk; $('seats').replaceChildren(...Array.from({ length: Math.min(MAX_PLAYERS, Math.max(4, s.p.length + 2 - (s.p.length % 2))) }, (_, i) => { const p = s.p[i], li = el('li', p ? '' : 'free', el('i'), p ? p[0] + (i === ses!.slot ? ' (du)' : '') : 'Frei', ...(p ? [el('small', '', RACES[p[6]].name)] : [])); li.style.setProperty('--c', COLORS[i]); return li; })); }
+  const mine = s.p[ses!.slot]?.[6] ?? 0, rk = mine + ':' + s.p.map(p => p[6]).join(); if (rk !== keyRace) { if (!keyRace.startsWith(mine + ':')) void attract(mine); keyRace = rk; $('races').replaceChildren(...RACES.map((r, i) => { const b = el('button', i === mine ? 'on' : '', pic(r.units[2], 1, ses!.slot), el('span', '', r.name)) as HTMLButtonElement; b.type = 'button'; b.style.setProperty('--rc', r.color); b.onclick = () => { store.set('volk', String(i)); send({ k: 'race', r: i }); }; return b; })); $('parade').replaceChildren(...[0, 1, 2, 3, 4, 6, 5].map(q => RACES[mine].units[q]).map((k, i) => { const d = el('div', '', pic(k, 1, ses!.slot), el('small', '', UNITS[k].name)); d.style.setProperty('--h', [38, 45, 58, 56, 60, 62, 92][i] + 'px'); return d; })); $('raceInfo').replaceChildren(RACES[mine].info + ' ', el('b', '', RACES[mine].trait)); $('raceTips').replaceChildren(...TIPS[mine as RaceId].map(t => el('li', '', t))); }
   $('maps').hidden = !ses!.host; $('maps').querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === s.ld));
   text($('mapInfo'), s.ld ? 'Sechs Tore, eines je Stadtteil. Ihr verteidigt die Altstadt mit der Stadtkirche. Alle fünf Wellen geht ein weiteres Tor auf.' : multi ? [ 'Allein gibt es ein Tor. Sobald jemand dazukommt, wird die Karte grösser.', 'Jeder hat eine eigene Bahn mit eigenem Tor. Vor der Quelle kommen beide zusammen, dort baut ihr gemeinsam.', 'Jeder hat eine eigene Bahn mit eigenem Tor. In der Mitte steht die Quelle, dort baut ihr gemeinsam.'][Math.min(2, s.p.length - 1)] : '');
   const st = $<HTMLButtonElement>('startBtn'); st.disabled = !ses!.host; text(st, ses!.host ? 'Spiel starten' : `Warte auf ${s.p[0]?.[0] ?? 'den Gastgeber'}`); $('diff').hidden = !ses!.host;
@@ -387,7 +395,7 @@ $('testBtn').onclick = testOpen; $('benchGo').onclick = () => void testRun(); $(
 addEventListener('resize', layout); layout(); coachSet(coachOn);
 requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); layout(); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
-  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) chores.push(() => icon(k, 1, 0)); attract();
+  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); void attract();
   const c = new URLSearchParams(location.search).get('raum'); if (isServer && c && /^[A-Za-z]{4}$/.test(c)) code.value = c.toUpperCase();
   let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) gov.push(t - before); } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
 }, 30));

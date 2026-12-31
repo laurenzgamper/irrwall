@@ -5,6 +5,7 @@ export function rnd(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const hsl = (h: number, s: number, l: number, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
 function tex(w: number, h: number, draw: (c: C, r: () => number) => void, seed = 1, repeat = true) {
+  if (typeof document === 'undefined') return new THREE.Texture<HTMLCanvasElement>() as THREE.CanvasTexture;      // im Hintergrund entstehen nur Netze, siehe smith.ts
   const cv = canvas(w, h); draw(cv.getContext('2d')!, rnd(seed)); const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }

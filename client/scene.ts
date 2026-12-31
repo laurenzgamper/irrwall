@@ -162,7 +162,8 @@ export class Board {
   private lay(id: number) {
     this.ready(id); if (this.world) this.scene.remove(this.world.group); const old = this.world; this.world = this.worlds.get(id)!; this.world.detail(this.lush); this.map = MAPS[id]; center(this.map); this.scene.add(this.world.group); this.world.tufts.visible = this.world.air.visible = this.q.grass; this.lights.place(this.world, this.mySlot); if (old !== this.world) this.renderer.shadowMap.needsUpdate = true;
     const { hx, hz } = extent(this.map), w = hx * 2 + 1, h = hz * 2 + 1, K = w * h > 2500 ? 26 : w > 20 ? 44 : 84; this.crowd.cull = w > 20; this.dirtC.width = w * K; this.dirtC.height = h * K; this.dirtT.dispose(); this.dirt.scale.set(w, h, 1); this.gridM.scale.set(w, h, 1); this.gridKey = '';
-    this.crowd.reserve(this.handy ? 1 : this.map.town ? 8 : this.map.gates.length); this.blockRocks(); this.routes = this.findRoutes(); this.open = -1; this.pathKey = ''; this.world.swirls.forEach(q => (q.visible = true)); this.paintPath(); this.view = { x: 0, z: 0, zoom: 1, yaw: 0 }; this.goal = null; this.plant();
+    this.crowd.reserve(this.handy ? 1 : this.map.town ? 8 : Math.max(5, this.map.gates.length))      // auch das Menü zeigt mit der Zeit alle Völker
+   ; this.blockRocks(); this.routes = this.findRoutes(); this.open = -1; this.pathKey = ''; this.world.swirls.forEach(q => (q.visible = true)); this.paintPath(); this.view = { x: 0, z: 0, zoom: 1, yaw: 0 }; this.goal = null; this.plant();
   }
   /** Fahnen in der Farbe der Person, dort wo ihre Bahn ins gemeinsame Feld mündet. */
   private plant() {
@@ -353,13 +354,13 @@ export class Board {
   }
   /** Steht das im Bild? Was draussen ist, zeichnet und bewegt niemand. Der Rand lässt Platz für lange Schatten und hohe Könige. */
   private seen(o: THREE.Object3D) { const { x, z } = o.position, e = this.edges; let on = true; if (!this.menu) for (let i = 0; i < 12; i += 3) if (e[i] * x + e[i + 1] * z + e[i + 2] < -3.6) { on = false; break; } if (o.visible !== on) { o.visible = on; if (on) delete (o as { updateMatrixWorld?: unknown }).updateMatrixWorld; else o.updateMatrixWorld = () => {}; } return on; }
-  /** Prüft reihum einen Teil der Figuren und baut höchstens ein feines Modell je Bild, damit nichts stockt. */
+  /** Prüft reihum einen Teil der Figuren und bestellt feine Modelle im Hintergrund (`workshop.ts`), damit nichts stockt. */
   private lush = true;
   private refine(now: number) {
     if (this.testing) return; const near = this.menu ? 99 : this.renderer.getPixelRatio() / this.unit(), lush = this.q.fine > 0 && this.finest > 0 && near > (this.lush ? 27 : 32); if (lush !== this.lush) { this.lush = lush; this.world.detail(lush); }
     const px = ((this.renderer.domElement.height || 1) / 2) / Math.tan((FOV * Math.PI) / 360), most = Math.min(this.q.fine, this.finest), n = 8; let i = 0; this.turn = (this.turn + 1) % n;
     for (const o of this.folk.values()) if (i++ % n === this.turn) this.wish(o.m.root, o.m.top, px, most); for (const c of this.creeps.values()) if (i++ % n === this.turn) this.wish(c.m.root, c.m.h * c.scale * 0.8, px, Math.min(2, most));
-    if (this.wanted.length && now - this.built > 220) { const w = this.wanted.shift()!; w.f.make(w.q); this.built = performance.now(); }
+    if (this.wanted.length && now - this.built > 220) { const w = this.wanted.shift()!; w.f.fetch(w.q); this.built = performance.now(); }
   }
   /** Neue Figuren schauen zum nächsten Stück Weg. */
   /** Wohin eine Figur in Ruhe schaut: halb zum Weg, halb zur Kamera, damit man ihr Gesicht sieht. */
@@ -386,6 +387,8 @@ export class Board {
     if (def.gold && !this.menu) this.text(p.x, c.top, p.z, '+' + def.gold);
   }
   private text(x: number, y: number, z: number, t: string) { if (document.querySelectorAll('.coin').length > 18) return; const v = new V(x, y, z).project(this.cam), e = document.createElement('span'); e.className = 'coin'; e.textContent = t; e.style.left = (v.x * 0.5 + 0.5) * 100 + '%'; e.style.top = (0.5 - v.y * 0.5) * 100 + '%'; this.el.append(e); setTimeout(() => e.remove(), 900); }
+  /** Nimmt eine Figur auf Vorrat ins Lager, sobald sie gebaut ist. */
+  stock(kind: FolkKind, level: number, owner: number) { this.crowd.stock(folk(kind, level, owner).root); }
   clearBoard() { this.lastUn = '-'; this.lastSeq = -1; this.units = []; this.film.clear(); for (const o of this.folk.values()) this.drop(o); this.folk.clear(); for (const b of this.bones.values()) this.gonePart(b.m.root); this.bones.clear(); this.fx.clear(); this.lastCast = -1; this.lastEn = '-'; for (const c of this.creeps.values()) this.gonePart(c.m.root); this.creeps.clear(); this.lives = 20; this.selected = -1; this.blockRocks(); this.buildWalls(); this.routes = this.findRoutes(); this.paintPath(); }
   ping(cell: number, slot: number) { this.noise('zeigen', 1, 0); const x = X(rowOf(cell)), z = Z(colOf(cell)); for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(this.ring.geometry, new THREE.MeshBasicMaterial({ color: C(TEAM[slot & 7], 2), transparent: true, depthTest: false, toneMapped: false })); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.1, z); this.scene.add(r); this.fades.push({ o: r, t: -i * 0.35 * this.rate, dur: 0.95 * this.rate, f: k => { r.scale.setScalar(0.1 + k * 1.5); (r.material as THREE.Material).opacity = 1 - k; }, end: () => this.scene.remove(r) }); } for (let i = 0; i < 24; i++) this.add.add(x, 0.1 + i * 0.12, z, 0, 1.4 / this.rate, 0, (0.9 + i * 0.03) * this.rate, 0.34, C(TEAM[slot & 7], 2)); }
 

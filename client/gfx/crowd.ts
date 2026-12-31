@@ -17,17 +17,18 @@ class Batch {
     const m = this.mesh, cast = m.onBeforeShadow; m.onBeforeShadow = (...a: Parameters<typeof cast>) => { for (const [id, l] of this.fine) m.setGeometryIdAt(id, l[0]); cast.apply(m, a); for (const [id, l] of this.fine) m.setGeometryIdAt(id, l[1]); };
   }
   private fine = new Map<number, [number, number]>();
-  private shape(g: THREE.BufferGeometry): number {
+  shape(g: THREE.BufferGeometry): number {
     let id = this.geo.get(g);
     if (id === undefined) {
-      const v = g.attributes.position.count, i = g.index!.count; if (this.usedV + v > this.verts || this.usedI + i > this.index) { this.verts = Math.ceil(Math.max(this.verts * 1.7, this.usedV + v)); this.index = Math.ceil(Math.max(this.index * 1.7, this.usedI + i)); this.mesh.setGeometrySize(this.verts, this.index); }
+      const v = g.attributes.position.count, i = g.index!.count; if (this.usedV + v > this.verts || this.usedI + i > this.index) { if (this.usedV + v > this.verts) this.verts = Math.ceil(Math.max(this.verts * 1.7, this.usedV + v)); if (this.usedI + i > this.index) this.index = Math.ceil(Math.max(this.index * 1.7, this.usedI + i)); this.mesh.setGeometrySize(this.verts, this.index); }
       id = this.mesh.addGeometry(g); this.geo.set(g, id); this.usedV += v; this.usedI += i;
     }
     return id;
   }
   get full() { return this.usedV > MOST; }
   /** Schafft auf Vorrat Platz, sonst stockt das Spiel mitten in der Welle beim Umziehen in ein grösseres Netz. */
-  reserve(verts: number) { if (verts <= this.verts) return; this.index = Math.ceil((this.index * verts) / this.verts); this.verts = verts; this.mesh.setGeometrySize(this.verts, this.index); }
+  reserve(verts: number) { if (verts <= this.verts) return; this.index = Math.max(this.index, Math.ceil(verts * 3.2)); this.verts = verts;      // Figuren brauchen gut drei Einträge je Ecke
+    this.mesh.setGeometrySize(this.verts, this.index); }
   swap(at: number, g: THREE.BufferGeometry, plain: THREE.BufferGeometry) { const a = this.shape(g), b = this.shape(plain); this.mesh.setGeometryIdAt(at, a); if (a === b) this.fine.delete(at); else this.fine.set(at, [b, a]); }
   add(g: THREE.BufferGeometry): number {
     const id = this.shape(g); if (this.used >= this.slots) { this.slots = Math.ceil(this.slots * 1.6); this.mesh.setInstanceCount(this.slots); }
@@ -50,6 +51,8 @@ export class Crowd {
   }
   /** Zeichnet dieselbe Figur mit anderen Netzen, feiner oder gröber. `null` heisst: wie gebaut. Falsch, wenn der Speicher voll ist. */
   refine(root: THREE.Object3D, s: Shape | null) { const e = this.all.get(root); if (!e || (s && this.solid.full)) return false; for (const b of ['solid', 'light'] as const) for (const p of e[b]) this[b].swap(p.id, s?.get(p.o.name) ?? p.o.geometry, p.o.geometry); return true; }
+  /** Legt die Netze eines Modells ins Lager, ohne es zu zeigen. So verteilt sich die Arbeit, bevor viele auf einmal auftreten. */
+  stock(root: THREE.Object3D) { root.traverse(o => { if (o instanceof THREE.Mesh) { if (o.material === uber) this.solid.shape(o.geometry); else if (o.material === mats.aura) this.light.shape(o.geometry); } }); }
   remove(root: THREE.Object3D) { const e = this.all.get(root); if (!e) return; for (const p of e.solid) this.solid.remove(p.id); for (const p of e.light) this.light.remove(p.id); this.all.delete(root); }
   /** Nach der Animation: Lage aller Teile in die Sammelnetze schreiben. */
   sync() { for (const [root, e] of this.all) { if (root.visible !== e.on) { e.on = root.visible; for (const b of ['solid', 'light'] as const) for (const p of e[b]) this[b].mesh.setVisibleAt(p.id, e.on); } if (!e.on) continue; for (const p of e.solid) this.solid.mesh.setMatrixAt(p.id, p.o.matrixWorld); for (const p of e.light) this.light.mesh.setMatrixAt(p.id, p.o.matrixWorld); } }
