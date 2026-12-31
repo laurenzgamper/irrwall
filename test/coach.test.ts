@@ -3,7 +3,7 @@ import { Sim, encode, colOf, rowOf, unitRange } from '../shared/sim.ts';
 import { advise, orders } from '../shared/coach.ts';
 import { because, headline, mirror } from '../client/coach.ts';
 import { RACES, UNITS } from '../shared/config.ts';
-const start = (race: number, n = 1) => { const s = new Sim(); for (let i = 0; i < n; i++) { s.join('P' + i); s.command(i, { k: 'race', r: (race + i) % 4 }); } s.command(0, { k: 'start', diff: 1 }); return s; };
+const start = (race: number, n = 1, town = 0) => { const s = new Sim(); for (let i = 0; i < n; i++) { s.join('P' + i); s.command(i, { k: 'race', r: (race + i) % 4 }); } if (town) s.command(0, { k: 'map', m: town }); s.command(0, { k: 'start', diff: 1 }); return s; };
 
 RACES.forEach((r, race) => test(`Tipps: Wer allein mit ${r.name} jedem Rat folgt, gewinnt auf Normal`, () => {
   const s = start(race), acts = new Set<string>();
@@ -19,14 +19,20 @@ RACES.forEach((r, race) => test(`Tipps: Wer allein mit ${r.name} jedem Rat folgt
   }
   assert.equal(s.phase, 'won'); for (const act of ['build', 'up', 'row']) assert.ok(acts.has(act), act);
 }));
-test('Tipps: Aus dem Spielstand kommt derselbe Rat wie aus der Partie, auch zu zweit', () => {
-  const s = start(1, 2); let n = 0;
+for (const town of [0, 1]) test(`Tipps: Aus dem Spielstand kommt derselbe Rat wie aus der Partie, auch zu zweit${town ? ' in Winterthur' : ''}`, () => {
+  const s = start(1, 2, town); let n = 0;
   for (let i = 0; i < 4000 && s.running; i++) { if (i % 200 === 0 && s.phase === 'build') for (const slot of [0, 1]) { const a = advise(s, slot), b = advise(mirror(encode(s)), slot); assert.deepEqual([b?.act, b?.kind, b?.cells], [a?.act, a?.kind, a?.cells]); if (a && a.cost <= s.players[slot].gold) { n++; for (const c of orders(a)) s.command(slot, c); } } s.step(); }
   assert.ok(n > 5);
+});
+test('Tipps: Auch allein in Winterthur gewinnt, wer jedem Rat folgt', () => {
+  const s = start(1, 1, 1);
+  while (s.running) { if (s.tick % 100 === 0) for (let k = 0; k < 30; k++) { const a = advise(s, 0); if (!a || a.act === 'ready' || a.cost > s.players[0].gold) break; for (const c of orders(a)) assert.equal(s.command(0, c), ''); } s.step(); }
+  assert.equal(s.phase, 'won');
 });
 test('Tipps: Vor Fliegenden rät er zu jemandem, der in die Luft trifft', () => {
   for (let race = 0; race < 4; race++) { const s = start(race); s.wave = 4; s.players[0].gold = 200; const a = advise(s, 0)!; assert.equal(a.act, 'build'); assert.ok(UNITS[a.kind].air, UNITS[a.kind].name); assert.equal(a.why.reason, 'air'); assert.match(because(a, { wave: 4, fight: false, alone: true }), /^Gleich kommen 9 Harpyien\. .*niemand\.$/); }
 });
+test('Tipps: In Winterthur nennt er die Gegner aus allen Toren zusammen', () => { const s = start(0, 1, 1); s.wave = 9; s.players[0].gold = 200; const a = advise(s, 0)!; assert.equal(a.why.foe, 'harpy'); assert.equal(a.why.heads, 18); });
 test('Tipps: Ohne laufende Partie schweigt er', () => { const s = new Sim(); s.join('A'); assert.equal(advise(s, 0), null); assert.equal(advise(s, 5), null); });
 test('Tipps: Palisaden rät er nur, wo eigene Leute stehen, und die treffen danach mehr Weg', () => {
   const bare = start(0); bare.players[0].gold = 300; assert.notEqual(advise(bare, 0)!.act, 'row');

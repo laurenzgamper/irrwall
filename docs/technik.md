@@ -125,9 +125,10 @@ Der Knopf heisst «Tipps», im Code heisst die Funktion `coach` oder Trainer. Di
 `advise` in `shared/coach.ts` rät zum nächsten Schritt: jemanden aufstellen, ausbauen, die Welle starten oder, als Tipp, Palisaden setzen. Dazu schätzt es für die nächsten vier Wellen, wie viel Schaden jede Gruppe Gegner abbekommt, und sucht, was pro Gold am meisten Fehlendes ergänzt.
 
 - Es stehen keine Kaufpläne und keine Namen im Code. Ändern sich Preise, Werte, Wellen oder Völker in `config.ts`, passt sich der Rat an. Eine neue Art von Wirkung (ein neues Feld in `UnitDef`) gehört in `harm` oder `helps`, sonst übersieht sie der Trainer.
+- Kommt dieselbe Gruppe durch mehrere Tore, teilt `does` den Schaden eines Turms auf die Tore auf, die er erreicht. Durch welche Tore die nächsten Wellen kommen, sagt `Sim.turns`.
 - Der Tipp zu Palisaden (`act: 'row'`) nennt eine eigene Figur und keine Reihe von Feldern. Er kommt nur, wenn sie danach mindestens drei Felder Weg mehr trifft. Der Knopf nimmt die Palisade in die Hand, bauen muss man selbst. Danach schweigt er für `TIP_REST` Wellen. Bots und Tests setzen die Reihe aus `row`.
 - Die Sätze stehen in `client/coach.ts`. Jede neue Einheit braucht dort ihren Artikel in `ART`, sonst meldet sich `npm run check`. Jeder Rat nennt nur den wichtigsten Grund, höchstens 190 Zeichen. `mirror` baut die Partie aus dem Spielstand nach, darum braucht der Server nichts davon zu wissen.
-- Ob der Rat taugt, zeigen die Bots «Trainer: …» in `npm run balance`. Sie tun nichts anderes, als ihm zu folgen. Nach jedem Umbau der Werte laufen lassen.
+- Ob der Rat taugt, zeigen die Bots «Trainer: …» in `npm run balance`. Sie tun nichts anderes, als ihm zu folgen. Nach jedem Umbau der Werte laufen lassen, auch mit `winterthur`: Dort soll gewinnen, wer allein spielt und jedem Rat folgt.
 
 ## Eine neue Einheit
 

@@ -10,7 +10,7 @@ import type { UnitKind, Difficulty } from '../shared/config.ts';
 export function rng(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Vorliebe je Rang, vom Bauern bis zum König. */
 type Mix = number[];
-export interface Style { name: string; rows: number; mix: Mix; tries: number; sloppy: number; race?: number; throne?: boolean; coach?: boolean }     // throne: Könige stehen im gemeinsamen Feld. coach: tut genau, was der Trainer rät
+export interface Style { name: string; rows: number; mix: Mix; tries: number; sloppy: number; race?: number; throne?: boolean; coach?: boolean; early?: boolean }     // throne: Könige stehen im gemeinsamen Feld. coach: tut genau, was der Trainer rät. early: startet jede Welle, sobald eingekauft ist
 
 /** Sucht gute Lücken für ein Schlangenlabyrinth mit so vielen Mauerreihen in der Bahn eines Tors. */
 export function planMaze(m: GameMap, gate: number, rows: number, rand: () => number, tries = 400): { cells: number[]; length: number } {
@@ -163,6 +163,7 @@ export function play(style: Style, n: number, diff: Difficulty, seed: number, lo
         }
         spend(s, i, style, best!, style.tries === 1 ? rand : rng(1));
       }
+      if (style.early) for (const p of s.players) p.ready = true;
     }
     if (style.coach && s.phase === 'wave' && s.tick % 100 === 0) for (let i = 0; i < n; i++) obey(s, i);
     if (!style.coach && s.phase === 'wave' && s.tick % 200 === 0 && late++ < 6 && style.tries === 1) {

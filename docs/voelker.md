@@ -61,7 +61,7 @@ Jeder Turm übernimmt einen Schritt derselben Kette: anzünden, verteilen, aufwe
 | Turm | Schaden | Tempo | Reichweite | Brand je Sekunde | Trifft |
 | --- | --- | --- | --- | --- | --- |
 | Köhler | 15 | 1,7 | 2 | 9 | ein Ziel am Boden |
-| Kanonierin | 28 | 2 | 2,7 | 10 | kleine Fläche, auch Luft |
+| Kanonierin | 23 | 2 | 2,7 | 8 | kleine Fläche, auch Luft |
 | Schmiede | | | 1,6 | | alle Brennenden im Umkreis |
 | Hammerritter | 170 | 1,1 | 1,8 | 18 | mittlere Fläche am Boden |
 | Flammenrohr | 60 | 3,3 | 2,4 | 50 | alle im Kegel am Boden |
@@ -144,8 +144,8 @@ Er erledigt Einzelne, lässt sie als Skelette aufstehen und schickt sie den Näc
 
 | Turm | Schaden | Tempo | Reichweite | Trifft |
 | --- | --- | --- | --- | --- |
-| Totengräber | 40 | 0,8 | 2,4 | ein Ziel am Boden |
-| Seelenjägerin | 76 | 0,9 | 3,2 | ein Ziel, auch Luft |
+| Totengräber | 43 | 0,8 | 2,4 | ein Ziel am Boden |
+| Seelenjägerin | 82 | 0,9 | 3,2 | ein Ziel, auch Luft |
 | Seelenaltar | | | 2,5 | Skelette und eigene Türme |
 | Knochenritter | 500 | 0,6 | 1,9 | ein Ziel am Boden, den Stärksten |
 | Beinhaus | 400 je Schlag | alle 3,4 Sekunden ein Skelett | Weg nebenan | was dem Skelett entgegenkommt |
@@ -181,10 +181,10 @@ Ein Programm hat je Volk rund 400 Reihenfolgen durchgespielt und die beste behal
 
 | Volk | Stand am Schluss | Gewonnen |
 | --- | --- | --- |
-| Glutklan | Köhler 2, 1, 1, Kanonierin 2, 1, 1, Hammerritter 2, Flammenrohr 1, Glutmagierin 2 | 6 von 6 |
+| Glutklan | Köhler 1, 1, Kanonierin 1, 1, 1, Schmiede 1, Hammerritter 2, Flammenrohr 1, Glutmagierin 2, 1 | 6 von 6 |
 | Dornhain | Rübenbäuerin 1, 1, 1, Sternschützin 3, 1, 1, Eichenritter 2, Wirtshaus 1, Hirschruferin 1, Hirschkönig 1 | 6 von 6 |
 | Firnvolk | Eisfischer 1, 1, Eisspeerin 2, 1, 1, Bärenritter 2, Mammutreiter oder Schamanin 1, Nordlaterne 1 | 6 von 6 |
-| Schattenhof | Totengräber 1, 1, 1, Seelenjägerin 3, 1, Knochenritter 1, Schattenkönig 1 | 4 von 6 |
+| Schattenhof | Totengräber 1, 1, Seelenjägerin 3, 1, 1, Knochenritter 1, Altar 1, Schattenkönig 1 | 6 von 6 |
 
 Nur Bauern und Schützen, voll ausgebaut, gewinnen mit Glutklan und Dornhain nie, mit dem Schattenhof in 1 von 6 Partien. Beim Firnvolk sind fünf ausgebaute Eisspeerinnen etwa so gut wie ein gemischtes Heer. Wer nur neue Türme kauft und nie ausbaut, verliert mit fast jedem Turm.
 

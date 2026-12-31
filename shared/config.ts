@@ -93,7 +93,7 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   wall: { ...PLAIN, ...BASE[0], name: 'Palisade', race: -1, rank: -1, cost: 3, dmg: 0, cd: 1, range: 0, ground: false, info: 'Lenkt den Weg um. Du kannst später eine Figur daraufstellen.', ult: NO_ULT },
   // Glutklan: kurz, schnell, in der Fläche. Alles dreht sich ums Feuer.
   coal:   folk(0, 0, 'Köhler', 'Wirft glühende Kohlen. Getroffene brennen, verlieren Rüstung und explodieren, wenn sie dabei sterben.', 50, 15, 0.6, 2.0, { burn: 9, top: 'coals', ups: ['Reicht weiter, und das Feuer macht mehr Schaden.', 'Die Kohle bleibt liegen und zündet die nächsten zwei Gegner an.'] }),
-  cannon: folk(0, 1, 'Kanonierin', 'Schiesst Funken auf kleine Gruppen. Fliegende nehmen doppelten Schaden.', 100, 28, 0.5, 2.7, { splash: 0.6, burn: 10, wider: 1.5, top: 'airfire', ups: ['Reicht weiter und trifft eine grössere Fläche.', 'Brennende Harpyien explodieren und stecken andere Fliegende an.'] }),
+  cannon: folk(0, 1, 'Kanonierin', 'Schiesst Funken auf kleine Gruppen. Fliegende nehmen doppelten Schaden.', 100, 23, 0.5, 2.7, { splash: 0.6, burn: 8, wider: 1.5, top: 'airfire', ups: ['Reicht weiter und trifft eine grössere Fläche.', 'Brennende Harpyien explodieren und stecken andere Fliegende an.'] }),
   hammer: folk(0, 2, 'Hammerritter', 'Schlägt auf den Boden und wirft kleine Gegner zurück. Wenn der Getroffene schon brennt, greift sein Feuer auf alle daneben über.', 200, 170, 0.9, 1.8, { splash: 1.2, burn: 18, spread: true, wider: 1.25, ups: ['Reicht weiter und trifft eine grössere Fläche.', 'Lernt den Meteorregen.'],
     ult: { name: 'Meteorregen', info: 'Glühende Felsen fallen auf die Gegner in der Nähe.', aim: 'scatter', hits: 12, every: 0.16, delay: 0.8, radius: 1.2, dmg: 59 } }),
   pipe:   folk(0, 3, 'Flammenrohr', 'Zwei Schmiede blasen Feuer in einem Kegel. Je länger sie blasen, desto mehr Schaden machen sie.', 300, 60, 0.3, 2.4, { cone: 0.5, burn: 50, pierce: 0.4, flight: 0.1, wider: 1.35, top: 'steady', ups: ['Reicht weiter, und der Kegel wird breiter.', 'Kühlt nicht mehr ab, solange irgendwo ein Gegner brennt.'] }),
@@ -125,8 +125,8 @@ export const UNITS: Record<UnitKind, UnitDef> = {
     ult: { name: 'Weisser Sturm', info: 'Alle Gegner weit herum erstarren kurz und laufen danach langsamer.', aim: 'all', hits: 5, every: 0.4, delay: 0.8, radius: 0, dmg: 260, stun: 0.5, slow: 0.5, slowTime: 3 } }),
   lamp: house(2, 'Nordlaterne', 'In ihrem Licht treffen alle weiter. Das Firnvolk friert Gegner dort schon nach drei Treffern ein.', 200, 2.3, { help: { reach: [0.6, 0.6, 0.6], frost: [3, 3, 2] }, ups: ['Grösserer Umkreis.', 'Das Firnvolk friert Gegner hier schon nach zwei Treffern ein.'] }),
   // Schattenhof: ein Ziel, dafür hart. Tote stehen als Skelette auf.
-  grave:  folk(3, 0, 'Totengräber', 'Hände greifen aus dem Grab nach einem Gegner. In seiner Reichweite steht jeder zweite Tote als Skelett auf, sonst nur jeder dritte.', 50, 40, 1.3, 2.4, { execute: 0.5, help: { rise: [2, 2, 1] }, ups: [MORE, 'In seiner Reichweite steht jeder Tote als Skelett auf.'] }),
-  soul:   folk(3, 1, 'Seelenjägerin', 'Wirft Sicheln aus Licht auf einzelne Gegner. Fliegende nehmen doppelten Schaden, stehen aber nie als Skelett auf.', 100, 76, 1.1, 3.2, { execute: 0.5, top: 'cut', ups: [MORE, 'Nach jedem getöteten Gegner greift sie sofort nochmals an.'] }),
+  grave:  folk(3, 0, 'Totengräber', 'Hände greifen aus dem Grab nach einem Gegner. In seiner Reichweite steht jeder zweite Tote als Skelett auf, sonst nur jeder dritte.', 50, 43, 1.3, 2.4, { execute: 0.5, help: { rise: [2, 2, 1] }, ups: [MORE, 'In seiner Reichweite steht jeder Tote als Skelett auf.'] }),
+  soul:   folk(3, 1, 'Seelenjägerin', 'Wirft Sicheln aus Licht auf einzelne Gegner. Fliegende nehmen doppelten Schaden, stehen aber nie als Skelett auf.', 100, 82, 1.1, 3.2, { execute: 0.5, top: 'cut', ups: [MORE, 'Nach jedem getöteten Gegner greift sie sofort nochmals an.'] }),
   bone:   folk(3, 2, 'Knochenritter', 'Greift immer den Gegner mit dem meisten Leben an. Rüstung schützt kaum vor ihm.', 200, 500, 1.6, 1.9, { pierce: 0.8, execute: 0.5, pick: 'strong', ups: [MORE, 'Lernt die Totenhand.'],
     ult: { name: 'Totenhand', info: 'Eine Knochenhand packt die dichteste Gruppe und hält sie kurz fest.', aim: 'target', hits: 1, delay: 0.9, radius: 1.7, dmg: 500, stun: 1.7 } }),
   crypt:  folk(3, 3, 'Beinhaus', 'Alle paar Sekunden kommt ein Skelett heraus und läuft den Gegnern entgegen. Stell das Beinhaus nah an den Weg.', 300, 400, 3.4, 0.1, { summon: true, flight: 0.1, ups: ['Seine Skelette schlagen dreimal zu statt zweimal.', 'Seine Skelette schlagen viermal zu.'] }),
@@ -207,11 +207,11 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 export const HP_GROWTH = 1.25;             // Lebenspunkte pro Welle
 /** Die ersten Wellen sind zäher, als die Kurve verlangt, sonst ist der Anfang gemütlich. */
 export const EARLY = [1.3, 1.3, 1.22, 1.08, 1.1, 1.05];
-export const LANE_HP = [0.72, 0.68, 0.56, 0.67, 0.69, 0.78, 0.88, 0.98];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const LANE_HP = [0.72, 0.68, 0.56, 0.69, 0.78, 0.96, 1.05, 1.1];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
 /** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */
 export const TOWN_PAY = (wave: number) => 40 + 14 * wave;
-export const TOWN_HP = [0.44, 0.46, 0.52, 0.62, 0.68, 0.74, 0.78, 0.8];           // dasselbe für die Stadt: Dort muss man mehrere Tore hüten
+export const TOWN_HP = [0.42, 0.46, 0.52, 0.62, 0.68, 0.74, 0.78, 0.8];           // dasselbe für die Stadt: Dort muss man mehrere Tore hüten
 export const LANE_SWARM = (n: number) => (n > 24 ? 24 + Math.round((n - 24) * 0.35) : n);   // Zu mehreren schickt jedes Tor kleinere Schwärme, dafür zähere
 export const WAVE_GOLD = (wave: number) => 12 + 4 * wave;
 

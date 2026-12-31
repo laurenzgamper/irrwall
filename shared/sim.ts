@@ -338,10 +338,12 @@ export class Sim {
   // ---------- Ablauf ----------
   private begin() { this.wave = 1; this.lay(this.site ? TOWN : Math.min(MAX_PLAYERS, this.players.length)); this.warn(); this.phase = 'build'; this.timer = FIRST_BREAK; this.breakNo = 1; }
   /** Tore, aus denen in dieser Welle jemand kommt. Wer weg ist, dessen Tor bleibt zu. In der Stadt geht alle fünf Wellen ein weiteres auf. */
-  private doors(): number[] {
+  private doors(wave = this.wave): number[] {
     const all = this.map.gates.map((_, i) => i); if (all.length === 1) return all; let own = all.filter(i => this.isOn(i)); if (!own.length) own = [0];
-    return this.map.town ? [...own, ...laterGates(this.map, own).slice(0, Math.floor((this.wave - 1) / TOWN_EVERY))].sort((a, b) => a - b) : own;
+    return this.map.town ? [...own, ...laterGates(this.map, own).slice(0, Math.floor((wave - 1) / TOWN_EVERY))].sort((a, b) => a - b) : own;
   }
+  /** In dieser Reihenfolge schickt eine Welle ihre Gegner durch die Tore. In der Stadt sind die eigenen doppelt so oft dran wie die später geöffneten. */
+  turns(wave = this.wave): number[] { const open = this.doors(wave), own = this.map.town ? open.filter(i => this.isOn(i)) : []; return own.length && own.length < open.length ? [...open, ...own] : open; }
   /** Zeigt in der Stadt schon in der Baupause, welche Tore als nächstes aufgehen. */
   private warn() { if (!this.map.town) return; this.open = this.doors(); this.reflow(); if (this.nextDoor >= 0) for (const p of this.players) p.gold += TOWN_PAY(this.wave); }
   /** Das Tor, das nach dieser Welle aufgeht, sonst -1. */
@@ -362,7 +364,7 @@ export class Sim {
   foe(kind: CreepKind, n: number) { const worth = this.load > 1 ? n / LANE_SWARM(n) : 1; return { hp: this.creepHp(kind) * worth, gold: (CREEPS[kind].gold * worth) / this.load }; }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = []; this.cut = 0;
-    this.open = this.doors(); this.reflow(); const load = this.load, extra = this.map.town ? this.open.filter(i => this.isOn(i)) : [], turn = extra.length && extra.length < this.open.length ? [...this.open, ...extra] : this.open, gates = turn.length;      // die eigenen Tore sind doppelt so oft dran wie die später geöffneten
+    this.open = this.doors(); this.reflow(); const load = this.load, turn = this.turns(), gates = turn.length;
     for (const g of WAVES[this.wave - 1].groups) {
       const n = load > 1 ? LANE_SWARM(g.n) : g.n, all = n * load, laps = Math.ceil(all / gates);                  // weniger Köpfe, dafür zäher und wertvoller
       for (let i = 0; i < all; i++) this.queue.push({ at: (g.delay ?? 0) + (Math.floor(i / gates) + (i % gates >= this.open.length ? 0.5 : 0)) * g.gap * (g.n / laps), kind: g.kind, gate: turn[(i + this.wave * +(all % gates > 0)) % gates], gold: g.n / n });

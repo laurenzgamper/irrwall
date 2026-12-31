@@ -34,8 +34,8 @@ export function skyway(m: GameMap, gate: number) {
 
 /** So weit schaut der Trainer voraus, und so wichtig ist ihm jede Welle. */
 const AHEAD = [1, 0.7, 0.45, 0.25];
-/** Eine Gruppe Gegner, die durch ein Tor kommt. `gap` ist ihr Abstand in Feldern, `need` ihre Lebenspunkte zusammen, `have` der Schaden, den alle Leute an ihr machen. */
-interface Foe { gate: number; kind: CreepKind; wave: number; n: number; gap: number; every: number; armor: number; need: number; have: number; weight: number }
+/** Eine Gruppe Gegner, die durch ein Tor kommt. `all` zählt sie über alle Tore, `gap` ist ihr Abstand in Feldern, `need` ihre Lebenspunkte zusammen, `have` der Schaden, den alle Leute an ihr machen. */
+interface Foe { gate: number; kind: CreepKind; wave: number; n: number; all: number; gap: number; every: number; armor: number; need: number; have: number; weight: number }
 type Spot = { cell: number; kind: FolkKind; level: number };
 
 const near = (a: number, b: number, r: number) => (colOf(a) - colOf(b)) ** 2 + (rowOf(a) - rowOf(b)) ** 2 <= r * r + 1e-6;
@@ -80,10 +80,11 @@ export function advise(s: Sim, slot: number, last: Advice | null = null, hush = 
   const isOn = (i: number) => !!s.players[i]?.online, mine = (c: number) => mayBuild(m, c, slot, isOn), units = [...s.units.values()], folk = units.filter(u => u.kind !== 'wall') as (typeof units[0] & Spot)[];
   // Wer eine eigene Bahn hat, hütet sie. In der Stadt und ohne eigene Bahn zählen alle offenen Tore.
   const gates = !m.town && slot < m.gates.length ? [slot] : [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])], ways = s.routes;
-  const foes = scout(s, gates); if (!foes.length) return null;
+  const foes = scout(s, slot); if (!foes.length) return null;
   const reachOf = (k: UnitKind, lv: number, b: Aura) => (UNITS[k].summon ? 1.5 : unitRange(k, lv) + b.reach);
   const walked = new Map<number, number>(), len = (f: Foe, cell: number, r: number) => { if (CREEPS[f.kind].fly) return coverSky(m, f.gate, cell, r); const key = (f.gate * W * H + cell) * 512 + Math.round(r * 20); let v = walked.get(key); if (v === undefined) walked.set(key, (v = cover(ways[f.gate], cell, r))); return v; };
-  const does = (u: Spot & { grow?: number }, b: Aura) => foes.map(f => harm(u.kind, u.level, b, f, len(f, u.cell, reachOf(u.kind, u.level, b)), u.grow));
+  // Kommt dieselbe Gruppe durch mehrere Tore, kann jemand in der Mitte nicht auf alle zugleich schiessen: Der Schaden teilt sich auf.
+  const does = (u: Spot & { grow?: number }, b: Aura) => { const r = reachOf(u.kind, u.level, b), far = foes.map(f => len(f, u.cell, r)); return foes.map((f, i) => (far[i] ? harm(u.kind, u.level, b, f, far[i], u.grow) / foes.filter((q, j) => far[j] && q.wave === f.wave && q.kind === f.kind).length : 0)); };
   const now = new Map(folk.map(u => [u.cell, does(u, buffsAt(u.cell, units, m))])); for (const v of now.values()) v.forEach((d, i) => (foes[i].have += d));
 
   const left = WAVES.length - s.wave, income = earns(s.wave), sky = skyWatch(s, slot);
@@ -97,7 +98,7 @@ export function advise(s: Sim, slot: number, last: Advice | null = null, hush = 
   };
   const reason = (i: number, k: UnitKind, cell: number, r: number, over: Partial<Why> = {}): Why => {
     const f = foes[i], c = CREEPS[f.kind], d = UNITS[k], spread = d.splash || d.chain || d.cone || d.nova || d.line;
-    return { foe: f.kind, heads: f.n, wave: f.wave, answer: [...now.values()].filter(v => v[i] > 0).length, short: f.have < f.need, reach: Math.round(len(f, cell, r)), spot: m.high[cell] ? 'high' : s.units.has(cell) ? 'wall' : 'free', neighbours: 0, longer: 0, bonus: 0,
+    return { foe: f.kind, heads: f.all, wave: f.wave, answer: [...now.values()].filter(v => v[i] > 0).length, short: f.have < f.need, reach: Math.round(len(f, cell, r)), spot: m.high[cell] ? 'high' : s.units.has(cell) ? 'wall' : 'free', neighbours: 0, longer: 0, bonus: 0,
       reason: c.fly ? 'air' : f.n <= 3 && f.kind !== 'troll' ? 'boss' : c.armor && d.pierce >= 0.4 ? 'armor' : f.n >= 12 && spread ? 'swarm' : 'plain', ...over };
   };
 
@@ -169,12 +170,15 @@ export function advise(s: Sim, slot: number, last: Advice | null = null, hush = 
 function lanes(m: GameMap, g: number) { const G = m.gates[g], out: number[] = []; G.fields.forEach(([, r0, , r1], f) => { for (let d = 1; d <= r1 - r0 - (f ? 0 : 1); d += 3) out.push(G.side < 0 ? r0 + d : r1 - d); }); return out; }
 const lines = (m: GameMap, gates: number[]) => new Set(gates.flatMap(g => lanes(m, g)));
 
-/** Was in den nächsten Wellen kommt, je Tor. */
-function scout(s: Sim, gates: number[]): Foe[] {
-  const out: Foe[] = [], load = s.load, split = s.map.town ? Math.max(1, s.open.length) / load : 1;
-  AHEAD.forEach((weight, k) => { const wave = s.wave + k, w = WAVES[wave - 1]; if (!w) return; for (const g of w.groups) {
-    const n = Math.max(1, Math.round((load > 1 ? LANE_SWARM(g.n) : g.n) / split)), every = (g.gap * g.n) / n, c = CREEPS[g.kind], share = Math.min(1, c.lives * n / 12) + 0.15;
-    for (const gate of gates) out.push({ gate, kind: g.kind, wave, n, every, gap: Math.max(0.12, every * c.speed), armor: c.armor, need: n * s.creepHp(g.kind, wave) * (g.n / ((load > 1 ? LANE_SWARM(g.n) : g.n))), have: 0, weight: weight * share });
+/** Was in den nächsten Wellen kommt, je Tor. In der Stadt gehen unterwegs weitere Tore auf, und die eigenen bekommen mehr ab. */
+function scout(s: Sim, slot: number): Foe[] {
+  const out: Foe[] = [], load = s.load, lane = !s.map.town && slot < s.map.gates.length;
+  AHEAD.forEach((weight, k) => { const wave = s.wave + k, w = WAVES[wave - 1]; if (!w) return; const turn = s.turns(wave); for (const g of w.groups) {
+    const heads = load > 1 ? LANE_SWARM(g.n) : g.n, c = CREEPS[g.kind];
+    for (const gate of lane ? [slot] : new Set(turn)) {
+      const n = Math.max(1, Math.round((heads * load * (lane ? 1 : turn.filter(t => t === gate).length)) / (lane ? load : turn.length))), every = (g.gap * g.n) / n, share = Math.min(1, c.lives * n / 12) + 0.15;
+      out.push({ gate, kind: g.kind, wave, n, all: lane ? n : heads * load, every, gap: Math.max(0.12, every * c.speed), armor: c.armor, need: n * s.creepHp(g.kind, wave) * (g.n / heads), have: 0, weight: weight * share });
+    }
   } });
   return out;
 }
