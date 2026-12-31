@@ -75,6 +75,8 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 `creeps.ts` baut die Gegner aus Gelenken. `walk` setzt die Füsse: Am Boden bleibt ein Fuss an seinem Ort, in der Luft schwingt er nach vorn. Knie und Hüfte rechnen sich daraus aus. `pace` bestimmt, wie viel Weg ein Schritt braucht, sonst rutschen die Füsse. Kopf, Schwanz, Ohren und Mütze folgen etwas später.
 
+`playback.ts` spielt die Spielstände ab. Massgebend ist der Rechenschritt im Stand (`t`), nie die Ankunftszeit: Der Browser verschiebt Timer, und das Netz stockt. Das Bild liegt so weit zurück, wie zuletzt höchstens zwischen zwei Ständen verging, darum hat es fast immer einen nächsten Stand, auf den es zulaufen kann. Das Feld `cf` nennt die Orte der Gegner auf rund ein Hundertstel Feld genau. Gröber gerundet ruckeln sie, weil ein Schritt kaum länger ist als die Rundung. Im Raum des Artefakts fällt `cf` weg, sobald es nicht mehr in die 4 KB passt.
+
 ## Stimmen
 
 `npm run stimmen` erzeugt die Sprüche aus `client/voices.ts` neu und legt sie als `client/stimmen/0.ts` bis `3.ts` ab. Die Stimmen stammen aus Thorsten (CC0) und CSS10 (Coqui, BSD-3) und werden je Volk verfremdet.

@@ -66,6 +66,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | --- | --- | --- |
 | T1 | Läuft auf dem Gratisplan von Cloudflare. Ein Raum ohne Leute kostet nichts. | README |
 | T2 | 60 Bilder pro Sekunde auf üblichen Rechnern. Wird es langsamer, senkt das Spiel die Grafik selbst. | Test «quality» |
+| T11 | Gegner laufen gleichmässig, allein und im Koop, bei jedem Tempo. Die Anzeige ändert nie das Ergebnis. | Tests «Gang» |
 | T10 | Browser ohne `WEBGL_multi_draw`, zum Beispiel Firefox, zeichnen dieselben Bilder über Instanzen. | `#ersatz` an der Adresse |
 | T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. Grössere Stände gehen im Artefakt in Teilen hinaus. | Test «4 KB» |
 | T4 | Gleiche Befehle ergeben die gleiche Partie. Kein Zufall in `shared/`. | Test «gleiche Partie» |

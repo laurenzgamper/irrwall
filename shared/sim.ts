@@ -700,6 +700,8 @@ const put = (n: number, w: number) => { let v = Math.max(0, Math.min(B ** w - 1,
 const get = (s: string, i: number, w: number) => { let v = 0; for (let k = 0; k < w; k++) v = v * B + VALUE[s.charCodeAt(i + k)]; return v; };
 /** Orte auf ein Dreizehntel Feld genau, in drei Zeichen. */
 const FINE = 13, WIDE = (W + 1) * FINE, putAt = (x: number, y: number) => put(Math.max(0, Math.min(WIDE - 1, Math.round((x + 1) * FINE))) + WIDE * Math.max(0, Math.round((y + 1) * FINE)), 3), getAt = (s: string, i: number) => { const v = get(s, i, 3); return { x: (v % WIDE) / FINE - 1, y: Math.floor(v / WIDE) / FINE - 1 }; };
+/** Gegner stehen noch neunmal feiner im Stand, je einer in einem Zeichen von `cf`. Sonst ruckeln sie, weil ein Schritt kaum länger ist als die Rundung. */
+const SHARP = 9, sharp = (at: string, x: number, y: number) => { const p = getAt(at, 0), q = (v: number) => Math.max(0, Math.min(SHARP - 1, Math.round(v * FINE * SHARP) + 4)); return put(q(x - p.x) + SHARP * q(y - p.y), 1); };
 const IDS = B * B;
 
 export interface Snapshot {
@@ -707,6 +709,10 @@ export interface Snapshot {
   wl: string; un: string; en: string; cr: string; mi: string; sh: string; sq: number; ul: string; uq: number;
   p: [name: string, gold: number, ready: 0 | 1, online: 0 | 1, dmg: number, kills: number, race: number, over: number][];
   pg: [slot: number, cell: number, tick: number][];
+  /** Feine Orte der Gegner, siehe `sharp`. Fehlt im Raum des Artefakts, wenn der Platz nicht reicht. */
+  cf?: string;
+  /** Rechenschritt, aus dem die Gegner stammen. Nur gesetzt, wenn der Stand in Teilen ankam. */
+  ct?: number;
   /** Auswertung, nur am Schluss der Partie: Sekunden, verlorene Leben je Welle und je Person ihr Tun. */
   st?: { t: number; lk: number[]; p: Log[] };
 }
@@ -719,7 +725,7 @@ const KINDS = UNIT_KINDS.length, FRESH = 40;      // FRESH: in dieser Baupause a
 export function encode(s: Sim): Snapshot {
   // Palisaden, nach Person getrennt. Sie stehen meist dicht: Der Abstand zur vorigen passt in ein Zeichen, bei grossen Lücken steht das Feld in dreien.
   let wl = '', before = 0, whose = -1; for (const t of [...s.units.values()].filter(u => u.kind === 'wall').sort((a, b) => a.owner - b.owner || a.cell - b.cell)) { if (t.owner !== whose) { whose = t.owner; before = 0; wl += put(B - 1, 1) + put(whose, 1); } const gap = t.cell - before; before = t.cell; wl += gap < B - 2 ? put(gap, 1) : put(B - 2, 1) + put(t.cell, 2); }
-  let un = '', en = '', cr = '', mi = '', sh = '', ul = '', id = 0;
+  let un = '', en = '', cr = '', cf = '', mi = '', sh = '', ul = '', id = 0;
   for (const t of s.units.values()) {
     if (t.kind === 'wall') continue;
     un += put(t.cell + W * H * (UNIT_KINDS.indexOf(t.kind) + KINDS * (t.level - 1 + 3 * (t.owner + 8 * (t.who + 8 * (s.isFresh(t) && !t.grow ? FRESH : Math.min(FRESH - 1, Math.round(t.grow / GROWTH.step))))))), 5);
@@ -727,13 +733,13 @@ export function encode(s: Sim): Snapshot {
   }
   for (const c of s.creeps) {
     const step = c.id - id; id = c.id; cr += step > 0 && step < B - 1 ? put(step, 1) : put(B - 1, 1) + put(c.id % IDS, 2);
-    cr += put(Math.ceil((c.hp / c.max) * 35) + 36 * (CREEP_KINDS.indexOf(c.kind) * 32 + (c.hexT > 0 ? 16 : 0) + (c.slowT > 0 ? 1 : 0) + (c.stunT > 0 ? 2 : 0) + (c.burnT > 0 ? 4 : 0) + (c.iceT > 0 ? 8 : 0)), 2) + putAt(c.x, c.y);
+    const at = putAt(c.x, c.y); cr += put(Math.ceil((c.hp / c.max) * 35) + 36 * (CREEP_KINDS.indexOf(c.kind) * 32 + (c.hexT > 0 ? 16 : 0) + (c.slowT > 0 ? 1 : 0) + (c.stunT > 0 ? 2 : 0) + (c.burnT > 0 ? 4 : 0) + (c.iceT > 0 ? 8 : 0)), 2) + at; cf += sharp(at, c.x, c.y);
   }
   for (const m of s.minions) mi += put(m.id % IDS, 2) + putAt(m.x, m.y);
   for (const q of s.shots) sh += put(q.from, 2) + put(q.to % IDS, 2);
   for (const q of s.casts) ul += put(q.cell, 2) + put(q.kind * 4 + q.level, 2) + put(q.pts.length / 2, 1) + Array.from({ length: q.pts.length / 2 }, (_, i) => putAt(q.pts[i * 2], q.pts[i * 2 + 1])).join('');
   return {
-    t: s.tick, sp: s.pace, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
+    t: s.tick, sp: s.pace, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, cf, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
     p: s.players.map(p => [p.name, p.gold, p.ready ? 1 : 0, p.online ? 1 : 0, Math.round(p.dmg), p.kills, p.race, p.over]),
     pg: s.pings.filter(q => s.tick - q.tick < 60).map(q => [q.slot, q.cell, q.tick]),
     ...(s.phase === 'won' || s.phase === 'lost' ? { st: { t: Math.round(s.time), lk: Array.from({ length: s.wave }, (_, i) => s.leaks[i + 1] ?? 0), p: s.players.map(p => ({ ...p.log, ranks: p.log.ranks.map(Math.round) })) } } : {}),
@@ -741,7 +747,8 @@ export function encode(s: Sim): Snapshot {
 }
 /** Teilt einen Spielstand in Pakete auf, die höchstens `room` Zeichen lang sind. Jedes trägt die wichtigsten Werte, der Empfänger behält den Rest vom letzten Mal. */
 export function parcels(s: Snapshot, room: number): Partial<Snapshot>[] {
-  const { un, en, wl, cr, mi, sh, sq, ul, uq, st, ...head } = s, base = JSON.stringify(head).length, out: { o: Partial<Snapshot>; n: number }[] = [];
+  const { cf, ...lean } = s; if (cf && JSON.stringify(s).length <= room) return [s];      // die feinen Orte reisen nur mit, wenn alles in ein Paket passt
+  const { un, en, wl, cr, mi, sh, sq, ul, uq, st, ...head } = lean, base = JSON.stringify(head).length, out: { o: Partial<Snapshot>; n: number }[] = [];
   for (const q of [{ un, en }, { cr }, { wl }, { mi }, { sh, sq }, { ul, uq }, ...(st ? [{ st }] : [])] as Partial<Snapshot>[]) { const n = JSON.stringify(q).length, into = out.find(x => x.n + n <= room); if (into) { Object.assign(into.o, q); into.n += n; } else out.push({ o: { ...head, ...q }, n: base + n }); }
   return out.map(x => x.o);
 }
@@ -756,11 +763,11 @@ export function decodeUnits(un: string, en = ''): UnitView[] {
   return out;
 }
 export function decodeWalls(wl: string): UnitView[] { const out: UnitView[] = []; let cell = 0, owner = 0; for (let i = 0; i < wl.length;) { const v = get(wl, i++, 1); if (v === B - 1) { owner = get(wl, i++, 1); cell = 0; continue; } if (v === B - 2) { cell = get(wl, i, 2); i += 2; } else cell += v; out.push({ cell, kind: 'wall', level: 1, owner, fresh: false, energy: 0, grown: 0, who: 0 }); } return out; }
-export function decodeCreeps(cr: string): CreepView[] {
+export function decodeCreeps(cr: string, cf = ''): CreepView[] {
   const out: CreepView[] = []; let id = 0;
   for (let i = 0; i < cr.length; i += 5) {
     const step = get(cr, i++, 1); if (step === B - 1) { id = get(cr, i, 2); i += 2; } else id = (id + step) % IDS;
-    const v = get(cr, i, 2), f = Math.floor(v / 36); out.push({ id, kind: CREEP_KINDS[f >> 5], ...getAt(cr, i + 2), hp: (v % 36) / 35, slowed: !!(f & 1), stunned: !!(f & 2), burning: !!(f & 4), iced: !!(f & 8), cursed: !!(f & 16) });
+    const v = get(cr, i, 2), f = Math.floor(v / 36), p = getAt(cr, i + 2); if (out.length < cf.length) { const q = get(cf, out.length, 1); p.x += ((q % SHARP) - 4) / FINE / SHARP; p.y += (Math.floor(q / SHARP) - 4) / FINE / SHARP; } out.push({ id, kind: CREEP_KINDS[f >> 5], ...p, hp: (v % 36) / 35, slowed: !!(f & 1), stunned: !!(f & 2), burning: !!(f & 4), iced: !!(f & 8), cursed: !!(f & 16) });
   }
   return out;
 }
