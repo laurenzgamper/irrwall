@@ -25,6 +25,6 @@ test('Trainer: Aus dem Spielstand kommt derselbe Rat wie aus der Partie, auch zu
   assert.ok(n > 5);
 });
 test('Trainer: Vor Fliegenden rät er zu jemandem, der in die Luft trifft', () => {
-  for (let race = 0; race < 4; race++) { const s = start(race); s.wave = 4; s.players[0].gold = 60; const a = advise(s, 0)!; assert.equal(a.act, 'build'); assert.ok(UNITS[a.kind].air, UNITS[a.kind].name); assert.equal(a.why.reason, 'air'); assert.match(because(a), /Harpyien.*noch trifft niemand/); }
+  for (let race = 0; race < 4; race++) { const s = start(race); s.wave = 4; s.players[0].gold = 200; const a = advise(s, 0)!; assert.equal(a.act, 'build'); assert.ok(UNITS[a.kind].air, UNITS[a.kind].name); assert.equal(a.why.reason, 'air'); assert.match(because(a), /Harpyien.*noch trifft niemand/); }
 });
 test('Trainer: Ohne laufende Partie schweigt er', () => { const s = new Sim(); s.join('A'); assert.equal(advise(s, 0), null); assert.equal(advise(s, 5), null); });

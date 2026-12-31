@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, bridgeShut, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
-import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
+import { HIGH, GROWTH, KIND_CAP, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
 import type { CreepKind } from '../shared/config.ts';
 import { W, H, MAPS, SHARED, TOWN, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
@@ -43,20 +43,20 @@ test('Nur der Besitzer verkauft, Schenken verschiebt Gold', () => {
   s.join('P0'); const g = s.players[1].gold; s.command(0, { k: 'gift', to: 1, n: 35 }); assert.equal(s.players[1].gold, g + 35); assert.equal(s.players[0].log.given, 35); assert.notEqual(s.command(0, { k: 'gift', to: 1, n: 9999 }), ''); assert.notEqual(s.command(0, { k: 'gift', to: 1, n: -5 }), ''); assert.equal(s.players[1].gold, g + 35);
 });
 test('Ein voller Spielstand passt in 4 KB und lässt sich lesen', () => {
-  // Mehr als vier Leute je bezahlen können: 60 Figuren und 150 Palisaden pro Person
+  // Mehr als vier Leute je bezahlen können: alle Figuren, die erlaubt sind, und 160 Palisaden pro Person
   const s = start(4); for (const p of s.players) { p.gold = 1e7; p.name = 'WWWWWWWWWWWW'; } s.lives = 1e6; s.wave = 12; const folks = [0, 0, 0, 0], walls = [0, 0, 0, 0];
-  for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 4, k = c % 3 ? 0 : 1 + (c % 5); if (k ? folks[o] >= 60 : walls[o] >= 150) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[(k + o) % 5] : 'wall' })) k ? folks[o]++ : walls[o]++; s.command(o, { k: 'up', cell: c }); if (k % 2) s.command(o, { k: 'up', cell: c }); }
+  for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 4, k = c % 3 ? 0 : 1 + (c % 5); if (k ? folks[o] >= 19 : walls[o] >= 160) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[(folks[o] + k) % 7] : 'wall' })) k ? folks[o]++ : walls[o]++; s.command(o, { k: 'up', cell: c }); if (k % 2) s.command(o, { k: 'up', cell: c }); }
   s.creepHp = () => 5e4; s.timer = 0; let max = 0; for (let i = 0; i < 900; i++) { s.step(); const e = encode(s); max = Math.max(max, JSON.stringify({ h: 1, s: e, k: { a: [1, 1], b: [2, 2], c: [3, 3] } }).length); assert.equal(decodeCreeps(e.cr).length, s.creeps.length); for (const q of decodeCasts(e.ul, e.uq)) assert.ok(UNITS[q.kind].ult.hits > 0); }
-  { const e = encode(s), key = (u: { cell: number; kind: string; owner: number }) => `${u.cell} ${u.kind} ${u.owner}`; assert.deepEqual([...decodeUnits(e.un), ...decodeWalls(e.wl)].map(key).sort(), [...s.units.values()].map(key).sort()); } assert.ok(s.units.size > 700, 'Felder: ' + s.units.size); assert.ok(s.castSeq > 0); assert.ok(max < 3950, 'grösster Stand: ' + max);
+  { const e = encode(s), key = (u: { cell: number; kind: string; owner: number }) => `${u.cell} ${u.kind} ${u.owner}`; assert.deepEqual([...decodeUnits(e.un), ...decodeWalls(e.wl)].map(key).sort(), [...s.units.values()].map(key).sort()); } assert.ok(folks.every(n => n >= 15), 'Figuren: ' + folks); assert.ok(s.units.size > 650, 'Felder: ' + s.units.size); assert.ok(s.castSeq > 0); assert.ok(max < 3950, 'grösster Stand: ' + max);
 });
 test('Acht volle Bahnen gehen in Paketen zu höchstens 3,9 KB durch den Raum', () => {
   const s = start(8); for (const p of s.players) { p.gold = 1e7; p.name = 'WWWWWWWWWWWW'; } s.lives = 1e6; s.wave = 12; const n = Array.from({ length: 8 }, () => [0, 0]);
-  for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 8, k = c % 3 ? 0 : 1; if (n[o][k] >= [120, 40][k]) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[1 + (c % 4)] : 'wall' })) n[o][k]++; s.command(o, { k: 'up', cell: c }); }
+  for (let c = 0; c < W * H; c++) { const z = s.map.zone[c], o = z >= 0 ? z : c % 8, k = c % 3 ? 0 : 1; if (n[o][k] >= [120, 40][k]) continue; if (!s.command(o, { k: 'build', cell: c, kind: k ? RACES[s.players[o].race].units[(n[o][1] + c) % 7] : 'wall' })) n[o][k]++; s.command(o, { k: 'up', cell: c }); }
   s.creepHp = () => 5e4; s.timer = 0; let most = 0, big = 0; for (let i = 0; i < 700; i++) { s.step(); if (i % 5) continue; const e = encode(s), list = parcels(e, 3900); most = Math.max(most, list.length); for (const q of list) big = Math.max(big, JSON.stringify(q).length); assert.deepEqual(Object.assign({}, ...list), e); }
   assert.ok(big <= 3920, 'grösstes Paket: ' + big); assert.ok(most <= 3, 'Pakete: ' + most); assert.ok(s.units.size > 1000, 'Felder: ' + s.units.size);
 });
 test('Sumpf bremst, Ritter werfen zurück, aber nie von der Bahn', () => {
-  const run = (mud: boolean, knights: boolean) => { const s = start(1); s.players[0].gold = 1e6; if (!mud) s.map = { ...s.map, mud: new Uint8Array(W * H) }; s.lives = 1e6; if (knights) for (let y = 3; y < 9; y++) for (const c of [5, 7]) assert.equal(s.command(0, { k: 'build', cell: solo(c, y), kind: 'hammer' }), ''); s.creepHp = () => 1e9; s.timer = 0; s.step(); let n = 0; while (s.lives === 1e6 && n++ < 6000) { s.step(); for (const c of s.creeps) assert.ok(!s.blocked[Math.round(c.x) + Math.round(c.y) * W] || c.y < 0, 'steht im Fels'); } return n; };
+  const run = (mud: boolean, knights: boolean) => { const s = start(1); s.players[0].gold = 1e6; if (!mud) s.map = { ...s.map, mud: new Uint8Array(W * H) }; s.lives = 1e6; if (knights) for (const y of [3, 5, 7]) for (const c of [5]) assert.equal(s.command(0, { k: 'build', cell: solo(c, y), kind: 'hammer' }), ''); s.creepHp = () => 1e9; s.timer = 0; s.step(); let n = 0; while (s.lives === 1e6 && n++ < 6000) { s.step(); for (const c of s.creeps) assert.ok(!s.blocked[Math.round(c.x) + Math.round(c.y) * W] || c.y < 0, 'steht im Fels'); } return n; };
   const plain = run(false, false), wet = run(true, false), hit = run(true, true); assert.ok(wet > plain + 20, `${plain} → ${wet}`); assert.ok(hit > wet + 20, `${wet} → ${hit}`);
 });
 test('Nur ein König pro Person und nur das eigene Volk', () => {
@@ -67,23 +67,31 @@ test('Umziehen kostet nichts, lässt Palisaden stehen und sperrt den Weg nie', (
   const s = start(); s.players[0].gold = 1000; s.command(0, { k: 'build', cell: f(60), kind: 'wall' }); s.command(0, { k: 'build', cell: f(60), kind: 'coal' }); const g = s.players[0].gold;
   assert.equal(s.command(0, { k: 'move', cell: f(60), to: f(63) }), ''); assert.equal(s.players[0].gold, g); assert.equal(s.units.get(f(60))?.kind, 'wall'); assert.equal(s.units.get(f(63))?.kind, 'coal'); assert.equal(s.command(0, { k: 'move', cell: f(63), to: ENTRY }), 'occupied'); assert.equal(s.units.get(f(63))?.kind, 'coal');
 });
-test('Verkaufen zahlt genau den bezahlten Preis, die Palisade darunter bleibt', () => { const s = start(); s.players[0].gold = 100; s.command(0, { k: 'build', cell: f(60), kind: 'wall' }); s.command(0, { k: 'build', cell: f(60), kind: 'coal' }); assert.equal(s.players[0].gold, 87); s.command(0, { k: 'sell', cell: f(60) }); assert.equal(s.players[0].gold, 97); assert.equal(s.units.get(f(60))?.kind, 'wall'); });
+test('Verkaufen zahlt genau den bezahlten Preis, die Palisade darunter bleibt', () => { const s = start(); s.players[0].gold = 100; s.command(0, { k: 'build', cell: f(60), kind: 'wall' }); s.command(0, { k: 'build', cell: f(60), kind: 'coal' }); assert.equal(s.players[0].gold, 47); s.command(0, { k: 'sell', cell: f(60) }); assert.equal(s.players[0].gold, 97); assert.equal(s.units.get(f(60))?.kind, 'wall'); });
 test('Niemand kann Gegner für immer festhalten', () => {
-  for (const [race, kind] of [[2, 'fish'], [3, 'crypt'], [2, 'bear'], [0, 'hammer']] as const) { const s = new Sim(); s.join('A'); s.command(0, { k: 'race', r: race }); s.command(0, { k: 'start', diff: 1 }); s.players[0].gold = 1e6; for (const c of [3, 4, 6, 7]) for (let y = 1; y < 14; y++) { s.command(0, { k: 'build', cell: solo(c, y), kind }); s.command(0, { k: 'up', cell: solo(c, y) }); } s.creepHp = () => 1e9; s.lives = 1e6; s.wave = 15; s.timer = 0; s.step(); let steps = 0; while (s.lives === 1e6 && steps++ < 20 * 240) s.step(); assert.ok(steps < 20 * 240, kind + ' hält Gegner fest'); }
+  // Alles, was ein Volk aufstellen darf, voll ausgebaut und nah am Weg
+  for (let race = 0; race < 4; race++) {
+    const s = new Sim(); s.join('A'); s.command(0, { k: 'race', r: race }); s.command(0, { k: 'start', diff: 1 }); s.players[0].gold = 1e6; let i = 0; const kinds = RACES[race].units; for (let y = 1; y < 14; y++) for (const c of [4, 6]) { const cell = solo(c, y); for (let k = 0; k < 7; k++) if (!s.command(0, { k: 'build', cell, kind: kinds[(i + k) % 7] })) { i++; break; } s.command(0, { k: 'up', cell }); s.command(0, { k: 'up', cell }); }
+    s.creepHp = () => 1e9; s.lives = 1e6; s.wave = 15; s.timer = 0; s.step(); let steps = 0; while (s.lives === 1e6 && steps++ < 20 * 240) s.step(); assert.ok(steps < 20 * 240, RACES[race].name + ' hält Gegner fest');
+  }
 });
 test('Jedes Volk kann sein Eigenes', () => {
   const run = (race: number, setup: (s: Sim) => void, secs: number) => { const s = new Sim(); s.join('A'); s.command(0, { k: 'race', r: race }); s.command(0, { k: 'start', diff: 1 }); s.players[0].gold = 1e5; setup(s); s.timer = 0; for (let i = 0; i < secs * 20; i++) s.step(); return s; };
-  const row = (s: Sim, kind: string) => { for (const c of [4, 6]) for (let y = 2; y < 9; y++) s.command(0, { k: 'build', cell: solo(c, y), kind: kind as 'coal' }); };
+  const row = (s: Sim, kind: string) => { for (const c of s.routes[0].slice(4, 12)) for (const d of [-1, 1]) s.command(0, { k: 'build', cell: c + d, kind: kind as 'coal' }); };
   const crypt = run(3, s => row(s, 'crypt'), 9); assert.ok(crypt.minions.length > 0 || crypt.players[0].dmg > 0, 'Skelette');
   let frozen = false; const ice = run(2, s => { row(s, 'fish'); s.creepHp = () => 1e5; }, 1); for (let i = 0; i < 400; i++) { ice.step(); frozen ||= ice.creeps.some(c => c.iceT > 0); } assert.ok(frozen, 'Eis');
-  const farm = run(1, s => row(s, 'gard'), 1), before = farm.players[0].gold; farm.creeps = []; (farm as unknown as { queue: unknown[] }).queue = []; farm.step(); assert.equal(farm.players[0].gold - before, WAVE_GOLD(1) + 3 * [...farm.units.values()].filter(u => u.kind === 'gard').length); assert.equal(farm.waves([...farm.units.values()][0]), 1);
+  const farm = run(1, s => row(s, 'gard'), 1), before = farm.players[0].gold; farm.creeps = []; (farm as unknown as { queue: unknown[] }).queue = []; farm.step(); assert.equal(farm.players[0].gold - before, WAVE_GOLD(1) + 3 * [...farm.units.values()].filter(u => u.kind === 'gard').length); assert.equal([...farm.units.values()][0].grow, GROWTH.step);
   const blast = run(0, s => { row(s, 'coal'); s.creepHp = () => 40; }, 16); assert.ok(blast.players[0].kills > 3, 'Glut');
 });
-test('Häuser verstärken auch die Leute der Mitspieler, gleiche Häuser zählen nur einmal', () => {
-  const s = crowd(2); for (const p of s.players) p.gold = 1e5; const buff = (cell: number) => { const { dmg, haste } = s.units.get(cell)!.buff; return [dmg, haste].map(v => +v.toFixed(3)); };
-  s.command(1, { k: 'build', cell: f(60), kind: 'gard' }); assert.deepEqual(buff(f(60)), [0, 0]); s.command(0, { k: 'build', cell: f(61), kind: 'forge' }); assert.deepEqual(buff(f(60)), [0.22, 0]);
-  s.command(0, { k: 'build', cell: f(59), kind: 'forge' }); assert.deepEqual(buff(f(60)), [0.22, 0]); s.command(0, { k: 'up', cell: f(59) }); assert.deepEqual(buff(f(60)), [0.352, 0]);
-  s.command(1, { k: 'build', cell: f(71), kind: 'inn' }); assert.deepEqual(buff(f(60)), [0.352, 0.22]); s.command(0, { k: 'sell', cell: f(59) }); s.command(0, { k: 'sell', cell: f(61) }); assert.deepEqual(buff(f(60)), [0, 0.22]); assert.equal(buffsAt(f(60), decodeUnits(encode(s).un)).haste, 0.22);
+test('Häuser helfen auch den Leuten der Mitspieler, gleiche Häuser zählen nur einmal', () => {
+  const s = crowd(2); s.players[0].race = 2; s.players[1].race = 1; for (const p of s.players) p.gold = 1e5; const buff = () => { const { reach, frost, grow } = s.units.get(f(60))!.buff; return [+reach.toFixed(3), frost, grow]; };
+  s.command(1, { k: 'build', cell: f(60), kind: 'gard' }); assert.deepEqual(buff(), [0, 0, 0]); s.command(0, { k: 'build', cell: f(61), kind: 'lamp' }); assert.deepEqual(buff(), [0.6, 3, 0]);
+  s.command(0, { k: 'build', cell: f(59), kind: 'lamp' }); assert.deepEqual(buff(), [0.6, 3, 0]); s.command(0, { k: 'up', cell: f(59) }); s.command(0, { k: 'up', cell: f(59) }); assert.deepEqual(buff(), [0.6, 2, 0]);
+  s.command(1, { k: 'build', cell: f(71), kind: 'inn' }); assert.deepEqual(buff(), [0.6, 2, 3]); s.command(0, { k: 'sell', cell: f(59) }); s.command(0, { k: 'sell', cell: f(61) }); assert.deepEqual(buff(), [0, 0, 3]); assert.equal(buffsAt(f(60), decodeUnits(encode(s).un)).grow, 3);
+});
+test('Höchstens drei vom Gleichen pro Person', () => {
+  const s = crowd(2); s.players[1].race = s.players[0].race; for (const p of s.players) p.gold = 1e5; const kind = RACES[s.players[0].race].units[0]; for (let i = 0; i < KIND_CAP; i++) assert.equal(s.command(0, { k: 'build', cell: f(56 + i), kind }), '');
+  assert.equal(s.command(0, { k: 'build', cell: f(62), kind }), 'many'); assert.equal(s.command(1, { k: 'build', cell: f(62), kind }), ''); s.command(0, { k: 'sell', cell: f(56) }); assert.equal(s.command(0, { k: 'build', cell: f(63), kind }), '');
 });
 test('Gleiche Befehle ergeben die gleiche Partie', () => { const a = play(STYLES[1], 2, 1, 5), b = play(STYLES[1], 2, 1, 5); assert.deepEqual(a, b); });
 test('Jede Welle nennt bekannte Gegner', () => { assert.equal(WAVES.length, 15); assert.ok(Object.keys(UNITS).length === UNIT_KINDS.length); });
@@ -162,7 +170,7 @@ test('Pause: Die Mehrheit drängt, wer schon in der Welle bereit ist, spart alle
 });
 test('Auswertung: Am Schluss stimmen Schaden, Ausgaben und verlorene Leben', () => {
   const s = crowd(2); s.players[0].gold = 500; s.command(0, { k: 'build', cell: f(58), kind: 'wall' }); s.command(0, { k: 'build', cell: f(60), kind: RACES[s.players[0].race].units[0] }); s.command(0, { k: 'up', cell: f(60) }); assert.equal(encode(s).st, undefined); s.lives = 3; s.timer = 0; let n = 0; while (s.running && n++ < 9000) s.step(); assert.equal(s.phase, 'lost');
-  const st = encode(s).st!; assert.equal(st.p[0].spent, 500 - 500 + UNITS.wall.cost + 10 + 11); assert.deepEqual([st.p[0].walls, st.p[0].folk, st.p[0].ups], [1, 1, 1]); assert.ok(st.lk.reduce((a, b) => a + b, 0) >= 3); assert.ok(Math.abs(st.p[0].ranks.reduce((a, b) => a + b, 0) - s.players[0].dmg) < 8); if (s.players[0].dmg) assert.ok(st.p[0].best!.dmg > 0); assert.ok(st.t > 10);
+  const st = encode(s).st!; assert.equal(st.p[0].spent, UNITS.wall.cost + 2 * UNITS[RACES[s.players[0].race].units[0]].cost); assert.deepEqual([st.p[0].walls, st.p[0].folk, st.p[0].ups], [1, 1, 1]); assert.ok(st.lk.reduce((a, b) => a + b, 0) >= 3); assert.ok(Math.abs(st.p[0].ranks.reduce((a, b) => a + b, 0) - s.players[0].dmg) < 8); if (s.players[0].dmg) assert.ok(st.p[0].best!.dmg > 0); assert.ok(st.t > 10);
   for (const q of parcels(encode(s), 4096)) assert.ok(JSON.stringify(q).length <= 4096);
 });
 

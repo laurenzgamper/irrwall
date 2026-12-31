@@ -22,7 +22,7 @@ export class Field {
     const put = (kind: FolkKind, cell: number, level: number) => { if (s.command(0, { k: 'build', cell, kind })) return false; for (let l = 1; l < level; l++) s.command(0, { k: 'up', cell }); taken.add(cell); return true; };
     const near = (a: number, b: number) => (colOf(a) - colOf(b)) ** 2 + (rowOf(a) - rowOf(b)) ** 2;
     for (const kind of order) {
-      const r2 = Math.max(1.6, unitRange(kind, 2)) ** 2, best = maze.filter(c => !taken.has(c)).map(c => ({ c, v: UNITS[kind].aura && kind !== king ? [...taken].reduce((n, t) => n + +(near(c, t) <= 2.6), 0) : path().reduce((n, p) => n + +(near(c, p) <= r2), 0) - [...taken].reduce((n, t) => n + (near(c, t) <= 2 ? 1.2 : 0), 0) })).sort((a, b) => b.v - a.v); for (const q of best) if (put(kind, q.c, o.level)) break;
+      const r2 = Math.max(1.6, unitRange(kind, 2)) ** 2, best = maze.filter(c => !taken.has(c)).map(c => ({ c, v: UNITS[kind].rank === 6 ? [...taken].reduce((n, t) => n + +(near(c, t) <= 2.6), 0) : path().reduce((n, p) => n + +(near(c, p) <= r2), 0) - [...taken].reduce((n, t) => n + (near(c, t) <= 2 ? 1.2 : 0), 0) })).sort((a, b) => b.v - a.v); for (const q of best) if (put(kind, q.c, o.level)) break;
     }
     if (o.alles) { let i = 0; const rest = [hammer, pipe, cannon, ember, forge, coal]; for (const c of maze) if (!taken.has(c)) put(rest[i++ % rest.length], c, 1 + (i % 3)); }
     s.wave = 8; s.timer = 0; this.due = performance.now(); this.board.clearBoard(); this.board.apply(encode(s)); if (o.run) for (let i = 0; i < 160; i++) this.beat();

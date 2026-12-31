@@ -9,7 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RACES, RANKS, UNITS, CREEPS, FREEZE } from '../shared/config.ts';
 import type { FolkKind } from '../shared/config.ts';
-import { unitRange } from '../shared/sim.ts';
+import { helpRange } from '../shared/sim.ts';
 import { renderer } from './gfx/multidraw.ts';
 import { folk, minion } from './gfx/folk.ts';
 import type { FolkModel, MinionModel } from './gfx/folk.ts';
@@ -59,9 +59,9 @@ function build() {
   crowd = new Crowd(scene); const list: [FolkKind, number][] = who === 'alle' ? kinds.map(k => [k, lv]) : trio ? [1, 2, 3].map(l => [who as FolkKind, l]) : [[who, lv]], t = performance.now() / 1000, big = list.map(([k]) => (UNITS[k].rank === 5 ? 2.1 : who === 'alle' ? 1.3 : 1.75)), cut = who === 'alle' && act === 'ruhe' && el.clientWidth <= 760 ? 4 : list.length, sum = (a: number, b: number) => a + b, rows = [big.slice(0, cut).reduce(sum, 0), big.slice(cut).reduce(sum, 0)]; broad = Math.max(...rows); let from = rows[0] / 2;   // am Handy stehen alle in zwei Reihen, solange niemand angreift
   actors = list.map(([kind, l], i) => {
     const m = folk(kind, l, 0), def = UNITS[kind], back = i >= cut ? -2.2 : 0; if (i === cut) from = rows[1] / 2; const z = from - big[i] / 2, k = [0.86, 1, 1.14][l - 1]; from -= big[i]; m.root.position.set(back, 0, z); scene.add(m.root); m.root.updateMatrixWorld(true); high = Math.max(i ? high : 0, new THREE.Box3().setFromObject(m.root).max.y); crowd.add(m.root, new THREE.Color(k, k, k)); const f = m.root.userData.fine as Fine; crowd.refine(m.root, f.make(spiel ? 1 : list.length > 1 ? 2 : 3));
-    const a: Actor = { m, kind, lv: l, z, more: [], o: { m, kind, lv: l, born: performance.now(), aim: 0, cell: -1, home: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, haste: 0, tall: 1, wide: 1 } };
+    const a: Actor = { m, kind, lv: l, z, more: [], o: { m, kind, lv: l, born: performance.now(), aim: 0, cell: -1, home: 0, shot: -9, n: 0, cast: -99, energy: 0, ph: i * 1.7, grown: 0, next: 0, look: 0, lean: 0, lookNow: 0, leanNow: 0, buffed: false, tall: 1, wide: 1 } };
     if (l >= def.ult.from) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), energyMat(HUE[def.race])); r.rotation.x = -Math.PI / 2; r.position.y = m.foot + 0.06; r.scale.setScalar(def.rank === 5 ? 1.9 : 1.35); r.renderOrder = 4; m.root.add(r); a.o.ring = r; }
-    if (def.aura && !riss) { const h = fx.halo(def.race, unitRange(kind, l) + 0.5); if (list.length === 1) { m.root.add(h); a.o.halo = h; } }
+    if (def.rank === 6 && !riss) { const h = fx.halo(def.race, helpRange(kind, l) + 0.5); if (list.length === 1) { m.root.add(h); a.o.halo = h; } }
     if (act !== 'ruhe' && def.rank !== 6) { const fly = def.rank === 1, x = kind === 'crypt' ? 2.7 : Math.min(2.6, def.range * 0.8), n = list.length === 1 ? Math.min(5, (HOPS[kind] ?? 1) + (HOPS[kind] ? l - 1 : 0)) : 1, make = (_: unknown, i: number): Foe => { const c = creep(fly ? 'harpy' : 'kobold'), [u, w] = (act === 'spezial' ? LINE : kind === 'mammoth' ? RING : def.race === 2 ? ROW : PATH)[i], X = x + u, Z = z + w, y = fly ? 0.95 : 0; c.root.position.set(X, y, Z); c.root.rotation.y = Math.PI + (i ? 0.5 : 0); c.root.scale.setScalar(0.82); scene.add(c.root); crowd.add(c.root); return { m: c, at: new V(X, y + 0.35, Z), hurt: 0, cold: 0, ice: 0 }; }; [a.foe, ...a.more] = Array.from({ length: n }, make); }
     a.o.cast = t - 99; return a;
   });

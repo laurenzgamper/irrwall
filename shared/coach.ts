@@ -1,8 +1,8 @@
 // Der Trainer: schaut sich die Lage an und rät zum nächsten sinnvollen Schritt.
 // Er kennt keine Namen und keine festen Baupläne. Alles rechnet er aus `config.ts`, der Karte und dem, was schon steht.
 // Ändern sich Preise, Werte, Wellen oder Völker, ändert sich sein Rat von selbst. Die Sätze dazu stehen in `client/coach.ts`.
-import { Sim, flow, pathCells, bridgeShut, buffsAt, unitDamage, unitRange, ultDamage, upgradeCost, colOf, rowOf } from './sim.ts';
-import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, UP_AURA, KING_AURA, BURN_TIME, ULT_TIME, ARMOR_GROWTH, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
+import { Sim, flow, pathCells, bridgeShut, buffsAt, unitDamage, unitRange, helpRange, hops, wide, beyond, ultDamage, upgradeCost, colOf, rowOf } from './sim.ts';
+import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, MELT, HARVEST, GROWTH, HOP, FREEZE, CURSE, BURN_TIME, ULT_TIME, ARMOR_GROWTH, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
 import { mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
 import type { Command } from './sim.ts';
@@ -40,15 +40,33 @@ function cover(way: number[], cell: number, r: number) { let n = 0; const x = ce
 const seen = new Map<number, number>();
 function coverSky(m: GameMap, gate: number, cell: number, r: number) { const key = ((m.id * 8 + gate) * W * H + cell) * 512 + Math.round(r * 20); let v = seen.get(key); if (v !== undefined) return v; let n = 0; const x = cell % W, y = (cell / W) | 0, q = r * r + 1e-6; for (const [a, b] of skyway(m, gate)) if ((a - x) ** 2 + (b - y) ** 2 <= q) n++; seen.set(key, (v = n / 3)); return v; }
 
-/** Schaden, den eine Figur an einer Gruppe macht, bis sie vorbei ist. `len` ist die Strecke in Reichweite. */
-function harm(k: UnitKind, lv: number, b: Aura, f: Foe, len: number): number {
+const hit = (raw: number, armor: number) => Math.max(raw * 0.25, raw - armor);
+/** Was nach der Rüstung übrig bleibt. Wer brennt, hat weniger davon. */
+const armorOf = (k: UnitKind, f: Foe, melt = UNITS[k].race === 0 ? MELT : 0) => f.armor * (1 - UNITS[k].pierce) * (1 - melt);
+/** Schaden, den eine Figur an einer Gruppe macht, bis sie vorbei ist. `len` ist die Strecke in Reichweite, `grow` ihr Zuwachs. */
+function harm(k: UnitKind, lv: number, b: Aura, f: Foe, len: number, grow = 0): number {
   const d = UNITS[k], c = CREEPS[f.kind]; if (!len || !d.dmg || !(c.fly ? d.air : d.ground)) return 0;
-  const time = len / c.speed + (f.n - 1) * f.every, room = (r: number) => 1 + Math.min(f.n - 1, (2 * r) / f.gap) * 0.7;
-  const many = d.cone ? room(unitRange(k, lv) / 2) : d.nova ? room(unitRange(k, lv)) : d.splash ? room(d.splash) : d.chain ? 1 + Math.min(d.chain, f.n) * 0.7 - 0.7 : 1;
-  const hit = (raw: number) => Math.max(raw * 0.25, raw - f.armor * (1 - d.pierce)), raw = unitDamage(k, lv) * (1 + b.dmg) * (1 + d.execute * 0.4) * (c.fly ? 1 + d.airBonus : 1);
-  const u = d.ult, extra = lv >= u.from ? (ultDamage(k, lv) * u.hits * 0.8 * room(u.radius) * (1 + b.charge)) / ULT_TIME : 0;
-  const dps = (d.summon ? hit(raw) * RISE.hits[lv - 1] : hit(raw) * many) * (1 + b.haste) / d.cd + d.burn * UP_DMG[lv - 1] * (1 + b.dmg) * many * Math.min(1, BURN_TIME / d.cd);
+  const time = len / c.speed + (f.n - 1) * f.every, room = (r: number) => 1 + Math.min(f.n - 1, (2 * r) / f.gap) * 0.7, w = wide(k, lv), n = Math.min(f.n, f.gap > HOP ? 1 : hops(k, lv, b));
+  const many = d.line ? room(0.5 + Math.min(4, beyond(k, lv)) * 0.35) : d.cone ? room((unitRange(k, lv) * w) / 2) : d.nova ? room(unitRange(k, lv)) : d.splash ? room(d.splash * w) : d.chain ? (d.fall < 1 ? (1 - d.fall ** n) / (1 - d.fall) : n) + (d.bump ? room(d.bump) * 0.5 : 0) : 1;
+  // Was das Volk dazugibt: Explosionen, Skelette, Eis, Wachstum
+  const crowd = Math.min(f.n - 1, 2 / f.gap), own = c.fly ? 1 : d.race === 0 ? 1 + Math.min(0.6, crowd * 0.1) : d.race === 3 && f.n > 2 ? 1.4 : 1, ice = d.race === 2 ? 1 + 0.3 * (FREEZE.hits / Math.min(d.frost || FREEZE.hits, b.frost || 99) - 0.6) : 1, more = 1 + grow + GROWTH.step * 2 * (d.race === 1 ? Math.max(1, b.grow) * d.root : Math.max(0, b.grow - 1));
+  const raw = unitDamage(k, lv) * (1 + b.dmg) * more * (1 + d.execute * 0.4) * (c.fly ? 1 + d.airBonus : 1) * (d.cone ? 1.3 : 1), top = lv >= MAX_LEVEL && (d.top === 'twin' || d.top === 'back' || d.top === 'cut') ? 1.6 : 1;
+  const u = d.ult, extra = lv >= u.from ? (ultDamage(k, lv) * u.hits * (u.aim === 'path' || u.aim === 'scatter' ? 0.25 : 0.8) * room(u.radius) * (1 + b.charge)) / ULT_TIME : 0, one = hit(raw, armorOf(k, f)) * top * own * ice;
+  const dps = (d.summon ? one * (RISE.hits[lv - 1] + 1) : one * many) / d.cd + d.burn * UP_DMG[lv - 1] * (1 + b.dmg) * many * Math.min(1, BURN_TIME / d.cd) * 0.5;
   return Math.min(1.5 * f.need, (dps + extra) * time);
+}
+
+/** Gold, das eine Welle samt Belohnung für alle Gegner bringt. */
+const earns = (wave: number) => WAVE_GOLD(wave) + (WAVES[wave - 1]?.groups.reduce((a, g) => a + CREEPS[g.kind].gold * g.n, 0) ?? 0);
+/** Kommen bald Fliegende und niemand trifft sie, muss das Geld dafür reichen. `spare` ist, was bis dahin sonst noch ausgegeben werden darf. */
+export function skyWatch(s: Sim, slot: number): { kind: FolkKind; spare: number; now: boolean } | null {
+  for (const u of s.units.values()) if (UNITS[u.kind].dmg && UNITS[u.kind].air && (s.map.town || s.map.gates.length === 1 || u.owner === slot)) return null;
+  const me = s.players[slot]; let come = me.gold;
+  for (let w = s.wave; w < s.wave + AHEAD.length && w <= WAVES.length; w++) {
+    if (WAVES[w - 1].groups.some(g => CREEPS[g.kind].fly)) { const kind = RACES[me.race].units.filter(k => UNITS[k].dmg && UNITS[k].air).sort((a, b) => UNITS[a].cost - UNITS[b].cost)[0]; return { kind, spare: come - UNITS[kind].cost, now: me.gold >= UNITS[kind].cost && w <= s.wave + 1 }; }
+    if (w > s.wave || s.phase === 'build') come += earns(w); else come += WAVE_GOLD(w);
+  }
+  return null;
 }
 
 /** Der nächste sinnvolle Schritt für diese Person. `last` ist der vorige Rat: Er bleibt stehen, solange nichts deutlich besser ist. */
@@ -60,19 +78,20 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
   const foes = scout(s, gates); if (!foes.length) return null;
   const reachOf = (k: UnitKind, lv: number, b: Aura) => (UNITS[k].summon ? 1.5 : unitRange(k, lv) + b.reach);
   const walked = new Map<number, number>(), len = (f: Foe, cell: number, r: number) => { if (CREEPS[f.kind].fly) return coverSky(m, f.gate, cell, r); const key = (f.gate * W * H + cell) * 512 + Math.round(r * 20); let v = walked.get(key); if (v === undefined) walked.set(key, (v = cover(ways[f.gate], cell, r))); return v; };
-  const does = (u: Spot, b: Aura) => foes.map(f => harm(u.kind, u.level, b, f, len(f, u.cell, reachOf(u.kind, u.level, b))));
+  const does = (u: Spot & { grow?: number }, b: Aura) => foes.map(f => harm(u.kind, u.level, b, f, len(f, u.cell, reachOf(u.kind, u.level, b)), u.grow));
   const now = new Map(folk.map(u => [u.cell, does(u, buffsAt(u.cell, units, m))])); for (const v of now.values()) v.forEach((d, i) => (foes[i].have += d));
 
-  const left = WAVES.length - s.wave, income = WAVE_GOLD(s.wave) + WAVES[s.wave - 1].groups.reduce((a, g) => a + CREEPS[g.kind].gold * g.n, 0);
+  const left = WAVES.length - s.wave, income = earns(s.wave), sky = skyWatch(s, slot);
   /** Nutzen: Wer schon genug Schaden abbekommt, zählt kaum noch. Darum rät der Trainer von selbst zu dem, was fehlt. */
   const gain = (add: number[]) => { let sum = 0, top = 0, best = 0; add.forEach((d, i) => { if (!d) return; const f = foes[i], v = f.weight * Math.log((f.have + d + f.need * 0.25) / (f.have + f.need * 0.25)); sum += v; if (v > top) { top = v; best = i; } }); return { sum, best }; };
   let best: Advice | null = null, bv = 0;
   const offer = (a: Omit<Advice, 'why'>, value: number, why: () => Why, price = a.cost) => {
     const wait = Math.max(0, a.cost - me.gold) / income, stay = last && last.act === a.act && last.kind === a.kind && last.cells[0] === a.cells[0] ? 1.3 : 1;
-    if (wait > 1.6) return; const v = (value / Math.max(3, price)) * stay / (1 + wait * 1.5); if (v > bv) { bv = v; best = { ...a, why: why() }; }
+    const due = sky && a.act !== 'up' && UNITS[a.kind].dmg && UNITS[a.kind].air;      // wer als Erste gegen Fliegende hilft, darf warten, und alles andere wartet auf sie
+    if (wait > (due ? 3 : 1.6)) return; const v = (value / Math.max(3, price)) * stay * (sky && !due && a.cost > sky.spare ? 0.02 : due && sky.now ? 5 : 1) / (1 + wait * (due ? 0.6 : 1.5)); if (v > bv) { bv = v; best = { ...a, why: why() }; }
   };
   const reason = (i: number, k: UnitKind, cell: number, r: number, over: Partial<Why> = {}): Why => {
-    const f = foes[i], c = CREEPS[f.kind], d = UNITS[k], spread = d.splash || d.chain || d.cone || d.nova;
+    const f = foes[i], c = CREEPS[f.kind], d = UNITS[k], spread = d.splash || d.chain || d.cone || d.nova || d.line;
     return { foe: f.kind, heads: f.n, wave: f.wave, answer: [...now.values()].filter(v => v[i] > 0).length, short: f.have < f.need, reach: Math.round(len(f, cell, r)), spot: m.high[cell] ? 'high' : s.units.has(cell) ? 'wall' : 'free', neighbours: 0, longer: 0, bonus: 0,
       reason: c.fly ? 'air' : f.n <= 3 && f.kind !== 'troll' ? 'boss' : c.armor && d.pierce >= 0.4 ? 'armor' : f.n >= 12 && spread ? 'swarm' : 'plain', ...over };
   };
@@ -80,16 +99,28 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
   // ---------- Leute ausbauen ----------
   for (const u of folk) if (u.owner === slot && u.level < MAX_LEVEL) {
     const up = { ...u, level: u.level + 1 }, old = now.get(u.cell)!, cost = upgradeCost(u.kind, u.level);
-    if (UNITS[u.kind].aura) { const h = helps(up, u.level); offer({ act: 'up', kind: u.kind, cells: [u.cell], level: u.level + 1, cost }, gain(h.add).sum, () => reason(gain(h.add).best, u.kind, u.cell, 0, { reason: 'help', neighbours: h.n })); continue; }
+    if (UNITS[u.kind].rank === 6) { const h = helps(up, u.level); offer({ act: 'up', kind: u.kind, cells: [u.cell], level: u.level + 1, cost }, gain(h.add).sum, () => reason(gain(h.add).best, u.kind, u.cell, 0, { reason: 'help', neighbours: h.n })); continue; }
     const b = buffsAt(u.cell, units, m), add = does(up, b).map((d, i) => d - old[i]), g = gain(add); offer({ act: 'up', kind: u.kind, cells: [u.cell], level: u.level + 1, cost }, g.sum, () => reason(g.best, u.kind, u.cell, reachOf(u.kind, up.level, b)));
   }
-  /** Was ein Haus oder ein König den Nachbarn bringt. */
+  /** Was jemand den Nachbarn und auf dem Weg rundherum bringt. `from` ist die Stufe, die schon wirkt. */
   function helps(h: Spot, from: number) {
-    const a = UNITS[h.kind].aura, king = UNITS[h.kind].rank === 5, add = foes.map(() => 0); let n = 0; if (!a && !king) return { add, n };
-    const k = a ? (a.dmg + a.haste + a.reach * 0.35 + a.charge * 0.25) * (UP_AURA[h.level - 1] - (from ? UP_AURA[from - 1] : 0)) : KING_AURA.haste, r = a ? unitRange(h.kind, h.level) : KING_AURA.range;
-    for (const u of folk) if (u.cell !== h.cell && UNITS[u.kind].dmg && near(u.cell, h.cell, r) && (from || !folk.some(q => (a ? q.kind === h.kind : UNITS[q.kind].rank === 5) && near(q.cell, u.cell, a ? unitRange(q.kind, q.level) : r)))) { n++; now.get(u.cell)!.forEach((d, i) => (add[i] += d * k)); }
+    const a = UNITS[h.kind].help, add = foes.map(() => 0); let n = 0; if (!a) return { add, n }; const r = helpRange(h.kind, h.level), l = h.level - 1, give = a.reach || a.charge || a.frost || a.hop || a.grow, all = give ? [...units.filter(u => u.cell !== h.cell), h] : units;
+    if (give || a.heat) for (const u of folk) if (u.cell !== h.cell && UNITS[u.kind].dmg && near(u.cell, h.cell, r)) { const old = now.get(u.cell)!, up = give ? does(u, buffsAt(u.cell, all, m)) : old.map(d => d * (UNITS[u.kind].race === 0 ? 1.25 : 1)); if (up.some((d, i) => d > old[i])) n++; up.forEach((d, i) => (add[i] += Math.max(0, d - old[i]))); }
+    // Schmiede, Altar und Totengräber wirken auf dem Stück Weg, das in ihrem Umkreis liegt.
+    if (a.melt || a.bones || a.rise || a.blast) for (const u of folk) {
+      const d = UNITS[u.kind], R = reachOf(u.kind, u.level, buffsAt(u.cell, units, m)), old = now.get(u.cell)!; if (u.cell === h.cell || !d.dmg || !near(u.cell, h.cell, R + r)) continue; let on = false;
+      foes.forEach((f, i) => {
+        if (!old[i] || CREEPS[f.kind].fly) return; const both = shared(f, u.cell, R, h.cell, r); if (!both) return; let k = 0;
+        if (a.melt && f.armor) { const raw = unitDamage(u.kind, u.level) * (1 + u.grow), was = from ? a.melt[from - 1] : MELT; k += folk.some(q => UNITS[q.kind].burn) ? hit(raw, armorOf(u.kind, f, a.melt[l])) / hit(raw, armorOf(u.kind, f, was)) - 1 : 0; }
+        if (d.race === 3 && f.n > 2) { if (a.bones) k += (a.bones[l] - (from ? a.bones[from - 1] : 0)) * 0.2; if (a.rise) k += from ? (a.rise[from - 1] - a.rise[l]) * 0.25 : folk.some(q => q.kind === h.kind && near(q.cell, h.cell, r)) ? 0 : 0.12; }
+        if (a.blast && !from && d.race === 0 && f.n > 6) k += 0.15; if (k > 0) { on = true; add[i] += old[i] * k * both; }
+      });
+      if (on) n++;
+    }
     return { add, n };
   }
+  /** Welcher Anteil des Wegs vor einer Figur auch im Umkreis einer anderen liegt. */
+  function shared(f: Foe, a: number, ra: number, b: number, rb: number) { let n = 0, both = 0; for (const c of ways[f.gate]) if (near(c, a, ra)) { n++; if (near(c, b, rb)) both++; } return n ? both / n : 0; }
 
   // ---------- Neue Leute ----------
   const onWay = new Set(gates.flatMap(g => ways[g])), rows = lines(m, gates), free: number[] = [];
@@ -97,16 +128,16 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
   const spots = free.map(cell => ({ cell, b: buffsAt(cell, units, m), tidy: m.high[cell] || s.units.has(cell) || rows.has(rowOf(cell)) || !gates.some(g => m.zone[cell] === g) ? 1 : 0.8 }));     // zwischen den Mauerreihen stehen Leute im Weg
   const thin: { f: Foe; fly: boolean; miss: number }[] = []; for (const f of foes) { const fly = CREEPS[f.kind].fly, v = f.weight / (f.have / f.need + 0.25) / CREEPS[f.kind].speed, old = thin.find(q => q.f.gate === f.gate && q.fly === fly); if (old) old.miss += v; else thin.push({ f, fly, miss: v }); }
   for (const kind of RACES[me.race].units) {
-    const d = UNITS[kind]; if (s.allowed(slot, kind) || d.cost - me.gold > income * 1.6) continue; const top: { v: number; cell: number; add: number[]; b: Aura; n: number }[] = [];
+    const d = UNITS[kind]; if (s.allowed(slot, kind) || d.cost - me.gold > income * (sky && d.air ? 3 : 1.6)) continue; const top: { v: number; cell: number; add: number[]; b: Aura; n: number }[] = [];
     // Zuerst grob: Wo liegt viel Weg in Reichweite, auf dem noch Schaden fehlt? Nur die besten Plätze rechnet der Trainer genau durch.
-    const some = d.aura || spots.length <= 40 ? spots : spots.map(q => { const r = reachOf(kind, 1, q.b); let v = 0; for (const p of thin) if (p.fly ? d.air : d.ground) v += p.miss * len(p.f, q.cell, r); return { q, v: v * q.tidy * (1 + q.b.dmg) * (1 + q.b.haste) }; }).sort((a, b) => b.v - a.v).slice(0, 40).map(x => x.q);
+    const some = d.rank === 6 || spots.length <= 40 ? spots : spots.map(q => { const r = reachOf(kind, 1, q.b); let v = 0; for (const p of thin) if (p.fly ? d.air : d.ground) v += p.miss * len(p.f, q.cell, r); return { q, v: v * q.tidy * (1 + q.b.dmg) }; }).sort((a, b) => b.v - a.v).slice(0, 40).map(x => x.q);
     for (const { cell, b, tidy } of some) {
-      const h = helps({ cell, kind, level: 1 }, 0), own = d.aura ? foes.map(() => 0) : does({ cell, kind, level: 1 }, b), slow = d.slow ? foes.map((f, i) => own[i] && (f.have * d.slow * 2 * len(f, cell, reachOf(kind, 1, b))) / Math.max(1, ways[f.gate].length)) : null;
+      const h = helps({ cell, kind, level: 1 }, 0), own = d.rank === 6 ? foes.map(() => 0) : does({ cell, kind, level: 1 }, b), slow = d.slow || d.curse ? foes.map((f, i) => own[i] && (f.have * (d.slow * 2 || CURSE) * len(f, cell, reachOf(kind, 1, b))) / Math.max(1, ways[f.gate].length)) : null;
       const add = own.map((v, i) => v + h.add[i] + (slow ? slow[i] : 0)); top.push({ v: gain(add).sum * tidy, cell, add, b, n: h.n });
     }
     top.sort((a, b) => b.v - a.v); const t = top.slice(0, 6).find(q => q.v > 0 && !s.canBuild(q.cell, kind)); if (!t) continue;
-    const crop = d.harvest * Math.min(8, left), g = gain(t.add).best;       // wer Ernte bringt, zahlt einen Teil des Preises zurück
-    offer({ act: 'build', kind, cells: [t.cell], level: 1, cost: d.cost }, t.v, () => reason(g, kind, t.cell, reachOf(kind, 1, t.b), d.aura ? { reason: 'help', neighbours: t.n } : crop >= d.cost && CREEPS[foes[g].kind].fly === false && folk.filter(u => u.kind === kind).length < 3 ? { reason: 'harvest', bonus: d.harvest } : { neighbours: t.n }), Math.max(d.cost * 0.5, d.cost - crop * 0.5));
+    let crop = 0; if (d.harvest) for (let i = 0; i < left + 1; i++) crop += Math.min(HARVEST.max, d.harvest + HARVEST.more * i); const g = gain(t.add).best;       // wer Ernte bringt, zahlt einen Teil des Preises zurück
+    offer({ act: 'build', kind, cells: [t.cell], level: 1, cost: d.cost }, t.v, () => reason(g, kind, t.cell, reachOf(kind, 1, t.b), d.rank === 6 ? { reason: 'help', neighbours: t.n } : crop >= d.cost && CREEPS[foes[g].kind].fly === false && folk.filter(u => u.kind === kind).length < 3 ? { reason: 'harvest', bonus: d.harvest } : { neighbours: t.n }), Math.max(d.cost * 0.5, d.cost - crop * 0.5));
   }
 
   // ---------- Eine Reihe Palisaden ----------
