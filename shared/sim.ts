@@ -30,7 +30,7 @@ interface Patch { x: number; y: number; r: number; until: number; left: number; 
 const NEW = { n: 0, grow: 0, hot: 0, idle: 0, heat: 0, heatT: 0 };
 /** Skelett des Schattenhofs, läuft den Gegnern entgegen. */
 export interface Minion { id: number; x: number; y: number; tx: number; ty: number; dmg: number; hits: number; cd: number; unit: Unit }
-interface Hit { at: number; target: number; x: number; y: number; unit: Unit; n: number }
+interface Hit { at: number; target: number; x: number; y: number; unit: Unit; n: number; power: number }
 interface Blow { at: number; i: number; unit: Unit; level: number; pts: number[] }
 export interface Cast { seq: number; cell: number; kind: number; level: number; tick: number; pts: number[] }
 export interface Shot { seq: number; from: number; to: number; kind: number; tick: number }
@@ -494,7 +494,7 @@ export class Sim {
   }
 
   private shoot(t: Unit, c: Creep, later = 0) {
-    this.hits.push({ at: this.tick + Math.max(1, Math.round((UNITS[t.kind].flight + later) / TICK)), target: c.id, x: c.x, y: c.y, unit: t, n: t.n });
+    this.hits.push({ at: this.tick + Math.max(1, Math.round((UNITS[t.kind].flight + later) / TICK)), target: c.id, x: c.x, y: c.y, unit: t, n: t.n, power: later ? 0.5 : 1 });        // auf dem Rückweg halb so hart
     if (!later) this.shots.push({ seq: ++this.shotSeq, from: t.cell, to: c.id, kind: UNIT_KINDS.indexOf(t.kind), tick: this.tick });
   }
 
@@ -604,7 +604,7 @@ export class Sim {
     for (const h of this.hits) {
       if (h.at > this.tick) { later.push(h); continue; }
       const u = h.unit, def = UNITS[u.kind], big = wide(u.kind, u.level), ux = u.cell % W, uy = (u.cell / W) | 0, reach = unitRange(u.kind, u.level) + u.buff.reach;
-      const dmg = unitDamage(u.kind, u.level) * this.grown(u) * (1 + HOT.max * u.hot) * (top(u, 'giant') && h.n % GIANT.every === 0 ? GIANT.dmg : 1);
+      const dmg = unitDamage(u.kind, u.level) * this.grown(u) * (1 + HOT.max * u.hot) * (top(u, 'giant') && h.n % GIANT.every === 0 ? GIANT.dmg : 1) * h.power;
       const main = this.creeps.find(c => c.id === h.target && c.hp > 0);
       const x = main ? main.x : h.x, y = main ? main.y : h.y, fire = Math.max(def.burn * UP_DMG[u.level - 1] * (1 + u.buff.dmg), def.spread && main && main.burnT > 0 ? main.burn : 0), cold = def.race === 2 ? Math.min(def.frost || FREEZE.hits, u.buff.frost || 99) : 0;
       const strike = (c: Creep, power: number) => {

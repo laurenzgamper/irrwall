@@ -60,7 +60,7 @@ function harm(k: UnitKind, lv: number, b: Aura, f: Foe, len: number, grow = 0): 
 const earns = (wave: number) => WAVE_GOLD(wave) + (WAVES[wave - 1]?.groups.reduce((a, g) => a + CREEPS[g.kind].gold * g.n, 0) ?? 0);
 /** Kommen bald Fliegende und niemand trifft sie, muss das Geld dafür reichen. `spare` ist, was bis dahin sonst noch ausgegeben werden darf. */
 export function skyWatch(s: Sim, slot: number): { kind: FolkKind; spare: number; now: boolean } | null {
-  for (const u of s.units.values()) if (UNITS[u.kind].dmg && UNITS[u.kind].air && (s.map.town || s.map.gates.length === 1 || u.owner === slot)) return null;
+  for (const u of s.units.values()) if (UNITS[u.kind].dmg && UNITS[u.kind].air && (u.owner === slot || s.map.gates.length === 1)) return null;
   const me = s.players[slot]; let come = me.gold;
   for (let w = s.wave; w < s.wave + AHEAD.length && w <= WAVES.length; w++) {
     if (WAVES[w - 1].groups.some(g => CREEPS[g.kind].fly)) { const kind = RACES[me.race].units.filter(k => UNITS[k].dmg && UNITS[k].air).sort((a, b) => UNITS[a].cost - UNITS[b].cost)[0]; return { kind, spare: come - UNITS[kind].cost, now: me.gold >= UNITS[kind].cost && w <= s.wave + 1 }; }

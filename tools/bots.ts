@@ -46,7 +46,12 @@ export function clone(s: Sim): Sim {
 }
 function cover(path: number[], cell: number, kind: UnitKind, lv: number, airNeed: number, m: GameMap, gates: number[]) {
   const r2 = (UNITS[kind].summon ? 1.5 : unitRange(kind, lv)) ** 2, x = colOf(cell), y = rowOf(cell); let n = 0;
-  for (const c of path) if ((colOf(c) - x) ** 2 + (rowOf(c) - y) ** 2 <= r2) n++;
+  const far = Math.min(9, UNITS[kind].line) + Math.sqrt(r2);
+  path.forEach((c, i) => {
+    const dx = colOf(c) - x, dy = rowOf(c) - y, d2 = dx * dx + dy * dy; if (d2 > r2) return; n++; if (!UNITS[kind].line) return;
+    // Wer durch eine Reihe schiesst, gehört ans Ende eines geraden Stücks: Wie viele Felder liegen von hier aus hintereinander?
+    const l = Math.sqrt(d2) || 1; for (let k = Math.max(0, i - 6); k < Math.min(path.length, i + 7); k++) { const a = colOf(path[k]) - x, b = rowOf(path[k]) - y, t = (a * dx + b * dy) / l; if (t > 0 && t <= far && Math.abs(a * dy - b * dx) / l < 0.5) n += 0.25; }
+  });
   if (UNITS[kind].air) for (const g of gates) for (const [ax, ay] of skyway(m, g)) if ((ax - x) ** 2 + (ay - y) ** 2 <= r2) n += airNeed;
   return n;
 }
@@ -67,7 +72,7 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
   let used = watch && !watch.now ? Math.max(0, budget - Math.max(0, watch.spare)) : 0, wall = 0;
   const did = (cost: number) => { used += cost; };
   const ys = [...new Set(maze.map(rowOf))];
-  if (pl.walls && !rich && !watch?.now && s.units.size + s.players.length > 2)
+  if (pl.walls && !rich && !watch?.now && s.units.size + s.players.length > 2 && [...s.units.values()].some(u => u.owner === slot && u.kind !== 'wall'))      // zuerst jemand, der kämpft, dann Palisaden
     outer: for (const i of pl.rows) for (const c of maze.filter(c => rowOf(c) === ys[i])) {
       if (wall + UNITS.wall.cost > budget * pl.walls) break outer;
       if (!s.units.has(c) && !s.command(slot, { k: 'build', cell: c, kind: 'wall' })) { wall += UNITS.wall.cost; did(UNITS.wall.cost); }
