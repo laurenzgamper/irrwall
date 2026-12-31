@@ -67,7 +67,7 @@ export class Board {
   constructor(el: HTMLElement) {
     this.el = el; this.renderer = renderer(location.hash === '#ersatz'); const R = this.renderer; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; el.append(R.domElement);
     this.scene.matrixWorldAutoUpdate = false; this.lights = makeLights(this.scene);
-    this.composer = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); this.composer.addPass(new RenderPass(this.scene, this.cam)); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.6, 1.0); { const h = this.bloom.materialHighPassFilter, a = 'vec4 texel = texture2D( tDiffuse, vUv );'; h.fragmentShader = h.fragmentShader.replace(a, a + ' if (!(texel.r + texel.g + texel.b < 200.)) texel = vec4(1.);'); } this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    this.composer = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); this.composer.addPass(new RenderPass(this.scene, this.cam)); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.6, 1.0); { const h = this.bloom.materialHighPassFilter, a = 'vec4 texel = texture2D( tDiffuse, vUv );'; h.fragmentShader = h.fragmentShader.replace(a, a + ' if (!(texel.r + texel.g + texel.b < 200.)) texel = vec4(1.);'); } this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); { const b = this.bloom, g = new THREE.PlaneGeometry(); g.deleteAttribute('normal'); for (const m of [b.materialHighPassFilter, ...b.separableBlurMaterials, b.compositeMaterial, b.blendMaterial]) this.glare.add(new THREE.Mesh(g, m)); }
     this.add = new Sparks(7000, true, this.glowT); this.dust = new Sparks(1800, false, smoke()); this.scene.add(this.add.pts, this.dust.pts);
     this.crowd = new Crowd(this.scene);
     this.fx = new FX({ draw: o => this.crowd.add(o), undraw: o => this.crowd.remove(o), scene: this.scene, cam: this.cam, add: this.add, dust: this.dust, light: (p, c, i) => this.flash(p, c, i),
@@ -213,12 +213,22 @@ export class Board {
   frameOn() { const h = this.el.clientHeight || innerHeight, w = this.el.clientWidth || innerWidth, u = this.unit(), a0 = (w / 2) * u, b0 = ((h - this.insets.top - this.insets.bottom) / 2) * u * 1.28, r = -X(0), c = -Z(0); let a = a0, b = b0; if (this.turned) [a, b] = [b0, a0]; return [this.view.x - a + r, this.view.z - b + c, this.view.x + a + r, this.view.z + b + c]; }
   look(x: number, z: number) { this.zoomTo = 0; this.vel = [0, 0]; this.goal = { x, z, zoom: Math.max(this.view.zoom, 1.5) }; }
   /** Übersetzt alle Effekte im Voraus, sonst ruckelt die erste Spezialattacke. */
-  async warm() { const g = this.fx.samples(); g.add(new THREE.Mesh(this.iceG, this.iceM), new THREE.Mesh(this.pad.geometry, energyMat(1))); g.position.y = -60; this.scene.add(g); g.updateMatrixWorld(true); try { await this.renderer.compileAsync(this.scene, this.cam); } catch { /* dann eben beim ersten Einsatz */ } this.scene.remove(g); }
+  async warm() { const g = this.fx.samples(); g.add(new THREE.Mesh(this.iceG, this.iceM), new THREE.Mesh(this.pad.geometry, energyMat(1))); g.position.y = -60; this.scene.add(g); g.updateMatrixWorld(true); this.compile(); this.scene.remove(g); await this.ripe(); }
+  /** Übersetzt für dasselbe Ziel, in das auch das Bild entsteht. Sonst entstehen Programme, die niemand braucht. */
+  private compile() { const R = this.renderer, t = R.getRenderTarget(); R.setRenderTarget(this.composer.renderTarget1); try { R.compile(this.scene, this.cam); if (this.q.bloom) R.compile(this.glare, this.cam); } catch { /* dann eben beim ersten Einsatz */ } finally { R.setRenderTarget(t); } }
+  /** Wartet, bis die Grafikkarte alle Programme fertig hat, höchstens acht Sekunden, und nimmt sie verteilt über mehrere Bilder in Betrieb. */
+  private async ripe() {
+    const end = performance.now() + 8000, nap = (ms: number) => new Promise(ok => setTimeout(ok, ms)); let t = performance.now();
+    for (const p of [...this.renderer.info.programs ?? []] as unknown as { isReady(): boolean; getUniforms(): unknown }[]) { const gone = () => !(this.renderer.info.programs as unknown[]).includes(p); while (!gone() && !p.isReady() && performance.now() < end) await nap(50); if (performance.now() > end) return; if (gone()) continue; p.getUniforms(); if (performance.now() - t > 4) { await nap(20); t = performance.now(); } }
+  }
+  /** Schaltet die Lichter einer Stufe. Eine andere Zahl von Lichtern verlangt neue Programme. */
+  private lamps(q: Level) { this.lights.sun.castShadow = q.shadow > 0; this.lightPool.forEach((l, i) => (l.visible = i < q.lights)); this.kingLights.forEach((l, i) => (l.visible = i < Math.min(2, q.lights))); this.lights.fires.forEach(l => (l.visible = q.lights > 0)); }
+  /** Stellt eine höhere Stufe ein, sobald ihre Programme im Hintergrund übersetzt sind. So stockt das Bild nicht. `still` sagt, ob sie dann noch gewünscht ist. */
+  async raise(q: Level, still: () => boolean) { const old = this.q; this.q = q; this.lamps(q); this.compile(); this.q = old; this.lamps(old); await this.ripe(); if (still()) this.quality(q); }
   /** Stellt Auflösung, Schatten, Leuchten und Teilchenmenge ein. */
   quality(q: Level) {
     const old = this.q, sun = this.lights.sun, sm = this.renderer.shadowMap; this.q = q; this.bloom.enabled = q.bloom; this.add.keep = this.dust.keep = this.fx.keep = q.keep; this.world.tufts.visible = this.world.air.visible = q.grass;
-    sun.castShadow = q.shadow > 0; sm.autoUpdate = q.every === 1; sm.needsUpdate = true; if (q.shadow && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-    this.lightPool.forEach((l, i) => (l.visible = i < q.lights)); this.kingLights.forEach((l, i) => (l.visible = i < Math.min(2, q.lights))); this.lights.fires.forEach(l => (l.visible = q.lights > 0));
+    this.lamps(q); sm.autoUpdate = q.every === 1; sm.needsUpdate = true; if (q.shadow && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     if (old.msaa !== q.msaa) for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) { t.samples = q.msaa; t.dispose(); } this.fit();
   }
   fit() { const w = this.el.clientWidth || innerWidth, h = this.el.clientHeight || innerHeight, fine = this.q.dpr * (this.handy ? 1.7 : 1), d = Math.min(fine, (devicePixelRatio || 1) * Math.min(1, fine)); this.renderer.setPixelRatio(d); this.renderer.setSize(w, h); this.composer.setPixelRatio(d); this.composer.setSize(w, h); for (const s of [this.add, this.dust]) (s.pts.material as THREE.ShaderMaterial).uniforms.k.value = h * d * 1.7; this.cam.aspect = w / h; this.place(0); }
@@ -359,7 +369,7 @@ export class Board {
   /** Steht das im Bild? Was draussen ist, zeichnet und bewegt niemand. Der Rand lässt Platz für lange Schatten und hohe Könige. */
   private seen(o: THREE.Object3D) { const { x, z } = o.position, e = this.edges; let on = true; if (!this.menu) for (let i = 0; i < 12; i += 3) if (e[i] * x + e[i + 1] * z + e[i + 2] < -3.6) { on = false; break; } if (o.visible !== on) { o.visible = on; if (on) delete (o as { updateMatrixWorld?: unknown }).updateMatrixWorld; else o.updateMatrixWorld = () => {}; } return on; }
   /** Prüft reihum einen Teil der Figuren und bestellt feine Modelle im Hintergrund (`workshop.ts`), damit nichts stockt. */
-  private lush = true;
+  private lush = true; /** Hält die Programme des Leuchtens, nur zum Übersetzen im Voraus. */ private glare = new THREE.Scene();
   private refine(now: number) {
     if (this.testing) return; const near = this.menu ? 99 : this.renderer.getPixelRatio() / this.unit(), lush = this.q.fine > 0 && this.finest > 0 && near > (this.lush ? 27 : 32); if (lush !== this.lush) { this.lush = lush; this.world.detail(lush); }
     const px = ((this.renderer.domElement.height || 1) / 2) / Math.tan((FOV * Math.PI) / 360), most = Math.min(this.q.fine, this.finest), n = 8; let i = 0; this.turn = (this.turn + 1) % n;
