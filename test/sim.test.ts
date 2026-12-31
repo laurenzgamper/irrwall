@@ -90,7 +90,7 @@ test('Häuser helfen auch den Leuten der Mitspieler, gleiche Häuser zählen nur
   s.command(1, { k: 'build', cell: f(71), kind: 'inn' }); assert.deepEqual(buff(), [0.6, 2, 3]); s.command(0, { k: 'sell', cell: f(59) }); s.command(0, { k: 'sell', cell: f(61) }); assert.deepEqual(buff(), [0, 0, 3]); assert.equal(buffsAt(f(60), decodeUnits(encode(s).un)).grow, 3);
 });
 test('Vom Gleichen darf man beliebig viele aufstellen, aber nur einen König', () => {
-  const s = crowd(1); s.players[0].gold = 1e5; const [, kind, , , , , king] = RACES[s.players[0].race].units; for (let i = 0; i < 5; i++) assert.equal(s.command(0, { k: 'build', cell: f(56 + i), kind }), '');
+  const s = crowd(1); s.players[0].gold = 1e5; const own = RACES[s.players[0].race].units, kind = own[1], king = own.find(k => UNITS[k].rank === 5)!; for (let i = 0; i < 5; i++) assert.equal(s.command(0, { k: 'build', cell: f(56 + i), kind }), '');
   assert.equal(s.command(0, { k: 'build', cell: f(62), kind: king }), ''); assert.equal(s.command(0, { k: 'build', cell: f(63), kind: king }), 'king');
 });
 test('Gleiche Befehle ergeben die gleiche Partie', () => { const a = play(STYLES[1], 2, 1, 5), b = play(STYLES[1], 2, 1, 5); assert.deepEqual(a, b); });

@@ -11,7 +11,7 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S3 | 15 Wellen, etwa 10 bis 15 Minuten. Am Anfang fühlt man sich schwach, am Schluss mäht der König Horden nieder. | Balance-Bots |
 | S4 | Vier Völker. Jedes hat sechs Ränge vom Bauern bis zum König und ein Haus, das Nachbarn verstärkt. | Test «Volk» |
 | S5 | Jedes Volk hat eine eigene Regel und eine Einheit, die es nur dort gibt. Zwei Völker dürfen nie dasselbe in anderer Farbe sein. | Test «Eigenes» |
-| S6 | Ein König pro Person. Häuser wirken auch auf Leute der Mitspieler, gleiche Häuser zählen nur einmal. | Tests «König», «Häuser» |
+| S6 | Ein König pro Person, von allen anderen darf man beliebig viele aufstellen. Häuser wirken auch auf Leute der Mitspieler, gleiche Häuser zählen nur einmal. | Tests «König», «Häuser» |
 | S7 | Schützen treffen Fliegende doppelt. Fliegende folgen zuerst der Bahn bis an ihr Ende und drehen erst dort zur Mitte ab. Bauern, Ritter und Geräte treffen nur am Boden. | Regeln in `shared/config.ts` |
 | S8 | Zu mehreren hat jede Person eine eigene Bahn mit eigenem Tor und eigener Welle. Alle Bahnen sind gleich lang. | Test «Karten» |
 | S9 | Bauen darf man auf der eigenen Bahn und im gemeinsamen Feld vor der Quelle. Dort fangen alle ab, was bei den anderen durchkommt. Eine Meldung und eine Zahl neben dem Namen zeigen, bei wem es eng wird. | Tests «eigene Bahn», «Überlauf» |
@@ -20,6 +20,8 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S13 | Wer auf einer Anhöhe steht, trifft 25 % härter und ein Feld weiter. Jedes Tal hat mehrere davon, die man auf den ersten Blick erkennt. Das Spiel zeigt den Vorteil schon beim Zielen. | Test «Felsvorsprung», Augenschein |
 | S15 | Das gemeinsame Feld hat Gelände: Felsen zum Besetzen, Sümpfe und Furten, die alle zu Fuss bremsen. | Test «Sumpf» |
 | S22 | Die Lichtung wirkt wie eine gewachsene Landschaft. Bach, Felsen und Wald formen Weg und Engstellen, trotzdem geht eine enge Schlangenlinie in jedem Tal. | Test «Enge Schlangenlinie», Augenschein |
+| S23 | Ein gemischtes, ausgebautes Heer schlägt viele gleiche Türme. Das entsteht über Rüstung, Preise und Wirkung, nie über ein Verbot. | Suche nach dem besten Kaufplan, siehe `voelker.md` |
+| S24 | Gegner reagieren je nach Angriff mit einer eigenen Bewegung. | Augenschein in `npm run creeps` |
 | S16 | Teure Leute sind ihr Geld wert: Magier und Könige machen pro Gold mehr Schaden als Bauern, Ritter werfen kleine Gegner zurück. | Balance-Bots, Test «Sumpf» |
 | S17 | In der Wartehalle wählt der Gastgeber die Karte: Lichtung oder Winterthur. | Test «Winterthur» |
 | S18 | Winterthur ist schematisch, aber richtig ausgerichtet: Norden ist oben, Stadtteile und Wahrzeichen liegen von der Altstadt aus gesehen in der echten Himmelsrichtung. Es gibt immer sechs Tore. Offen sind die der Mitspielenden, alle fünf Wellen kommt eines dazu. Eine Welle vorher sagt das Spiel an, woher, und die Stadt zahlt allen Gold. | Test «Winterthur» |
@@ -31,14 +33,16 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 
 Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen auf der Lichtung zwischen 15 und 70 % ihrer Partien. Winterthur ist schwieriger, dort schaffen es Bots höchstens in einem Drittel der Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, in Winterthur je nach Bot und Personenzahl zwischen 8 und 92 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
 
-Lichtung zuletzt gemessen am 31.12.2026 mit den neuen Völkern (12 Partien allein und zu zweit, 8 zu viert, 3 zu acht), Winterthur am 27. und 28.12.2026 mit zwölf Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
+Zuletzt gemessen am 31.12.2026, mit Anhöhen und ohne Höchstzahl. Lichtung: 24 Partien allein, 12 zu zweit, 5 bis 8 zu viert, 3 zu acht. Winterthur: 12, 8 und 4 Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
 
 | Karte | 1 Person | 2 | 4 | 8 |
 | --- | --- | --- | --- | --- |
-| Lichtung, neue Landschaft | 75, 75, 50 % | 58, 0, 58 % | 38, 0, 38 % | 67, 0, 67 % |
-| Winterthur | 8, 25, 25 % | 0, 8, 25 % | 17, 0, 0 % | 0, 0, 33 % |
+| Lichtung | 46, 21, 8 % | 33, 8, 50 % | 60, 0, 13 % | 100, 0, 0 % |
+| Winterthur | 8, –, 8 % | 0, –, 13 % | 0, –, 0 % | nicht gemessen |
 
-Offen: Das halbe Labyrinth verliert zu mehreren immer, auf der geraden Karte war es mit den neuen Völkern gleich. Allein gewinnt der Schattenhof 100 %, das Firnvolk 33 %, das ist mehr als die erlaubten 20 Punkte.
+Wer dem Trainer folgt, gewinnt auf der Lichtung allein mit jedem Volk (15 bis 20 Leben übrig) und zu viert. In Winterthur gewann er zu zweit und zu viert alle drei Partien, allein eine von zwei. Schwer ist die Stadt also vor allem für Bots, die Harpyien aus fremden Toren übersehen.
+
+Offen: Das halbe Labyrinth verliert zu mehreren fast immer. Allein gewinnt der Glutklan 54 %, der Schattenhof 33 %, das ist ein Punkt mehr als die erlaubten 20.
 
 Zwölf Partien streuen stark, ein Unterschied unter 25 Punkten sagt wenig. Die Bots sprechen sich nicht ab. In Winterthur drängen sich alle um die Altstadt und lassen die äusseren Bahnen offen, darum schneiden sie dort schlechter ab.
 

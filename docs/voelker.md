@@ -1,6 +1,6 @@
 # Die vier Völker
 
-Dieses Konzept beschreibt, wie sich jedes Volk spielen soll und welche Aufgabe jede Figur hat. Die Zahlen sind Startwerte. Massgebend ist der Code: Werte stehen in `shared/config.ts`, Regeln in `shared/sim.ts`. Weicht der Code nach einer Messung ab, gehört die neue Zahl auch hierher. Wie die Figuren aussehen und sich bewegen, steht in `gestaltung.md`.
+Dieses Konzept beschreibt, wie sich jedes Volk spielen soll und welche Aufgabe jede Figur hat. Seit dem 31.12.2026 ist es im Spiel. Massgebend ist der Code: Werte stehen in `shared/config.ts`, Regeln in `shared/sim.ts`. Ändert eine Messung einen Wert, gehört die neue Zahl auch hierher. Wie die Figuren aussehen und sich bewegen, steht in `gestaltung.md`.
 
 ## Grundidee
 
@@ -28,7 +28,8 @@ Im Koop greifen die vier ineinander: Das Firnvolk hält die Gegner zusammen, der
 
 ## Regeln für alle
 
-- **Wenige Türme, jeder zählt:** höchstens drei vom Gleichen, ein König pro Person. Am Schluss stehen je nach Volk sechs bis neun Türme.
+- **Wenige Türme, jeder zählt:** Eine Höchstzahl gibt es nur für den König, einer pro Person. Vom Rest darf man so viele aufstellen, wie man will. Dass es trotzdem nicht zehn gleiche werden, regeln Rüstung, Reichweite und Ausbau.
+- **Rüstung** schluckt einen festen Anteil des Schadens: beim Troll 40 %, beim Oger 40 %, beim Moorkönig 55 %. Bauern und Schützen trifft das ganz, Magier zu 70 %, Ritter zur Hälfte, Geräte zu 40 %, Könige zu 20 %. Brennende haben weniger Rüstung.
 - **Stufe 2** kostet nochmals den Kaufpreis und bringt 2,2-mal so viel Schaden wie Stufe 1.
 - **Stufe 3** kostet das Anderthalbfache des Kaufpreises, bringt 4-mal so viel Schaden wie Stufe 1 und dazu etwas Neues.
 - **Teure Türme** machen pro Gold etwas mehr Schaden als billige, damit sich das Sparen lohnt.
@@ -40,7 +41,7 @@ Im Koop greifen die vier ineinander: Das Firnvolk hält die Gegner zusammen, der
 | Rang | Glutklan | Dornhain | Firnvolk | Schattenhof |
 | --- | --- | --- | --- | --- |
 | Bauer | Köhler, 50 | Rübenbäuerin, 50 | Eisfischer, 75 | Totengräber, 50 |
-| Schütze | Kanonierin, 100 | Sternschützin, 100 | Eisspeerin, 150 | Seelenjägerin, 100 |
+| Schütze | Kanonierin, 100 | Sternschützin, 100 | Eisspeerin, 125 | Seelenjägerin, 100 |
 | Haus | Schmiede, 150 | Wirtshaus, 150 | Nordlaterne, 200 | Seelenaltar, 150 |
 | Ritter | Hammerritter, 200 | Eichenritter, 200 | Bärenritter, 300 | Knochenritter, 200 |
 | Eigenart | Flammenrohr, 300 | Kürbisschleuder, 300 | Mammutreiter, 450 | Beinhaus, 300 |
@@ -59,13 +60,13 @@ Jeder Turm übernimmt einen Schritt derselben Kette: anzünden, verteilen, aufwe
 
 | Turm | Schaden | Tempo | Reichweite | Brand je Sekunde | Trifft |
 | --- | --- | --- | --- | --- | --- |
-| Köhler | 15 | 1,7 | 2,0 | 7,5 | ein Ziel am Boden |
-| Kanonierin | 28 | 2 | 2,7 | 8 | kleine Fläche, auch Luft |
+| Köhler | 15 | 1,7 | 2 | 9 | ein Ziel am Boden |
+| Kanonierin | 28 | 2 | 2,7 | 10 | kleine Fläche, auch Luft |
 | Schmiede | | | 1,6 | | alle Brennenden im Umkreis |
-| Hammerritter | 120 | 1,1 | 1,8 | 18 | mittlere Fläche am Boden |
-| Flammenrohr | 44 | 3,3 | 2,4 | 50 | alle im Kegel am Boden |
-| Glutmagierin | 185 | 1,3 | 2,5 | 180 | mittlere Fläche, auch Luft |
-| Vulkankönig | 520 | 1,3 | 3,1 | 180 | grosse Fläche, auch Luft |
+| Hammerritter | 170 | 1,1 | 1,8 | 18 | mittlere Fläche am Boden |
+| Flammenrohr | 60 | 3,3 | 2,4 | 50 | alle im Kegel am Boden |
+| Glutmagierin | 220 | 1,3 | 2,5 | 180 | mittlere Fläche, auch Luft |
+| Vulkankönig | 700 | 1,3 | 3,1 | 180 | grosse Fläche, auch Luft |
 
 | Turm | Besonders | Stufe 2 | Stufe 3 |
 | --- | --- | --- | --- |
@@ -87,13 +88,13 @@ Er beginnt schwächer als der Glutklan und holt mit jeder Welle auf.
 
 | Turm | Schaden | Tempo | Reichweite | Trifft |
 | --- | --- | --- | --- | --- |
-| Rübenbäuerin | 22 | 1,1 | 2,5 | 2 am Boden |
-| Sternschützin | 30 | 1,7 | 3,5 | 3, auch Luft |
+| Rübenbäuerin | 20 | 1,1 | 2,5 | 2 am Boden |
+| Sternschützin | 28 | 1,7 | 3,5 | 3, auch Luft |
 | Wirtshaus | | | 2,3 | nur eigene Türme |
-| Eichenritter | 155 | 0,7 | 2,1 | 4 am Boden |
-| Kürbisschleuder | 225 | 0,45 | 1,3 bis 4,4 | 4 Aufschläge am Boden, jeder mit kleiner Fläche |
-| Hirschruferin | 200 | 0,8 | 3,3 | 6, auch Luft |
-| Hirschkönig | 540 | 0,8 | 4,0 | 6, auch Luft |
+| Eichenritter | 230 | 0,7 | 2,1 | 4 am Boden |
+| Kürbisschleuder | 310 | 0,5 | 1,3 bis 4,4 | 4 Aufschläge am Boden, jeder mit kleiner Fläche |
+| Hirschruferin | 300 | 0,8 | 3,3 | 6, auch Luft |
+| Hirschkönig | 900 | 0,8 | 4 | 6, auch Luft |
 
 | Turm | Besonders | Stufe 2 | Stufe 3 |
 | --- | --- | --- | --- |
@@ -115,8 +116,8 @@ Die Preise liegen höher als bei den anderen, dafür braucht es weniger Türme.
 
 | Turm | Schaden | Tempo | Reichweite | Trifft |
 | --- | --- | --- | --- | --- |
-| Eisfischer | 45 | 0,9 | 2,5 | alle bis 1,5 Felder dahinter, am Boden |
-| Eisspeerin | 62 | 0,9 | 3,3 | alle bis 1,5 Felder dahinter, auch Luft |
+| Eisfischer | 53 | 0,9 | 2,5 | alle bis 1,5 Felder dahinter, am Boden |
+| Eisspeerin | 76 | 0,9 | 3,3 | alle bis 1,5 Felder dahinter, auch Luft |
 | Nordlaterne | | | 2,3 | nur eigene Türme |
 | Bärenritter | 400 | 0,7 | 2,3 | alle bis 2 Felder dahinter, am Boden |
 | Mammutreiter | 750 | 0,5 | 2,5 | alle rundherum, am Boden |
@@ -126,7 +127,7 @@ Die Preise liegen höher als bei den anderen, dafür braucht es weniger Türme.
 | Turm | Besonders | Stufe 2 | Stufe 3 |
 | --- | --- | --- | --- |
 | Eisfischer | trifft schon in Welle 1 mehrere | reicht weiter | der Schwertfisch schlittert doppelt so weit |
-| Eisspeerin | die Lanze fliegt flach durch alle | reicht weiter | die Lanze kommt zurück und trifft alle nochmals |
+| Eisspeerin | die Lanze fliegt flach durch alle | reicht weiter | die Lanze kommt zurück und trifft alle nochmals, halb so hart |
 | Nordlaterne | wer im Umkreis steht, trifft 0,6 Felder weiter und friert Gegner nach drei statt fünf Treffern ein | grösserer Umkreis | Nachbarn frieren nach zwei Treffern ein |
 | Bärenritter | seine Furchen sind breiter als die Linien der anderen, er steht am besten nahe am Weg | reicht weiter | Spezialattacke Lawine |
 | Mammutreiter | trifft als Einziger nicht gerade, gehört darum in eine Kurve | stampft weiter hinaus | jeder dritte Stampfer friert alle ein |
@@ -138,28 +139,28 @@ Die Preise liegen höher als bei den anderen, dafür braucht es weniger Türme.
 Er erledigt Einzelne, lässt sie als Skelette aufstehen und schickt sie den Nächsten entgegen.
 
 - **Hinrichten:** Wer weniger als 40 % Leben hat, nimmt von allen Türmen des Schattenhofs 50 % mehr Schaden.
-- **Auferstehen:** Jeder dritte Tote steht als Skelett auf und läuft den anderen entgegen. Es schlägt zweimal zu, jeder Schlag so stark wie das Leben, das der Tote hatte. Fliegende stehen nicht auf.
+- **Auferstehen:** Jeder dritte Tote steht als Skelett auf und läuft den anderen entgegen. Es schlägt dreimal zu, jeder Schlag so stark wie das Leben, das der Tote hatte. Wen ein Skelett erschlägt, der zählt nur zu einem Viertel, sonst würde die Kette nie abreissen. Fliegende stehen nicht auf.
 - **Verfluchen:** Wen die Leerenweberin trifft, der nimmt 3 Sekunden lang von allen 30 % mehr Schaden.
 
 | Turm | Schaden | Tempo | Reichweite | Trifft |
 | --- | --- | --- | --- | --- |
-| Totengräber | 40 | 0,9 | 2,4 | ein Ziel am Boden |
-| Seelenjägerin | 90 | 0,9 | 3,2 | ein Ziel, auch Luft |
+| Totengräber | 40 | 0,8 | 2,4 | ein Ziel am Boden |
+| Seelenjägerin | 76 | 0,9 | 3,2 | ein Ziel, auch Luft |
 | Seelenaltar | | | 2,5 | Skelette und eigene Türme |
-| Knochenritter | 380 | 0,6 | 1,9 | ein Ziel am Boden, den Stärksten |
-| Beinhaus | 260 je Schlag | alle 3,4 Sekunden ein Skelett | Weg nebenan | was dem Skelett entgegenkommt |
-| Leerenweberin | 700 | 0,7 | 2,9 | ein Ziel, auch Luft |
-| Schattenkönig | 2600 | 0,7 | 3,4 | ein Ziel, auch Luft, den Stärksten |
+| Knochenritter | 500 | 0,6 | 1,9 | ein Ziel am Boden, den Stärksten |
+| Beinhaus | 400 je Schlag | alle 3,4 Sekunden ein Skelett | Weg nebenan | was dem Skelett entgegenkommt |
+| Leerenweberin | 1000 | 0,7 | 2,9 | ein Ziel, auch Luft |
+| Schattenkönig | 3800 | 0,7 | 3,4 | ein Ziel, auch Luft, den Stärksten |
 
 | Turm | Besonders | Stufe 2 | Stufe 3 |
 | --- | --- | --- | --- |
 | Totengräber | in seiner Reichweite steht jeder Zweite auf statt jeder Dritte | reicht weiter | in seiner Reichweite steht jeder auf |
 | Seelenjägerin | holt Fliegende herunter | reicht weiter | nach jedem Toten schneidet sie sofort nochmals |
-| Seelenaltar | Skelette, die im Umkreis aufstehen, schlagen viermal zu, Spezialattacken der Nachbarn laden schneller | grösserer Umkreis | Skelette schlagen sechsmal zu |
+| Seelenaltar | Skelette, die im Umkreis aufstehen, schlagen fünfmal zu statt dreimal, Spezialattacken der Nachbarn laden schneller | grösserer Umkreis | Skelette schlagen siebenmal zu |
 | Knochenritter | schlägt durch 80 % der Rüstung | reicht weiter | Spezialattacke Totenhand |
 | Beinhaus | seine Skelette kommen auch, wenn noch niemand gestorben ist | Skelette schlagen dreimal zu | Skelette schlagen viermal zu |
 | Leerenweberin | nimmt zuerst, wer noch nicht verflucht ist, springt nicht weiter | reicht weiter | Spezialattacke Seelensense |
-| Schattenkönig | erledigt Bosse, Spezialattacke Schwarzes Loch | reicht weiter | aus dem Schwarzen Loch steigen fünf Skelette |
+| Schattenkönig | erledigt Bosse, in seinem Umkreis steht jeder Tote auf, Spezialattacke Schwarzes Loch | reicht weiter | aus dem Schwarzen Loch steigen fünf Skelette |
 
 ## Gegner reagieren auf Treffer
 
@@ -167,29 +168,29 @@ Am Gegner sieht man, wer ihn trifft. Die Bewegung ist reine Darstellung und änd
 
 | Angriff | Volk | Reaktion |
 | --- | --- | --- |
-| Wucht, etwa der Hammer | Glutklan | wird gestaucht und taumelt zurück |
+| Wucht, etwa Hammer, Vulkankönig oder Kürbis | Glutklan, Dornhain | wird gestaucht und taumelt zurück |
 | Feuer | Glutklan | zappelt und schlägt nach den Flammen |
 | Dornen und Wurzeln | Dornhain | bleibt mit den Füssen hängen und reisst sich los |
 | Kälte | Firnvolk | zittert, wird mit jedem Treffer steifer und erstarrt am Ende |
 | Schwerer Tritt, etwa das Mammut | Firnvolk | hüpft hoch und landet unsanft |
 | Seelenmagie | Schattenhof | krümmt sich, als würde etwas aus ihm herausgezogen |
 
-## Kaufpläne zum Messen
+## Gute Kaufpläne
 
-Die Zahl davor ist die Welle. Gerechnet auf der Lichtung, eine Person, «Normal», je 40 Partien in einer vereinfachten Probe. Beim Glutklan fehlten darin die neuen Fähigkeiten, bei den anderen die Neuheiten der Stufe 3.
+Ein Programm hat je Volk rund 400 Reihenfolgen durchgespielt und die beste behalten. Lichtung mit Anhöhen, eine Person, «Normal», gemessen am 31.12.2026. Die Ziffern sind die Stufen am Schluss.
 
-| Volk | Beide Pläne | Weiter mit König | Weiter ohne König | Gewonnen mit, ohne König |
-| --- | --- | --- | --- | --- |
-| Glutklan | 1 Köhler und 16 Palisaden, 2 Köhler, 4 Kanonierin, 6 Kanonierin, 8 Hammerritter, 9 Schmiede | 10 Kanonierin Stufe 2, 14 Vulkankönig, 15 Glutmagierin | 12 Glutmagierin, 13 Kanonierin Stufe 2, 14 Flammenrohr und Hammerritter Stufe 2, 15 Glutmagierin Stufe 2 | 35, 35 |
-| Dornhain | 1 Rübenbäuerin und 16 Palisaden, 2 Rübenbäuerin, 4 Sternschützin, 5 Rübenbäuerin, 6 Sternschützin, 8 Eichenritter, 9 Wirtshaus | 9 Sternschützin Stufe 2, 14 Hirschkönig, 15 Hirschruferin und Eichenritter Stufe 2 | 12 Hirschruferin und Sternschützin Stufe 2, 13 Kürbisschleuder, 14 Eichenritter Stufe 2, 15 Hirschruferin Stufe 2 | 37, 37 |
-| Firnvolk | 1 Eisfischer und 8 Palisaden, 4 Eisspeerin, 6 Eisfischer, 7 Eisspeerin, 10 Bärenritter | 14 Eiskönig, 15 Eisspeerin Stufe 2 | 11 Eisspeerin Stufe 2, 14 Nordlichtschamanin und Nordlaterne, 15 Bärenritter Stufe 2 | 36, 40 |
-| Schattenhof | 1 Totengräber und 16 Palisaden, 2 Totengräber, 4 Seelenjägerin, 6 Seelenjägerin, 8 Knochenritter, 9 Seelenaltar, 10 Seelenjägerin Stufe 2 | 14 Schattenkönig | 12 Leerenweberin, 13 Seelenjägerin Stufe 2, 14 Beinhaus und Knochenritter Stufe 2, 15 Leerenweberin Stufe 2 | 35, 37 |
+| Volk | Stand am Schluss | Gewonnen |
+| --- | --- | --- |
+| Glutklan | Köhler 2, 1, 1, Kanonierin 2, 1, 1, Hammerritter 2, Flammenrohr 1, Glutmagierin 2 | 6 von 6 |
+| Dornhain | Rübenbäuerin 1, 1, 1, Sternschützin 3, 1, 1, Eichenritter 2, Wirtshaus 1, Hirschruferin 1, Hirschkönig 1 | 6 von 6 |
+| Firnvolk | Eisfischer 1, 1, Eisspeerin 2, 1, 1, Bärenritter 2, Mammutreiter oder Schamanin 1, Nordlaterne 1 | 6 von 6 |
+| Schattenhof | Totengräber 1, 1, 1, Seelenjägerin 3, 1, Knochenritter 1, Schattenkönig 1 | 4 von 6 |
 
-Nur Bauern und Schützen, voll ausgebaut, gewinnen bei jedem Volk höchstens 6 von 40 Partien.
+Nur Bauern und Schützen, voll ausgebaut, gewinnen mit Glutklan und Dornhain nie, mit dem Schattenhof in 1 von 6 Partien. Beim Firnvolk sind fünf ausgebaute Eisspeerinnen etwa so gut wie ein gemischtes Heer. Wer nur neue Türme kauft und nie ausbaut, verliert mit fast jedem Turm.
 
 ## Worauf man beim Messen achtet
 
 - **Koop:** Vier Leute mit Firnvolk dürfen Gegner nicht dauernd einfrieren. Das Wirtshaus darf nicht zu stark werden, wenn alle ihre Türme darum herum stellen. Der Fluch hilft allen Türmen und zählt darum vor allem hier.
 - **Sparen auf den König:** Zwischen Welle 10 und 14 kauft man kaum etwas. Der Eiskönig ist ein Wagnis, der Schattenkönig lohnt sich nur mit dem Altar daneben.
-- **Schnelle Gegner:** Die Geschosse des Dornhains sollen langsam fliegen und Schnelle verfehlen können.
+- **Schnelle Gegner:** Geplant, aber noch nicht gebaut: Die Geschosse des Dornhains fliegen langsam und können Schnelle verfehlen.
 - **Fliegende:** Beim Glutklan treffen sie nur drei von sieben Türmen, beim Schattenhof hinterlassen sie keine Skelette.

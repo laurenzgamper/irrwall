@@ -137,7 +137,8 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
     }
     top.sort((a, b) => b.v - a.v); const t = top.slice(0, 6).find(q => q.v > 0 && !s.canBuild(q.cell, kind)); if (!t) continue;
     let crop = 0; if (d.harvest) for (let i = 0; i < left + 1; i++) crop += Math.min(HARVEST.max, d.harvest + HARVEST.more * i); const g = gain(t.add).best;       // wer Ernte bringt, zahlt einen Teil des Preises zurück
-    offer({ act: 'build', kind, cells: [t.cell], level: 1, cost: d.cost }, t.v, () => reason(g, kind, t.cell, reachOf(kind, 1, t.b), d.rank === 6 ? { reason: 'help', neighbours: t.n } : crop >= d.cost && CREEPS[foes[g].kind].fly === false && folk.filter(u => u.kind === kind).length < 3 ? { reason: 'harvest', bonus: d.harvest } : { neighbours: t.n }), Math.max(d.cost * 0.5, d.cost - crop * 0.5));
+    // Der Trainer rät zur Mischung: Ab dem vierten vom Gleichen zählt der Nutzen immer weniger, dafür lohnt sich der Ausbau.
+    offer({ act: 'build', kind, cells: [t.cell], level: 1, cost: d.cost }, t.v * 0.5 ** Math.max(0, folk.filter(u => u.kind === kind).length - 2), () => reason(g, kind, t.cell, reachOf(kind, 1, t.b), d.rank === 6 ? { reason: 'help', neighbours: t.n } : crop >= d.cost && CREEPS[foes[g].kind].fly === false && folk.filter(u => u.kind === kind).length < 3 ? { reason: 'harvest', bonus: d.harvest } : { neighbours: t.n }), Math.max(d.cost * 0.5, d.cost - crop * 0.5));
   }
 
   // ---------- Eine Reihe Palisaden ----------

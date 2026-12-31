@@ -83,8 +83,9 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
     // Wer etwas kann, sieht auch die Wege der anderen: Im gemeinsamen Feld trifft eine Figur mehrere Bahnen.
     const sky = m.town ? [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])] : [gate], path = m.town ? sky.flatMap(i => s.routes[i]) : st.sloppy < 0.5 && m.gates.length > 1 ? [...s.routes[gate], ...s.routes.flatMap((r, i) => (i === gate ? [] : r.filter(c => m.zone[c] === SHARED)))] : s.routes[gate], opts: { v: number; cost: number; f: () => boolean; later?: boolean }[] = [];
     const roomy = maze.filter(c => { const t = s.units.get(c); return !t || t.kind === 'wall'; }).length > 8, ledge = (c: number) => !!m.high[c] && mine(c) && !s.units.has(c), cells = maze.length && roomy && !(m.town && (s.open.length > s.players.length || s.nextDoor >= 0)) ? [...maze, ...ALL.filter(c => ledge(c) || (st.sloppy < 0.5 && m.gates.length > 1 && m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)))] : ALL.filter(c => ledge(c) || (mine(c) && !m.base[c] && !m.keep[c] && !path.includes(c)));
+    // Wer etwas kann, mischt: Mit jedem Turm derselben Art wird der nächste davon weniger reizvoll.
     RACES[me.race].units.forEach((kind, hi) => {
-      const like = pl.w[hi] * (rich && hi === 5 ? 50 : 1) * (watch?.now && !used && kind === watch.kind ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
+      const like = pl.w[hi] * (st.sloppy < 0.5 ? 0.72 ** s.count(slot, kind) : 1) * (rich && hi === 5 ? 50 : 1) * (watch?.now && !used && kind === watch.kind ? 50 : 1), cost = UNITS[kind].cost; if (!like) return;
       if (cost <= soon && !s.allowed(slot, kind)) {
         let bc = -1, bv = 0;
         for (const c of st.throne && hi === 5 && m.gates.length > 1 ? ALL.filter(c => m.zone[c] === SHARED && !m.base[c] && !m.keep[c] && !path.includes(c)) : cells) {
@@ -99,7 +100,7 @@ function spend(s: Sim, slot: number, st: Style, pl: Plan, rand: () => number) {
         const v = (UNITS[kind].rank === 6 ? helped(s, t.cell, kind, t.level, t.level + 1, path) : cover(path, t.cell, kind, t.level + 1, pl.air, m, sky) * (worth(kind, t.level + 1) - worth(kind, t.level))) / c * (1 - pl.noise * rand());
         if (v > uv) { uv = v; ut = t.cell; uc = c; }
       }
-      if (ut >= 0) opts.push({ v: uv * like * pl.up * (uc > left ? 0.5 : 1), cost: uc, later: uc > left, f: () => !s.command(slot, { k: 'up', cell: ut }) });
+      if (ut >= 0) opts.push({ v: uv * pl.w[hi] * pl.up * (uc > left ? 0.5 : 1), cost: uc, later: uc > left, f: () => !s.command(slot, { k: 'up', cell: ut }) });
     });
     if (!opts.length) break;
     opts.sort((a, b) => b.v - a.v); if (opts[0].later) break;
@@ -122,7 +123,7 @@ function helped(s: Sim, cell: number, kind: UnitKind, from: number, to: number, 
 const worth = (k: UnitKind, lv: number) => {
   const d = UNITS[k], u = d.ult; if (d.rank === 6) return 1; if (d.summon) return unitDamage(k, lv) * (1 + lv) / d.cd * 6;
   const n = hops(k, lv), many = d.cone ? 2.6 : d.nova ? 3.2 : d.line ? 1.8 + Math.min(4, d.line) * 0.5 : d.splash ? 1 + d.splash * 1.3 : n ? 1 + (n - 1) * (d.fall < 1 ? 0.45 : 0.6) + d.bump : 1;
-  return unitDamage(k, lv) / d.cd * many * (1 + d.airBonus * 0.25) * (1 + d.execute * 0.4) * (d.curse ? 1.3 : 1) * (d.race === 1 ? 1.25 : 1) + d.burn * UP_DMG[lv - 1] * many * 0.6 + (lv >= u.from ? ultDamage(k, lv) * u.hits * 0.8 / ULT_TIME : 0) + d.slow * 25 * (1 + 0.3 * lv);
+  return unitDamage(k, lv) / d.cd * many * (1 + d.airBonus * 0.25) * (1 + d.execute * 0.4) * (d.curse ? 1.3 : 1) * (d.race === 1 ? 1.25 : 1) * (1 - 0.35 * (1 - d.pierce)) + d.burn * UP_DMG[lv - 1] * many * 0.6 + (lv >= u.from ? ultDamage(k, lv) * u.hits * 0.8 / ULT_TIME : 0) + d.slow * 25 * (1 + 0.3 * lv);
 };
 /** Spielt die nächsten Wellen ohne weitere Käufe durch: je kleiner der Wert, desto besser. */
 function danger(s: Sim, ahead: number): number {

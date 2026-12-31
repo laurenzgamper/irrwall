@@ -92,7 +92,7 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   wall: { ...PLAIN, ...BASE[0], name: 'Palisade', race: -1, rank: -1, cost: 3, dmg: 0, cd: 1, range: 0, ground: false, info: 'Lenkt den Weg um. Du kannst später jemanden daraufstellen.', ult: NO_ULT },
   // Glutklan: kurz, schnell, in der Fläche. Alles dreht sich ums Feuer.
   coal:   folk(0, 0, 'Köhler', 'Wirft glühende Kohlen aus dem Eimer. Wer brennt, verliert Rüstung und explodiert, wenn er stirbt.', 50, 15, 0.6, 2.0, { burn: 9, top: 'coals', ups: ['Reicht weiter, das Feuer brennt stärker.', 'Die Kohle bleibt liegen und zündet die nächsten zwei an.'] }),
-  cannon: folk(0, 1, 'Kanonierin', 'Ein Schwall Funken aus der Schulterkanone. Fliegende trifft er doppelt.', 100, 30, 0.5, 2.7, { splash: 0.6, burn: 10, wider: 1.5, top: 'airfire', ups: ['Reicht weiter und trifft eine grössere Fläche.', 'Brennende Harpyien explodieren und stecken andere in der Luft an.'] }),
+  cannon: folk(0, 1, 'Kanonierin', 'Ein Schwall Funken aus der Schulterkanone. Fliegende trifft er doppelt.', 100, 28, 0.5, 2.7, { splash: 0.6, burn: 10, wider: 1.5, top: 'airfire', ups: ['Reicht weiter und trifft eine grössere Fläche.', 'Brennende Harpyien explodieren und stecken andere in der Luft an.'] }),
   hammer: folk(0, 2, 'Hammerritter', 'Schlägt auf den Boden. Brennt der Getroffene, springt sein Feuer auf alle daneben über.', 200, 170, 0.9, 1.8, { splash: 1.2, burn: 18, spread: true, wider: 1.25, ups: ['Reicht weiter und trifft eine grössere Fläche.', 'Lernt den Meteorregen.'],
     ult: { name: 'Meteorregen', info: 'Glühende Felsen stürzen vom Himmel.', aim: 'scatter', hits: 12, every: 0.16, delay: 0.8, radius: 1.2, dmg: 59 } }),
   pipe:   folk(0, 3, 'Flammenrohr', 'Zwei Schmiede am Blasebalg. Trifft alle im Kegel und wird heisser, solange es bläst.', 300, 60, 0.3, 2.4, { cone: 0.5, burn: 50, pierce: 0.4, flight: 0.1, wider: 1.35, top: 'steady', ups: ['Bläst einen breiteren Kegel.', 'Blaue Flamme: Sie bleibt heiss, solange noch jemand brennt.'] }),
@@ -103,18 +103,18 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   forge: house(0, 'Schmiede', 'Wer in ihrem Umkreis brennt, verliert seine Rüstung. Anderswo schmilzt nur ein Teil davon.', 150, 2.0, { help: { melt: [0.5, 0.75, 1] }, ups: ['Grösserer Umkreis, noch mehr Rüstung schmilzt.', 'Brennende verlieren die ganze Rüstung.'] }),
   // Dornhain: schwach am Anfang, wächst jede Welle. Treffer springen weiter.
   gard:   folk(1, 0, 'Rübenbäuerin', 'Ihre Rübe hüpft zum Nächsten. Nach jeder Welle verkauft sie die Ernte, jedes Mal etwas mehr.', 50, 20, 0.95, 2.5, { chain: 2, harvest: 3, top: 'giant', ups: ['Doppelte Ernte, reicht weiter.', 'Dreifache Ernte. Jede fünfte Rübe ist eine Riesenrübe.'] }),
-  star:   folk(1, 1, 'Sternschützin', 'Ihr Pfeil fliegt weit und springt über drei Gegner. Fliegende trifft er doppelt.', 100, 27, 0.6, 3.5, { chain: 3, top: 'twin', ups: [MORE, 'Doppelbogen: zwei Pfeile auf zwei Ziele.'] }),
-  root:   folk(1, 2, 'Eichenritter', 'Seine Wurzel packt vier nacheinander. Er wächst doppelt so schnell wie die anderen.', 200, 200, 1.4, 2.1, { chain: 4, root: 2, ups: [MORE, 'Lernt den Dornenwald.'],
+  star:   folk(1, 1, 'Sternschützin', 'Ihr Pfeil fliegt weit und springt über drei Gegner. Fliegende trifft er doppelt.', 100, 28, 0.6, 3.5, { chain: 3, top: 'twin', ups: [MORE, 'Doppelbogen: zwei Pfeile auf zwei Ziele.'] }),
+  root:   folk(1, 2, 'Eichenritter', 'Seine Wurzel packt vier nacheinander. Er wächst doppelt so schnell wie die anderen.', 200, 230, 1.4, 2.1, { chain: 4, root: 2, ups: [MORE, 'Lernt den Dornenwald.'],
     ult: { name: 'Dornenwald', info: 'Riesige Dornen brechen aus dem Weg und halten Gegner fest.', aim: 'path', hits: 9, every: 0.09, radius: 1.1, dmg: 64, stun: 1.6 } }),
-  pump:   folk(1, 3, 'Kürbisschleuder', 'Der Kürbis fliegt weit und hüpft dann dreimal. Was direkt vor ihr steht, trifft sie nicht.', 300, 270, 2.2, 4.4, { chain: 4, bump: 0.9, near: 1.3, wider: 1.35, top: 'burst', ups: ['Ein grösserer Kürbis.', 'Der Kürbis platzt beim letzten Aufschlag in einer grossen Fläche.'] }),
-  stag:   folk(1, 4, 'Hirschruferin', 'Ihr Geisterreh springt über sechs Gegner und wird dabei nicht schwächer.', 450, 230, 1.2, 3.3, { chain: 6, fall: 1, ups: [MORE, 'Lernt den Sternenregen.'],
+  pump:   folk(1, 3, 'Kürbisschleuder', 'Der Kürbis fliegt weit und hüpft dann dreimal. Was direkt vor ihr steht, trifft sie nicht.', 300, 310, 2.2, 4.4, { chain: 4, bump: 0.9, near: 1.3, wider: 1.35, top: 'burst', ups: ['Ein grösserer Kürbis.', 'Der Kürbis platzt beim letzten Aufschlag in einer grossen Fläche.'] }),
+  stag:   folk(1, 4, 'Hirschruferin', 'Ihr Geisterreh springt über sechs Gegner und wird dabei nicht schwächer.', 450, 300, 1.2, 3.3, { chain: 6, fall: 1, ups: [MORE, 'Lernt den Sternenregen.'],
     ult: { name: 'Sternenregen', info: 'Lichtpfeile prasseln auf alle Gegner in der Nähe.', aim: 'scatter', hits: 26, every: 0.06, delay: 0.6, radius: 0.7, dmg: 64 } }),
-  kingD:  folk(1, 5, 'Hirschkönig', 'Geweihe brechen aus dem Boden. Neben ihm springt jeder Treffer zwei Gegner weiter.', 1000, 730, 1.2, 4.0, { chain: 6, help: { hop: [2, 2, 2] }, top: 'again', ups: ['Wirkt in grösserem Umkreis.', 'Die Geisterherde läuft den Weg zweimal.'],
+  kingD:  folk(1, 5, 'Hirschkönig', 'Geweihe brechen aus dem Boden. Neben ihm springt jeder Treffer zwei Gegner weiter.', 1000, 900, 1.2, 4.0, { chain: 6, help: { hop: [2, 2, 2] }, top: 'again', ups: ['Wirkt in grösserem Umkreis.', 'Die Geisterherde läuft den Weg zweimal.'],
     ult: { name: 'Geisterherde', info: 'Eine Herde Geisterhirsche rast den Weg entlang.', aim: 'path', hits: 18, every: 0.08, delay: 0.8, radius: 1.3, dmg: 160, stun: 0.25 } }),
   inn: house(1, 'Wirtshaus', 'Wer in seinem Umkreis steht, wächst dreimal so schnell und doppelt so weit. Auch Leute der anderen Völker wachsen hier.', 150, 2.3, { help: { grow: [3, 3, 4], full: [1.2, 1.2, 2] }, ups: ['Grösserer Umkreis.', 'Die Nachbarn wachsen noch schneller und noch weiter.'] }),
   // Firnvolk: wenige Teure. Jeder Angriff geht gerade durch alle hindurch, bremst und friert ein.
   fish:   folk(2, 0, 'Eisfischer', 'Sein Fisch schlittert unter allen durch, die hintereinander laufen, und bremst sie.', 75, 53, 1.11, 2.5, { line: 1.5, slow: 0.3, slowTime: 1.6, top: 'skid', ups: [MORE, 'Der Schwertfisch schlittert doppelt so weit.'] }),
-  spear:  folk(2, 1, 'Eisspeerin', 'Ihre Lanze durchbohrt alle in einer Reihe. Fliegende trifft sie doppelt.', 125, 70, 1.11, 3.3, { line: 1.5, slow: 0.3, slowTime: 1.6, top: 'back', ups: [MORE, 'Die Lanze kommt zurück und trifft alle nochmals, halb so hart.'] }),
+  spear:  folk(2, 1, 'Eisspeerin', 'Ihre Lanze durchbohrt alle in einer Reihe. Fliegende trifft sie doppelt.', 125, 76, 1.11, 3.3, { line: 1.5, slow: 0.3, slowTime: 1.6, top: 'back', ups: [MORE, 'Die Lanze kommt zurück und trifft alle nochmals, halb so hart.'] }),
   bear:   folk(2, 2, 'Bärenritter', 'Reisst breite Furchen in den Boden und trifft alle darin.', 300, 400, 1.43, 2.3, { line: 2, broad: 0.7, slow: 0.35, slowTime: 1.6, ups: [MORE, 'Lernt die Lawine.'],
     ult: { name: 'Lawine', info: 'Eine Lawine rollt über den Weg.', aim: 'path', hits: 12, every: 0.11, delay: 0.6, radius: 1.4, dmg: 100, slow: 0.6, slowTime: 3 } }),
   mammoth: folk(2, 3, 'Mammutreiter', 'Das Mammut stampft und trifft alle rundherum. Am besten steht es in einer Kurve.', 450, 750, 2.0, 2.5, { nova: true, slow: 0.5, slowTime: 1.8, flight: 0.1, top: 'quake', ups: [MORE, 'Jeder dritte Stampfer friert alle ein.'] }),
@@ -128,10 +128,10 @@ export const UNITS: Record<UnitKind, UnitDef> = {
   soul:   folk(3, 1, 'Seelenjägerin', 'Lautlose Sicheln aus Licht. Fliegende trifft sie doppelt.', 100, 76, 1.1, 3.2, { execute: 0.5, top: 'cut', ups: [MORE, 'Nach jedem Toten schneidet sie sofort nochmals.'] }),
   bone:   folk(3, 2, 'Knochenritter', 'Nimmt immer den Stärksten in Reichweite und schlägt durch fast jede Rüstung.', 200, 500, 1.6, 1.9, { pierce: 0.8, execute: 0.5, pick: 'strong', ups: [MORE, 'Lernt die Totenhand.'],
     ult: { name: 'Totenhand', info: 'Eine Knochenhand bricht aus der Erde und zerdrückt Gegner.', aim: 'target', hits: 1, delay: 0.9, radius: 1.7, dmg: 500, stun: 1.7 } }),
-  crypt:  folk(3, 3, 'Beinhaus', 'Alle paar Sekunden geht die Tür auf, und ein Skelett läuft den Gegnern entgegen.', 300, 350, 3.4, 0.1, { summon: true, flight: 0.1, ups: ['Seine Skelette schlagen dreimal zu.', 'Seine Skelette schlagen viermal zu.'] }),
-  void:   folk(3, 4, 'Leerenweberin', 'Verflucht Gegner: Drei Sekunden lang nehmen sie von allen mehr Schaden.', 450, 850, 1.4, 2.9, { execute: 0.5, curse: 3, pick: 'fresh', ups: [MORE, 'Lernt die Seelensense.'],
+  crypt:  folk(3, 3, 'Beinhaus', 'Alle paar Sekunden geht die Tür auf, und ein Skelett läuft den Gegnern entgegen.', 300, 400, 3.4, 0.1, { summon: true, flight: 0.1, ups: ['Seine Skelette schlagen dreimal zu.', 'Seine Skelette schlagen viermal zu.'] }),
+  void:   folk(3, 4, 'Leerenweberin', 'Verflucht Gegner: Drei Sekunden lang nehmen sie von allen mehr Schaden.', 450, 1000, 1.4, 2.9, { execute: 0.5, curse: 3, pick: 'fresh', ups: [MORE, 'Lernt die Seelensense.'],
     ult: { name: 'Seelensense', info: 'Eine riesige Sense mäht dreimal durch die Gegner.', aim: 'target', hits: 3, every: 0.32, delay: 0.6, radius: 2.1, dmg: 220 } }),
-  kingS:  folk(3, 5, 'Schattenkönig', 'Seine Geisterhände greifen nach dem Stärksten. In seinem Umkreis steht jeder Tote auf.', 1000, 3400, 1.4, 3.4, { execute: 0.5, pick: 'strong', help: { rise: [1, 1, 1] }, top: 'wake', ups: [MORE, 'Aus dem Schwarzen Loch steigen fünf Skelette.'],
+  kingS:  folk(3, 5, 'Schattenkönig', 'Seine Geisterhände greifen nach dem Stärksten. In seinem Umkreis steht jeder Tote auf.', 1000, 3800, 1.4, 3.4, { execute: 0.5, pick: 'strong', help: { rise: [1, 1, 1] }, top: 'wake', ups: [MORE, 'Aus dem Schwarzen Loch steigen fünf Skelette.'],
     ult: { name: 'Schwarzes Loch', info: 'Ein Schwarzes Loch hält alles fest, was ihm zu nahe kommt.', aim: 'target', hits: 9, every: 0.2, delay: 0.6, radius: 1.9, dmg: 320, stun: 0.3 } }),
   altar: house(3, 'Seelenaltar', 'Skelette, die in seinem Umkreis aufstehen, schlagen fünfmal zu statt dreimal. Die Nachbarn laden ihre Spezialattacke schneller.', 150, 2.5, { help: { charge: [0.7, 0.7, 0.7], bones: [2, 2, 4] }, ups: ['Grösserer Umkreis.', 'Skelette schlagen siebenmal zu.'] }),
 };
@@ -180,8 +180,8 @@ export const CREEPS: Record<CreepKind, CreepDef> = {
   imp:    { name: 'Wichtel',   hp: 12,  speed: 1.9,  armor: 0, fly: false, gold: 2,  lives: 1,  r: 0.22 },
   wolf:   { name: 'Wolf',      hp: 26,  speed: 2.99,  armor: 0, fly: false, gold: 4,  lives: 1,  r: 0.30 },
   troll:  { name: 'Troll',     hp: 80, speed: 1.16, armor: 0.4, fly: false, gold: 9,  lives: 2,  r: 0.40 },
-  harpy:  { name: 'Harpyie',   hp: 23,  speed: 1.7, armor: 0, fly: true,  gold: 5,  lives: 1,  r: 0.32 },
-  ogre:   { name: 'Oger',      hp: 430, speed: 1.02, armor: 0.5, fly: false, gold: 60, lives: 7, r: 0.55 },
+  harpy:  { name: 'Harpyie',   hp: 20,  speed: 1.7, armor: 0, fly: true,  gold: 5,  lives: 1,  r: 0.32 },
+  ogre:   { name: 'Oger',      hp: 350, speed: 1.02, armor: 0.4, fly: false, gold: 60, lives: 7, r: 0.55 },
   king:   { name: 'Moorkönig', hp: 650, speed: 0.95, armor: 0.55, fly: false, gold: 0,  lives: 20, r: 0.62 },
 };
 
@@ -206,7 +206,7 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 export const HP_GROWTH = 1.25;             // Lebenspunkte pro Welle
 /** Die ersten Wellen sind zäher, als die Kurve verlangt, sonst ist der Anfang gemütlich. */
 export const EARLY = [1.3, 1.3, 1.22, 1.08, 1.1, 1.05];
-export const LANE_HP = [0.72, 0.67, 0.6, 0.67, 0.72, 0.8, 0.86, 0.92];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const LANE_HP = [0.72, 0.66, 0.56, 0.61, 0.69, 0.78, 0.88, 0.98];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
 /** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */
 export const TOWN_PAY = (wave: number) => 40 + 14 * wave;
