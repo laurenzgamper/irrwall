@@ -12,7 +12,7 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 | Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | zuckt, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
-| Augen | glühen, runde Pupille | dunkel und feucht wie bei Tieren, nur Bäume glimmen aus Astlöchern | blasses Gletscherlicht ohne Pupille unter schweren Lidern | noch offen |
+| Augen | Iris wie Glut mit senkrechtem Schlitz, das Weisse gelblich, strenge Lider | gross, rund und feucht wie bei Tieren, wenig Weiss, jede Figur in eigener Farbe | klares Gletscherblau mit kleiner Pupille, blasses Weiss, schwere Lider | noch offen |
 | Angriff | knallt: Funken, Feuer, Druckwelle | keimt und springt: Blüten, Wurzeln, Laub, Erde | geht gerade durch alle hindurch: Eis, Reif, Nordlicht | noch offen |
 | Spielweise | Kettenbrand | Wachstum und Ernte | Einfrieren | Skelette |
 | Nur hier | Flammenrohr | Kürbisschleuder | Mammutreiter | Beinhaus |
@@ -52,6 +52,8 @@ Die Grösse zeigt die Macht. Der Bauer ist 0,7 Felder gross, der König auf Stuf
 
 Jede Figur ist jemand. Man erkennt sie am Gesicht, auch von weit weg: helle Augen, Brauen und Mund zeigen ein Gefühl, das nur sie hat. Dazu kommt ein Merkmal, das keine andere trägt. Nichts verdeckt das Gesicht, auch nicht die Waffe oder der Bart.
 
+Ein Auge ist immer ein ganzes Auge: ein gewölbter Augapfel, eine Iris mit Fasern und dunklem Rand, eine Pupille, ein Glanzpunkt, und Lider mit eigener Dicke, die ohne Naht in die Haut auslaufen. Das Oberlid wirft Schatten aufs Auge. Nie eine flache, leuchtende Scheibe. Auch glühende Augen behalten Pupille und Glanz, sonst überstrahlen sie zu weissen Flecken.
+
 | Glutklan | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
 | --- | --- | --- | --- | --- |
 | Köhler | buckliger, verschlagener Wicht | verrusst, eingefallene Wangen, Hakennase, lückiges Grinsen, Glutaugen unter der Kapuze | Gluteimer vor dem Bauch | Glut, Flammen, überquellend |
@@ -66,8 +68,8 @@ Der Glutklan besteht aus Wesen, nicht aus Masken: Nase, Lider, Wangen und Lippen
 
 | Dornhain | Wesen | Gesicht | Merkmal | wächst mit der Stufe |
 | --- | --- | --- | --- | --- |
-| Rübenbäuerin | selbst eine alte Rübe, gutmütig | der Kopf ist die Rübe: violett am Scheitel, Knopfaugen, das Kinn läuft in eine Wurzel aus | das Haar ist Rübenkraut | Kraut und Korb, am Schluss eine Riesenrübe und gelbe Blüten |
-| Sternschützin | eine Schleiereule, still und wach | heller Gesichtsschleier, grosse dunkle Augen, Schnabel, Blattohren | der Bogen ist ein lebender Ast | kahl, belaubt, blühender Doppelbogen |
+| Rübenbäuerin | selbst eine alte Rübe, gutmütig | der Kopf ist die Rübe: violett am Scheitel, grosse violette Augen, das Kinn läuft in eine Wurzel aus | das Haar ist Rübenkraut | Kraut und Korb, am Schluss eine Riesenrübe und gelbe Blüten |
+| Sternschützin | eine Schleiereule, still und wach | heller Gesichtsschleier, grosse Augen wie Bernstein, Schnabel, Blattohren | der Bogen ist ein lebender Ast | kahl, belaubt, blühender Doppelbogen |
 | Eichenritter | brummig, geduldig | ein Baumstrunk: Astlöcher, in denen es glimmt, ein abgebrochener Ast als Nase, Bart aus Moos | auf ihm wächst ein Baum | Schössling, junger Baum, alte Eiche mit Vogel, Eicheln und Pilzen |
 | Kürbisschleuder | ein Eichelwicht und ein Pilzwicht | der eine eine dicke Eichel mit Hut und Schnauz aus Eichenlaub, der andere ein dürrer Fliegenpilz, ein Auge zugekniffen | die Schleuder ist ein gebogener junger Baum | der Kürbis, am Schluss glüht er zwischen den Rippen |
 | Hirschruferin | halb Frau, halb Reh | Rehkopf, dunkle Augen mit Wimpern, helle Tupfen | Stab mit leuchtender Samenlaterne | Geweih mit mehr Enden, Laub, Blüten |
@@ -97,7 +99,7 @@ Wer im Dornhain angreift, lässt etwas wachsen oder springen. Es gibt keine Expl
 | Eiskönig | ein Gletscher, der aufgestanden ist | dunkle Höhlen, Bart wie ein gefrorener Wasserfall | die Krone bricht aus der Stirn | Grate auf den Schultern, Lanze |
 | Nordlaterne | ein Leuchtturm aus Eis und sein Wärter | ein Walross mit Fernrohr und blauen Hauern | im Turm brennt Nordlicht | Turm, Zapfen, Schleier |
 
-Beim Firnvolk ist alles gefroren, mitten in der Bewegung. Fell und Leder sind matt, Eis ist glatt und klar. Der Mund bleibt zu, die Augen haben keine Pupille, warme Farben trägt nur, wer Fell oder Leder anhat. Eis und Sockel sind dunkler blau als das Fell, sonst wird ein volles Feld zu einer weissen Fläche.
+Beim Firnvolk ist alles gefroren, mitten in der Bewegung. Fell und Leder sind matt, Eis ist glatt und klar. Der Mund bleibt zu, die Augen sind das Klarste im Gesicht, warme Farben trägt nur, wer Fell oder Leder anhat. Eis und Sockel sind dunkler blau als das Fell, sonst wird ein volles Feld zu einer weissen Fläche.
 
 Wer im Firnvolk angreift, trifft alle auf einer geraden Linie. Nichts hüpft, nichts explodiert. Auf dem Weg bleibt Reif liegen, auf jedem Getroffenen zerspringt ein kleiner Eisstern (`star` in `fx.ts`).
 

@@ -5,7 +5,7 @@ import * as P from './paint.ts';
 import type { CreepKind } from '../../shared/config.ts';
 
 export const TEAM = [0xe23b2e, 0x2f7fe6, 0xf2b01e, 0x9a4fe0, 0x1fc4c0, 0xff7ac0, 0xf4f1ea, 0x8a5a2c];
-export type Mat = 'wood' | 'stone' | 'dark' | 'roof' | 'metal' | 'hide' | 'crystal' | 'glow' | 'cloth' | 'rock' | 'skin' | 'skin0' | 'skin1' | 'skin2' | 'skin3' | 'ice' | 'glaze' | 'aura' | 'spirit';
+export type Mat = 'wood' | 'stone' | 'dark' | 'roof' | 'metal' | 'hide' | 'crystal' | 'glow' | 'cloth' | 'rock' | 'skin' | 'skin0' | 'skin1' | 'skin2' | 'skin3' | 'ice' | 'glaze' | 'aura' | 'spirit' | 'eye';
 const maps = { wood: P.wood(), stone: P.stone(), dark: P.stone(256, 20), roof: P.shingle(), metal: P.metal(), hide: P.hide(), crystal: P.crystal(), rock: P.rock() };
 /** Standardmaterial mit hellem Rand, damit sich Figuren vom Boden abheben. */
 const std = (o: THREE.MeshStandardMaterialParameters, rim = 0.5) => {
@@ -23,6 +23,7 @@ export const mats: Record<Mat, THREE.Material> = {
   skin0: std({ roughness: 0.95 }, 0.35), skin1: std({ roughness: 0.82 }, 0.45), skin2: std({ roughness: 0.42, metalness: 0.05 }, 0.6), skin3: std({ roughness: 1 }, 0.55),
   ice: std({ map: maps.crystal, roughness: 0.12, metalness: 0.1, emissive: 0x3a8fc8, emissiveIntensity: 0.35, emissiveMap: maps.crystal }, 1.1),
   glaze: std({ roughness: 0.2 }, 0.9),     // klares, glattes Eis ohne Muster
+  eye: std({ roughness: 0.12 }, 0),        // nur in Figuren: dort malt `uber` Iris und Pupille
   spirit: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),     // leuchtet, aber mit eingebackenem Schatten
   aura: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
 };
@@ -36,27 +37,44 @@ function layers() {
   LAYERS.forEach((k, i) => { c.setTransform(1, 0, 0, -1, 0, n); c.drawImage(maps[k].image as HTMLCanvasElement, 0, 0, n, n); data.set(c.getImageData(0, 0, n, n).data, i * n * n * 4); });
   const t = new THREE.DataArrayTexture(data, n, n, LAYERS.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-const UNLIT = 9;
-/** Muster (0 = keins, 9 = leuchtet selbst), Rauheit, Metall, Randlicht. */
+const UNLIT = 9, EYE = 10;
+/** Muster (0 = keins, 9 = leuchtet selbst, 10 = Auge), Rauheit, Metall, Randlicht. Beim Auge stehen dort Art, Pupille und Schatten des Lids, siehe `globe` in `eyes.ts`. */
 const LOOK: Partial<Record<Mat, [number, number, number, number]>> = {
   wood: [1, 0.86, 0, 0.5], stone: [2, 0.86, 0, 0.5], dark: [3, 0.86, 0, 0.5], roof: [4, 0.86, 0, 0.5], metal: [5, 0.38, 0.45, 0.5], hide: [6, 0.78, 0, 0.5], crystal: [7, 0.16, 0.1, 0.5], ice: [7, 0.14, 0.1, 0.8], glaze: [0, 0.2, 0, 0.9], rock: [8, 0.86, 0, 0.5], cloth: [0, 0.9, 0, 0.5],
-  skin: [0, 0.74, 0, 0.7], skin0: [0, 0.95, 0, 0.35], skin1: [0, 0.82, 0, 0.45], skin2: [0, 0.42, 0.05, 0.6], skin3: [0, 1, 0, 0.55], glow: [UNLIT, 1, 0, 0], spirit: [UNLIT, 1, 0, 0],
+  skin: [0, 0.74, 0, 0.7], skin0: [0, 0.95, 0, 0.35], skin1: [0, 0.82, 0, 0.45], skin2: [0, 0.42, 0.05, 0.6], skin3: [0, 1, 0, 0.55], glow: [UNLIT, 1, 0, 0], spirit: [UNLIT, 1, 0, 0], eye: [EYE, 0, 0.36, 1],
 };
+/**
+ * Malt ein Auge. `q` ist der Ort auf dem Auge, der Rand der Iris liegt bei 1. `k`: Art der Pupille und Glut, Grösse der Pupille, Schatten des Lids.
+ * Fasern und Rand verschwinden, sobald das Auge klein wird, sonst flimmern sie. `hot` leuchtet selbst, `wet` ist der feuchte Glanz.
+ */
+const EYEBALL = `
+vec3 eyeball(vec3 c, vec2 q, vec3 k, out float own, out float wet) {
+  float code = floor(k.x * 15. + .5), shape = mod(code, 4.), glow = floor(code / 4. + .01), r = length(q), th = atan(q.y, q.x), px = max(fwidth(q.x), fwidth(q.y)), aa = px * .9 + .02, near = 1. - smoothstep(.05, .2, px);
+  float inside = 1. - smoothstep(1. - aa, 1. + aa * .4, r), d = shape < .5 ? r : shape < 1.5 ? length(vec2(q.x * (2.5 + 1.6 * q.y * q.y), q.y * .52)) : length(vec2(q.x * .62, q.y * 1.75)), hole = 1. - smoothstep(k.y - aa, k.y + aa, d);
+  float fib = sin(th * 19. + sin(th * 5.) * 2.) * .5 + sin(th * 34. + r * 5. + sin(th * 9.) * 1.5) * .35 + sin(th * 57. - r * 8.) * .22, ring = 1. - smoothstep(k.y + .06, k.y + .34, d);
+  vec3 iris = c * (.62 + .75 * (1. - smoothstep(-.85, .75, q.y))) * (1. + .42 * fib * near * smoothstep(.12, .5, r)) * (1. + .75 * ring); if (glow > .5) { float in1 = 1. - smoothstep(k.y * .8, .95, d + .16 * fib * near); iris = c * mix(vec3(.34, .2, .2), vec3(.8, .95, .95), in1) * (.8 + .3 * (1. - smoothstep(-.8, .6, q.y))); } iris = mix(iris, iris * vec3(.16, .15, .17), smoothstep(.7, 1.02, r));
+  float vein = pow(1. - abs(sin(th * 7. + sin(r * 6. + th * 3.) * .9)), 9.) * smoothstep(1.15, 1.9, r) * near;
+  vec3 ball = c * mix(1., .5, smoothstep(1.25, 2.4, r)) * mix(vec3(.45), vec3(1.), smoothstep(.98, 1.16, r)) * mix(vec3(1.), vec3(.95, .42, .36), vein * .6);
+  vec3 col = mix(ball, mix(iris, vec3(.004, .003, .005), hole), inside) * k.z; own = glow;
+  vec2 g = q - vec2(-.34, .36); wet = (1. - smoothstep(.13 - aa, .13 + aa, length(g * vec2(1., .82)))) * (glow > .5 ? .7 : 1.1) + (1. - smoothstep(.02, .2 + aa, length(q - vec2(.36, -.44)))) * .28;
+  return col;
+}
+`;
 export const uber = new THREE.MeshStandardMaterial({ vertexColors: true });
 const uMaps = { value: null as THREE.DataArrayTexture | null };
 uber.onBeforeCompile = s => {
   uMaps.value ??= layers(); s.uniforms.uMaps = uMaps;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aM; varying vec4 vM; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = vec4(aM.x * 10.2, aM.yzw); vT = uv; vColor.rgb *= 4.;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uMaps; varying vec4 vM; varying vec2 vT;')
-    .replace('#include <map_fragment>', 'float layer = floor(vM.x + .5); vec3 pat = texture(uMaps, vec3(vT, clamp(layer - 1., 0., 7.))).rgb; if (layer < .5 || layer > 8.5) pat = vec3(1.); diffuseColor.rgb *= pat;')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uMaps; varying vec4 vM; varying vec2 vT;' + EYEBALL)
+    .replace('#include <map_fragment>', 'float layer = floor(vM.x + .5); vec3 pat = texture(uMaps, vec3(vT, clamp(layer - 1., 0., 7.))).rgb; if (layer < .5 || layer > 8.5) pat = vec3(1.); diffuseColor.rgb *= pat; float eyeE = 0., eyeG = 0.; if (layer > 9.5) diffuseColor.rgb = eyeball(diffuseColor.rgb, vT, vM.yzw, eyeE, eyeG);')
     .replace('#include <normal_fragment_maps>', `
       // Oberfläche: Holz, Stein, Leder und Fels bekommen Tiefe aus ihrem Muster, Stoff und Haut aus feinem Gewebe
       { float hgt = layer < .5 ? sin(vT.x * 19. + sin(vT.y * 13.) * 2.2) * sin(vT.y * 17. + sin(vT.x * 11.) * 1.7) * .1 : layer < 8.5 && layer != 7. ? dot(pat, vec3(.33)) : 0.;
         vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); vec3 gr = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2); float near = smoothstep(46., 14., length(vViewPosition)); normal = normalize(abs(det) * normal - (layer > 4.5 && layer < 5.5 ? .003 : .02) * clamp(2.2 * length(dpx) / max(length(dFdx(vT)), 1e-6), 0., 1.) * near * gr); }      // auf kleinen Teilen liegt das Muster dicht, dort flacher
       `)
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vM.y + (layer > .5 && layer < 8.5 ? (.5 - dot(pat, vec3(.33))) * .3 : 0.), .06, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.z;')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vM.y + (layer > .5 && layer < 8.5 ? (.5 - dot(pat, vec3(.33))) * .3 : 0.), .06, 1.); if (layer > 9.5) roughnessFactor = .16;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = layer > 9.5 ? 0. : vM.z;')
     .replace('#include <emissivemap_fragment>', 'if (layer > 6.5 && layer < 7.5) totalEmissiveRadiance += pat * vec3(.02, .15, .30);')
-    .replace('#include <opaque_fragment>', 'float rimK = pow(clamp(1. - dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight += rimK * vM.w * (diffuseColor.rgb * 1.6 + vec3(.10, .09, .13)); if (layer > 8.5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
+    .replace('#include <opaque_fragment>', 'float rimK = pow(clamp(1. - dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight += rimK * vM.w * (diffuseColor.rgb * 1.6 + vec3(.10, .09, .13)); if (layer > 9.5) outgoingLight = (outgoingLight - rimK * vM.w * (diffuseColor.rgb * 1.6 + vec3(.10, .09, .13))) * (eyeE > .5 ? .2 : .7) + diffuseColor.rgb * (eyeE > .5 ? .7 + .12 * eyeE : .45) + vec3(1., .99, .96) * eyeG; else if (layer > 8.5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>');
 };
 const col = new THREE.Color();
 /** Wie fein neue Modelle gebaut werden: 0 grob, 1 fein, 2 sehr fein, 3 extrem (nur für den Test). */
@@ -131,13 +149,13 @@ class Kit {
   parts = new Map<Mat, THREE.BufferGeometry[]>(); form = -1;
   add(m: Mat, g: THREE.BufferGeometry, color: THREE.ColorRepresentation, p: [number, number, number] = [0, 0, 0], r: [number, number, number] = [0, 0, 0], s: [number, number, number] | number = 1, uv = 1, lit = 1) {
     if (m === 'skin' && this.form >= 0) m = ('skin' + this.form) as Mat;
-    const whole = 3 * ((g.userData.part as number) ?? 1), clay = !!g.userData.clay, flame = !!g.userData.flame && m === 'glow'; let q = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); const src = g.attributes.tint, own = src && Float32Array.from({ length: pos0(g) * 3 }, (_, i) => src.array[(g.index ? g.index.getX((i / 3) | 0) : (i / 3) | 0) * 3 + (i % 3)]);      // eigene Farbe je Ecke
+    const whole = 3 * ((g.userData.part as number) ?? 1), clay = !!g.userData.clay, flame = !!g.userData.flame && m === 'glow'; let q = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); const look = g.attributes.eye; if (look) q.userData = { look: Float32Array.from({ length: pos0(g) * 3 }, (_, i) => look.array[(g.index ? g.index.getX((i / 3) | 0) : (i / 3) | 0) * 3 + (i % 3)]) }; const src = g.attributes.tint, own = src && Float32Array.from({ length: pos0(g) * 3 }, (_, i) => src.array[(g.index ? g.index.getX((i / 3) | 0) : (i / 3) | 0) * 3 + (i % 3)]);      // eigene Farbe je Ecke
     const sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
     q.computeBoundingBox(); const lo = q.boundingBox!.min.y, hi = q.boundingBox!.max.y, pos = q.attributes.position, c = new Float32Array(pos.count * 3); col.set(color); let face = 1; const grain = P.rnd(Math.round(Math.abs(p[0] * 7919 + p[1] * 104729 + p[2] * 1299709) + col.r * 991 + col.g * 577 + col.b * 311) % 100_003);      // hängt am Teil selbst, damit alle Feinheiten gleich gefärbt sind
     for (let i = 0; i < pos.count; i++) { const t = hi > lo ? (pos.getY(i) - lo) / (hi - lo) : 1; let k = m === 'glow' || m === 'aura' || m === 'spirit' ? lit : (0.62 + 0.5 * t) * lit;
       // Glutklan: Russ in weichen Flecken, in der groben Form je Fläche. Flammen sind unten hell und oben rot. Firnvolk: Schliff je Fläche. Schattenhof: Dreck je Ecke.
       if (m !== 'glow' && m !== 'aura' && m !== 'spirit') { if (clay) { const X = p[0] + pos.getX(i), Y = p[1] + pos.getY(i), Z = p[2] + pos.getZ(i), v = Math.sin(X * 23 + Math.sin(Y * 17) * 2.1) * Math.sin(Z * 21 + Math.sin(X * 15) * 1.7) * Math.sin(Y * 19 + 1); k *= (1.02 - 0.2 * Math.max(0, v)) * (0.9 + 0.22 * t); } else if (this.form === 0) { if (i % whole === 0) face = grain() < 0.2 ? 0.74 : 0.96 + grain() * 0.24; k *= face * (0.88 + 0.24 * t); } else if (this.form === 1) k *= 1.06; else if (this.form === 2) { if (i % whole === 0) face = 0.72 + grain() * 0.34; k *= face; } else if (this.form === 3) { const v = Math.sin(Math.round(pos.getX(i) * 900) * 12.9898 + Math.round(pos.getY(i) * 900) * 78.233 + Math.round(pos.getZ(i) * 900) * 37.719) * 43758.5453; k *= 0.58 + (v - Math.floor(v)) * 0.5; } } if (lit === 1 || m !== 'glow') { const w = Math.sin((p[0] + pos.getX(i)) * 13 + Math.sin((p[2] + pos.getZ(i)) * 9) * 2) * Math.sin((p[1] + pos.getY(i)) * 11 + (p[2] + pos.getZ(i)) * 7); k *= 1 + w * 0.09; } c[i * 3] = col.r * k * (0.97 + 0.06 * t); c[i * 3 + 1] = col.g * k * (flame ? 1.28 - 0.62 * t : 1); c[i * 3 + 2] = col.b * k * (1.1 - 0.12 * t); }
-    if (own) for (let i = 0; i < pos.count; i++) { const y = (pos.getY(i) - lo) / (hi - lo || 1), k = lit * (m === 'glow' || m === 'spirit' || m === 'aura' ? 1 : 1 + 0.2 * y); c[i * 3] = own[i * 3] * k * col.r; c[i * 3 + 1] = own[i * 3 + 1] * k * col.g; c[i * 3 + 2] = own[i * 3 + 2] * k * col.b; }
+    if (own) for (let i = 0; i < pos.count; i++) { const y = (pos.getY(i) - lo) / (hi - lo || 1), k = lit * (m === 'glow' || m === 'spirit' || m === 'aura' || m === 'eye' ? 1 : 1 + 0.2 * y); c[i * 3] = own[i * 3] * k * col.r; c[i * 3 + 1] = own[i * 3 + 1] * k * col.g; c[i * 3 + 2] = own[i * 3 + 2] * k * col.b; }
     q.setAttribute('color', new THREE.BufferAttribute(c, 3));
     if (uv !== 1) { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * uv, u.getY(i) * uv); }
     q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), sc));
@@ -148,7 +166,7 @@ class Kit {
   figure(name = '') {
     const g = new THREE.Group(), solid: THREE.BufferGeometry[] = [], light: THREE.BufferGeometry[] = [];
     for (const [m, l] of this.parts) for (const q of l) {
-      if (m === 'aura') { light.push(q); continue; } const n = q.attributes.position.count, a = new Float32Array(n * 4), k = LOOK[m]!; for (let i = 0; i < n; i++) a.set(k, i * 4); q.setAttribute('aM', new THREE.BufferAttribute(a, 4));
+      if (m === 'aura') { light.push(q); continue; } const n = q.attributes.position.count, a = new Float32Array(n * 4), k = LOOK[m]!; for (let i = 0; i < n; i++) a.set(k, i * 4); const look = q.userData.look as Float32Array | undefined; if (look) for (let i = 0; i < n; i++) a.set(look.subarray(i * 3, i * 3 + 3), i * 4 + 1); q.setAttribute('aM', new THREE.BufferAttribute(a, 4));
       if (m === 'dark') { const c = q.attributes.color; for (let i = 0; i < n; i++) c.setXYZ(i, c.getX(i) * 0.79, c.getY(i) * 0.72, c.getZ(i)); } solid.push(q);
       if (m === 'cloth') solid.push(flipped(q));                                                        // Stoff ist von beiden Seiten zu sehen
     }

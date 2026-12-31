@@ -8,7 +8,13 @@ export interface Blob { at: V3; r: V3; k?: number; cut?: boolean; rx?: number; r
 /** Ein Farbfleck mit weichem Rand. `lit` über 1 lässt ihn glühen. */
 export interface Stain { at: V3; r: number; c: number; a: number; lit?: number; one?: boolean }
 export interface Shape3 { blobs: Blob[]; skin: number; paint?: Stain[]; /** Ringe von vorn nach hinten und Teile je Ring. */ seg: [number, number]; from?: V3; /** Poren und Narben, bei Fels grob. */ rough?: number; rock?: boolean; /** Rinde: Furchen von oben nach unten. */ bark?: boolean; far?: number }
-export interface Flesh { geo: THREE.BufferGeometry; hit(toward: V3): { p: V3; n: V3 } }
+export interface Flesh {
+  geo: THREE.BufferGeometry;
+  /** Punkt auf der Haut in Richtung von `toward`. */
+  hit(toward: V3): { p: V3; n: V3 };
+  /** Nächster Punkt auf der Haut mit ihrer Farbe dort. Damit gehen Lider ohne Naht ins Gesicht über. */
+  near(at: V3): { p: V3; n: V3; c: V3 };
+}
 
 const lin = (c: number, k = 1): V3 => { const q = new THREE.Color(c); return [q.r * k, q.g * k, q.b * k]; };
 /** Baut die Haut. Blick entlang +X, dort liegen die Punkte am dichtesten. */
@@ -29,15 +35,21 @@ export function flesh(o: Shape3): Flesh {
   const cast = (a: number, b: number, c: number): V3 => { let t = far; for (let i = 0; i < 40; i++) { const d = dist(from[0] + a * t, from[1] + b * t, from[2] + c * t); if (d < 0.0025) break; t -= Math.max(d * 0.82, 0.003); if (t < 0.03) { t = 0.03; break; } } return [from[0] + a * t, from[1] + b * t, from[2] + c * t]; };
   const slope = (p: V3): V3 => { const h = 0.012, a = dist(p[0] + h, p[1] - h, p[2] - h), b = dist(p[0] - h, p[1] - h, p[2] + h), c = dist(p[0] - h, p[1] + h, p[2] - h), d = dist(p[0] + h, p[1] + h, p[2] + h), x = a - b - c + d, y = -a - b + c + d, z = -a + b - c + d, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
   const stains = (o.paint ?? []).flatMap(q => (q.one || Math.abs(q.at[2]) < 1e-4 ? [1] : [1, -1]).map(s => ({ x: q.at[0], y: q.at[1], z: q.at[2] * s, r: 1 / (q.r * q.r), c: lin(q.c, q.lit ?? 1), a: q.a }))), base = lin(o.skin);
-  const [nj, ni] = o.seg, P: number[] = [], N: number[] = [], T: number[] = [], U: number[] = [], I: number[] = [];
-  for (let j = 0; j <= nj; j++) for (let i = 0; i <= ni; i++) {
-    const th = Math.PI * (j / nj) ** 1.18, f = (i / ni) * Math.PI * 2, s = Math.sin(th), p = cast(Math.cos(th), s * Math.sin(f), s * Math.cos(f)), n = slope(p), near = dist(p[0] + n[0] * 0.07, p[1] + n[1] * 0.07, p[2] + n[2] * 0.07) / 0.07, wide = dist(p[0] + n[0] * 0.24, p[1] + n[1] * 0.24, p[2] + n[2] * 0.24) / 0.24, ao = Math.max(0.16, Math.min(1, near * 0.55 + wide * 0.5));      // Falten und Höhlen liegen im Schatten
+  /** Farbe der Haut an einem Punkt. */
+  const shade = (p: V3, n: V3): V3 => {
+    const near = dist(p[0] + n[0] * 0.07, p[1] + n[1] * 0.07, p[2] + n[2] * 0.07) / 0.07, wide = dist(p[0] + n[0] * 0.24, p[1] + n[1] * 0.24, p[2] + n[2] * 0.24) / 0.24, ao = Math.max(0.16, Math.min(1, near * 0.55 + wide * 0.5));      // Falten und Höhlen liegen im Schatten
     let r = base[0], g = base[1], b = base[2]; for (const q of stains) { const w = q.a * Math.exp(-((p[0] - q.x) ** 2 + (p[1] - q.y) ** 2 + (p[2] - q.z) ** 2) * q.r * 1.6); r += (q.c[0] - r) * w; g += (q.c[1] - g) * w; b += (q.c[2] - b) * w; }
     const v = 1 + 0.1 * Math.sin(p[0] * 9 + Math.sin(p[1] * 7) * 2) * Math.sin(p[1] * 8 + p[2] * 11) + 0.07 * Math.sin(p[0] * 31 + p[1] * 27) * Math.sin(p[2] * 29 - p[1] * 13), hot = Math.max(r, g, b) > 1 ? 1 : ao * v;
-    P.push(...p); N.push(...n); T.push(r * hot, g * hot * (0.9 + 0.1 * ao), b * hot * (0.86 + 0.14 * ao)); U.push(i / ni, j / nj);
+    return [r * hot, g * hot * (0.9 + 0.1 * ao), b * hot * (0.86 + 0.14 * ao)];
+  };
+  const [nj, ni] = o.seg, P: number[] = [], N: number[] = [], T: number[] = [], U: number[] = [], I: number[] = [];
+  for (let j = 0; j <= nj; j++) for (let i = 0; i <= ni; i++) {
+    const th = Math.PI * (j / nj) ** 1.18, f = (i / ni) * Math.PI * 2, s = Math.sin(th), p = cast(Math.cos(th), s * Math.sin(f), s * Math.cos(f)), n = slope(p);
+    P.push(...p); N.push(...n); T.push(...shade(p, n)); U.push(i / ni, j / nj);
   }
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) { const a = j * (ni + 1) + i, b = a + ni + 1; if (j) I.push(a, a + 1, b); if (j < nj - 1) I.push(a + 1, b + 1, b); }
-  return { geo: pack(P, N, T, U, I), hit: t => { const x = t[0] - from[0], y = t[1] - from[1], z = t[2] - from[2], l = Math.hypot(x, y, z) || 1, p = cast(x / l, y / l, z / l); return { p, n: slope(p) }; } };
+  return { geo: pack(P, N, T, U, I), hit: t => { const x = t[0] - from[0], y = t[1] - from[1], z = t[2] - from[2], l = Math.hypot(x, y, z) || 1, p = cast(x / l, y / l, z / l); return { p, n: slope(p) }; },
+    near: at => { let p = at, n = slope(p); for (let i = 0; i < 4; i++) { const d = dist(...p) * 0.9; p = [p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d]; n = slope(p); } return { p, n, c: shade(p, n) }; } };
 }
 function pack(P: number[], N: number[], T: number[], U: number[], I: number[]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(T, 3)); g.setIndex(I); return g; }
 
