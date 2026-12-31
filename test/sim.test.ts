@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, bridgeShut, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
 import { HIGH, GROWTH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
 import type { CreepKind } from '../shared/config.ts';
-import { W, H, MAPS, SHARED, TOWN, ends, laterGates, mayBuild, solo } from '../shared/maps.ts';
+import { W, H, MAPS, SHARED, TOWN, bend, ends, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
 import { play, STYLES, rng } from '../tools/bots.ts';
 /** Feld der Einzelkarte, zeilenweise gezählt. */
@@ -116,7 +116,7 @@ test('Kopfgeld: eine Welle bringt jeder Person gleich viel, egal wie viele Bahne
   for (const w of [1, 6]) { const one = sum(1, w); for (const n of [2, 4]) assert.ok(Math.abs(sum(n, w) - one) <= 2, `Welle ${w}, ${n} Personen: ${sum(n, w)} statt ${one}`); }
 });
 test('Enge Schlangenlinie: Mauer, ein Feld Gang, Mauer geht in jedem Feld', () => {
-  for (const n of [1, 2, 3, 4, 5, 8]) {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const s = start(n); for (const p of s.players) p.gold = 1e5;
     s.map.gates.forEach((g, slot) => {
       // Vor der Schlucht bleibt eine Zeile frei, sonst wäre ihr Eingang zu
@@ -133,6 +133,14 @@ test('Jede Figur hat drei gesprochene Sprüche, jede Spezialattacke einen Ruf', 
   for (let r = 0; r < 4; r++) { const { plan, ton } = await import(`../client/stimmen/${r}.ts`) as { plan: Record<string, [number, number]>; ton: string }; assert.ok(ton.length > 1e5); for (const k of RACES[r].units) { for (let i = 0; i < VOICES[k].length; i++) assert.ok(plan[k + i]?.[1] > 0.2, `${k}: Spruch ${i + 1} fehlt, npm run stimmen`); if (UNITS[k].ult.hits) assert.ok(plan['ult-' + k], `${k}: Ruf fehlt`); } }
 });
 
+test('Lichtung: über jeden Bach führt eine Brücke, niemand geht durchs Wasser', () => {
+  for (const m of MAPS.slice(1, TOWN)) {
+    assert.equal(m.crossings.length, m.gates.length); const wet = m.streams.map(l => bend(l)), deck = new Set<number>(); for (const [c0, r0, c1, r1] of m.crossings) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) deck.add(c + r * W);
+    for (let i = 0; i < W * H; i++) if (!m.base[i] && !m.keep[i]) assert.ok(!wet.some(l => l.some(([x, y]) => (x - (i % W)) ** 2 + (y - Math.floor(i / W)) ** 2 < 0.8)), `Karte ${m.id}, Feld ${i} liegt im Bach`);
+    for (const i of deck) assert.ok(!m.base[i] && m.keep[i] && !m.mud[i]); m.gates.forEach((_, g) => assert.ok(pathCells(m.base, m, g).some(i => deck.has(i)), `Karte ${m.id}, Bahn ${g}`));
+    const reach = [m.exit], seen = new Set(reach); for (const c of reach) for (const q of [c - W, c + W, c - 1, c + 1]) if (m.base[q] === 0 && !seen.has(q)) { seen.add(q); reach.push(q); } assert.equal(seen.size, m.base.reduce((a, v) => a + +!v, 0), `Karte ${m.id}: abgeschnittenes Land`);
+  }
+});
 test('Winterthur: jedes Tor führt zur Altstadt, Furten bremsen und bleiben frei', () => {
   const m = MAPS[TOWN]; assert.equal(m.gates.length, 6); assert.equal(m.town!.gates.length, 6); assert.equal(new Set(m.town!.gates).size, 6);
   m.gates.forEach((g, i) => { const w = pathCells(m.base, m, i); assert.equal(w[0], g.cell); assert.equal(w.at(-1), m.exit, m.town!.gates[i]); });

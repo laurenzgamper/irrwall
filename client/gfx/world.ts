@@ -169,7 +169,7 @@ export function makeWorld(map: GameMap): World {
   if (ridges.length && !town) { const list: THREE.Matrix4[] = []; for (const b of ridges) for (let i = 0; i < (b[2] - b[0]) * 2.6; i++) { const s = (0.42 + r() * 0.5) * (r() < 0.12 ? 1.6 : 1), x = b[0] + r() * (b[2] - b[0]), z = b[1] + 0.5 + r() * (b[3] - b[1] - 1); list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 0.6, r() * 6, r() * 0.6)), new THREE.Vector3(s, s * (0.9 + r() * 0.7), s))); } rocks(() => new Kit().add('rock', boulder(0.5, 17, 1), 0xf2e6d8), list); }
   // Schlucht: zwei Wächter, Kristalle in der Farbe der Bahn. Brücken über den Graben.
   if (!town) passes.forEach((p, i) => { const own = map.gates.length > 1 ? TEAM[i] : 0x5cd8ff; for (const x of [p.x0 + 0.2, p.x1 - 0.2]) put(guardian(i * 2 + (x > 0 ? 1 : 0)), x, p.z - 4.75, 1.08, 0, height(x, p.z - 4.75) * 0.55); for (const [x, z, q] of [[p.x0 + 1.7, -4.3, 0.9], [p.x1 - 1.5, -4.6, 0.7], [p.x0 - 0.1, 4.7, 0.75], [p.x1 + 0.1, 4.5, 0.6]]) put(crystals(own, i * 7 + q * 10), x, p.z + z, q, i + q); });
-  for (const b of map.bridges.map(boxOf)) put(bridge(b[2] - b[0] + 1.3, 2.9), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1, 0, 0.02);
+  for (const b of [...map.bridges, ...map.crossings].map(boxOf)) put(bridge(b[2] - b[0] + 1.3, 2.9), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1, 0, 0.02);
   // Am Rand der Felder: Riesenpilze, Baumstümpfe, Säulenreste
   for (let i = 0, n = 0; !town && i < 600 && n < 9 + area * 4; i++) { const x = (r() - 0.5) * (hx * 2 + 3), z = (r() - 0.5) * (hz * 2 + 3), d = off(x, z); if (d < 0.75 || d > 1.7 || (town && (brook(x, z) < 1.5 || ridges.some(b => away(b, x, z) < 0.1) || pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 0.4))) || doors.some(([q, gz]) => x * q > hx - 1 && Math.abs(z - gz) < 3) || Math.hypot(x - wx, z - wz) < MOAT + 1.5 || z > hz + 0.6 || (!!wild && brook(x, z) < 1.9) || passes.some(p => x > p.x0 - 1 && x < p.x1 + 1 && z > p.z && z < p.z + p.w)) continue; n++; const v = r(); put(v < 0.55 ? toadstool(i, [0xe8402e, 0xff9a3a, 0x9a5cf0, 0x3ac8b0][(r() * 4) | 0]) : v < 0.78 ? stump() : ruin(0.6 + r(), i), x, z, 0.75 + r() * 0.6, r() * 6); }
   // An jeder Anhöhe lehnt eine Leiter, damit man sieht: Hier kann jemand hinauf
@@ -201,14 +201,14 @@ function steps(m: GameMap): [col: number, row: number][] {
     const foot = hill.filter(c => c % W < W - 1 && !m.base[c + 1] && !m.mud[c + 1]).sort((a, b) => a - b); if (hill.length > 3 && foot.length) { const c = foot[foot.length >> 1]; out.push([colOf(c), rowOf(c)]); } }
   return out;
 }
-/** Bäche: ein Band, das auf offenem Land als flache Furt über den Boden läuft und draussen tiefer liegt. Vor der Karte fällt es bis zum Fluss ab. */
+/** Bäche: ein Band, das draussen und unter Brücken tief liegt. In der Stadt läuft es auf offenem Land als flache Furt über den Boden. Vor der Karte fällt es bis zum Fluss ab. */
 function flowing(m: GameMap, { put, hx, hz, wx, wz, brooks, g }: Pick<Ground, 'put' | 'hx' | 'hz' | 'wx' | 'wz' | 'brooks' | 'g'>, dry: (x: number, z: number) => number) {
   const r = P.rnd(61);
   for (const l of brooks) {
     const p0: number[] = [], idx: number[] = [], stones = new Kit(); l.forEach(([x, z], i) => {
       const [ax, az] = l[Math.max(0, i - 1)], [bx, bz] = l[Math.min(l.length - 1, i + 1)], q = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / q, nz = (bx - ax) / q, d = dry(x, z), out = smooth(0, 1.1, d), ring = smooth(m.moat + 0.5, m.moat - 0.3, Math.hypot(x - wx, z - wz)), drop = m.wild ? smooth(hz + 0.3, hz + 1.8, z) : 0, y = 0.034 - 0.33 * Math.max(out, ring) - 0.62 * drop, w = 0.86 + out * 0.75;
       for (const s of [-1, 1]) p0.push(x + nx * s * w, y, z + nz * s * w); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
-      if (d < 0.3 && ring < 0.4) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) stones.add('rock', boulder(0.13 + r() * 0.1, i * 4 + k + s, 1), 0xf0e8dc, [x + nx * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3, 0.03, z + nz * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3], [r(), r() * 6, r()], [1.2, 0.6, 1]);
+      if (!m.wild && d < 0.3 && ring < 0.4) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) stones.add('rock', boulder(0.13 + r() * 0.1, i * 4 + k + s, 1), 0xf0e8dc, [x + nx * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3, 0.03, z + nz * s * (w + 0.02 + r() * 0.12) + (r() - 0.5) * 0.3], [r(), r() * 6, r()], [1.2, 0.6, 1]);
     });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p0, 3)); geo.setIndex(idx); const mat = waterMat(1, hx + 41); mat.side = THREE.DoubleSide; const band = new THREE.Mesh(geo, mat); band.renderOrder = 1; g.add(band); if (stones.parts.size) put(stones.build(0.35), 0, 0, 1, 0, 0);
   }

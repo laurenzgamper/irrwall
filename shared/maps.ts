@@ -1,7 +1,7 @@
 // Die Karten. Alle liegen im selben Rahmen aus W mal H Feldern, was nicht dazugehört, ist gesperrt.
 // Auf dem Bildschirm laufen die Zeilen von links nach rechts und die Spalten von oben nach unten.
 //
-// Die Lichtung ist ein Tal: Tor, erste Wiese, Bach mit Furt, zweite Wiese. Allein drückt danach ein Felsen
+// Die Lichtung ist ein Tal: Tor, erste Wiese, Bach mit Brücke, zweite Wiese. Allein drückt danach ein Felsen
 // den Weg auf die andere Seite. Am Ende steht die Quelle auf einer Insel, über den Wassergraben führen Brücken. Zu mehreren hat jede
 // Person ihr eigenes Tal mit eigenem Tor und eigener Welle. Vor der Quelle bauen alle.
 //
@@ -17,15 +17,16 @@ export interface GameMap {
   id: number; rect: Rect; rects: Rect[]; gates: Gate[]; exit: number; well: [col: number, row: number];
   ledges: Rect[]; ridge: Rect[]; bogs: Rect[];
   bridges: Rect[];                 // in der Reihenfolge der Seiten, siehe `sides`
+  crossings: Rect[];               // Brücken über Bäche
   sides: (-1 | 1)[];               // Seiten, von denen jemand kommt
   base: Uint8Array;                // 1 = hier geht nie jemand durch
-  keep: Uint8Array;                // 1 = begehbar, aber nicht bebaubar: Tore, Brücken, Quelle
+  keep: Uint8Array;                // 1 = begehbar, aber nicht bebaubar: Tore, Brücken, Furten, Quelle
   high: Uint8Array;                // 1 = Felsvorsprung: Gegner kommen nicht hinauf, Leute dürfen dort stehen und sehen weiter
   mud: Uint8Array;                 // 1 = Sumpf: Wer zu Fuss geht, kommt langsamer voran
   zone: Int8Array;
   /** Halbmesser der Insel und des Wassergrabens in Feldern. */
   isle: number; moat: number;
-  /** Bäche als Linien aus Spalte und Zeile. Auf offenem Land sind sie eine Furt, sonst tief. */
+  /** Bäche als Linien aus Spalte und Zeile. In gewachsener Landschaft geht niemand hindurch, ausser über eine Brücke. In der Stadt sind sie auf offenem Land eine Furt. */
   streams: Line[];
   /** Gewachsene Landschaft mit krummen Rändern statt Rechtecken. */
   wild: boolean;
@@ -37,31 +38,31 @@ export interface Town { name: string; gates: string[]; peaks: { name: string; re
 const FIELD = 9, PASS = 5, WIDE = 13, LONG = FIELD * 2 + PASS, YARD = 21;      // Zeilen je Feld, Länge der Schlucht, Breite und Länge einer Bahn, Länge des gemeinsamen Feldes
 const at = (c: number, r: number) => c + r * W;
 /** `open` und `rock` sind einzelne Zeilenstücke: offenes Land und Felsen, auf denen Leute stehen dürfen. */
-interface Lane { gate: Gate; open: Rect[]; rock: Rect[] }
+interface Lane { gate: Gate; open: Rect[]; rock: Rect[]; bridge?: Rect; bog?: Rect }
 /** Eine gerade Bahn ab Spalte c0. Von links beginnt sie bei Zeile 0, von rechts in der letzten. */
 function lane(c0: number, side: -1 | 1): Lane {
   const span = (c1: number, c2: number, r1: number, r2: number): Rect => (side < 0 ? [c0 + c1, r1, c0 + c2, r2] : [c0 + c1, H - 1 - r2, c0 + c2, H - 1 - r1]), mid = WIDE >> 1, p0 = FIELD, p1 = FIELD + PASS - 1;
   const fields = [span(0, WIDE - 1, 0, p0 - 1), span(0, WIDE - 1, p1 + 1, LONG - 1)], pass = span(mid - 1, mid + 1, p0, p1);
   return { gate: { cell: at(c0 + mid, side < 0 ? 0 : H - 1), side, rect: span(0, WIDE - 1, 0, LONG - 1), fields, pass }, open: [...fields, pass], rock: [span(mid - 3, mid - 2, p0, p1), span(mid + 2, mid + 3, p0, p1)] };
 }
-/** Der Umriss eines Tals, Zeile für Zeile vom Tor weg: `4-12` ist offenes Land, `^5-7` eine Anhöhe zum Besetzen, alles andere Wildnis. */
-interface Valley { wide: number; gate: number; fields: [r0: number, r1: number][]; pass: [r0: number, r1: number]; rows: string }
+/** Der Umriss eines Tals, Zeile für Zeile vom Tor weg: `4-12` ist offenes Land, `^5-7` eine Anhöhe zum Besetzen, alles andere Wildnis. `bridge` liegt über dem Bach, `bog` ist der Sumpf am Ufer dahinter. */
+interface Valley { wide: number; gate: number; fields: [r0: number, r1: number][]; pass: [r0: number, r1: number]; bridge: Rect; bog: Rect; rows: string }
 /** Das Tal für eine Person. */
-const TAL: Valley = { wide: 17, gate: 8, fields: [[0, 9], [14, 23]], pass: [10, 13], rows: `
+const TAL: Valley = { wide: 17, gate: 8, fields: [[0, 9], [14, 23]], pass: [10, 13], bridge: [10, 11, 12, 12], bog: [7, 14, 12, 20], rows: `
   5-12 | 2-13 | 0-13 | 0-14 | 0-14 | 0-14 | 1-15 | 1-15 | ^0-1 2-15 | ^1-3 4-14
-  ^2-8 9-13 ^14-15 | ^9-9 10-12 ^13-13 | ^9-9 10-12 ^13-13 | ^2-8 9-13 ^14-16
+  ^2-9 10-13 ^14-15 | 10-12 | 10-12 | ^2-8 9-13 ^14-16
   ^1-5 6-15 | ^0-3 4-16 | ^0-2 3-16 | 2-16 | 1-16 | 1-16 | 0-15 | 0-15 | 0-15 | 0-14
   1-6 ^7-10 | 2-4 ^5-10 | 2-4 ^5-9 | 2-6 ^7-10` };
 /** Das Tal je Person, wenn mehrere spielen. Jedes zweite ist gespiegelt, darum sind alle gleich lang. */
-const SEITENTAL: Valley = { wide: WIDE, gate: 6, fields: [[0, 8], [14, 22]], pass: [9, 13], rows: `
+const SEITENTAL: Valley = { wide: WIDE, gate: 6, fields: [[0, 8], [14, 22]], pass: [9, 13], bridge: [8, 10, 10, 11], bog: [7, 13, 11, 15], rows: `
   2-10 | 1-11 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | ^0-1 2-12
-  ^1-6 7-11 ^12-12 | ^7-7 8-10 ^11-11 | ^7-7 8-10 ^11-11 | ^1-6 7-11 ^12-12 | ^0-5 6-11 ^12-12
+  ^1-7 8-11 ^12-12 | 8-10 | 8-10 | ^1-7 8-11 ^12-12 | ^0-5 6-11 ^12-12
   ^0-1 2-12 | 1-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 0-12 | 1-12` };
 /** Legt ein Tal ab Spalte c0 aus, auf Wunsch gespiegelt oder von rechts her. */
 function valley(v: Valley, c0: number, side: -1 | 1, flip = false): Lane {
   const C = (c: number) => c0 + (flip ? v.wide - 1 - c : c), R = (r: number) => (side < 0 ? r : H - 1 - r), span = (c1: number, c2: number, r1: number, r2: number): Rect => [Math.min(C(c1), C(c2)), Math.min(R(r1), R(r2)), Math.max(C(c1), C(c2)), Math.max(R(r1), R(r2))];
-  const rows = v.rows.trim().split(/\s*[|\n]\s*/), open: Rect[] = [], rock: Rect[] = []; rows.forEach((l, r) => { for (const p of l.split(' ')) { const [a, b] = p.replace('^', '').split('-').map(Number); (p[0] === '^' ? rock : open).push(span(a, b, r, r)); } });
-  return { gate: { cell: at(C(v.gate), R(0)), side, rect: span(0, v.wide - 1, 0, rows.length - 1), fields: v.fields.map(([a, b]) => span(0, v.wide - 1, a, b)), pass: span(0, v.wide - 1, ...v.pass) }, open, rock };
+  const part = ([a, b, c, d]: Rect) => span(a, c, b, d), rows = v.rows.trim().split(/\s*[|\n]\s*/), open: Rect[] = [], rock: Rect[] = []; rows.forEach((l, r) => { for (const p of l.split(' ')) { const [a, b] = p.replace('^', '').split('-').map(Number); (p[0] === '^' ? rock : open).push(span(a, b, r, r)); } });
+  return { gate: { cell: at(C(v.gate), R(0)), side, rect: span(0, v.wide - 1, 0, rows.length - 1), fields: v.fields.map(([a, b]) => span(0, v.wide - 1, a, b)), pass: span(0, v.wide - 1, ...v.pass) }, open, rock, bridge: part(v.bridge), bog: part(v.bog) };
 }
 /** Wo eine Mauerreihe in dieser Zeile eine Lücke lassen kann: das äusserste Feld links und rechts, durch das man noch in beide Nachbarzeilen kommt. */
 export function ends(m: GameMap, gate: number, row: number): [left: number, right: number] {
@@ -79,11 +80,12 @@ function make(id: number, lanes: Lane[], yard: Rect[], well: [number, number], {
     if (town && d <= ISLE) { keep[cell] = 1; if (Math.abs(c - wc) > 1) base[cell] = 1; } });                          // in der Altstadt führt nur die Marktgasse zur Kirche
   const sides = [...new Set(lanes.map(l => l.gate.side))], bridges = sides.map((s): Rect => (s < 0 ? [wc - 1, wr - Math.floor(MOAT), wc + 1, wr - Math.ceil(ISLE)] : [wc - 1, wr + Math.ceil(ISLE), wc + 1, wr + Math.floor(MOAT)])); for (const b of bridges) each(b, c => { base[c] = 0; keep[c] = 1; zone[c] = SHARED; });
   // Gelände: Felsen im gemeinsamen Feld, Sumpf vor der Quelle und auf dem Grund einer geraden Schlucht
-  if (!wild) bogs = [...bogs, ...lanes.map(({ gate: { pass: [c0, r0, c1, r1] } }): Rect => [c0, r0 + 1, c1, r1 - 1])]; for (const r of rocks) each(r, c => { base[c] = high[c] = 1; zone[c] = SHARED; }); for (const q of bogs) each(q, (cell, c, r) => { const [c0, r0, c1, r1] = q, far = ((2 * c - c0 - c1) / (c1 - c0 + 1)) ** 2 + ((2 * r - r0 - r1) / (r1 - r0 + 1)) ** 2; if (!base[cell] && (!wild || far < 1.05)) mud[cell] = 1; });
-  // Ein Bach auf offenem Land ist eine Furt: Man watet durch, aber niemand baut darin. In der Stadt fliesst er nur im gemeinsamen Feld offen
-  for (const s of streams) { const p = bend(s); each([0, 0, W - 1, H - 1], (cell, c, r) => { if (!base[cell] && !keep[cell] && (wild || zone[cell] === SHARED) && p.some(([x, y]) => (x - c) ** 2 + (y - r) ** 2 < 0.8)) mud[cell] = keep[cell] = 1; }); }
+  bogs = [...bogs, ...lanes.flatMap(l => (l.bog ? [l.bog] : []))]; if (!wild) bogs = [...bogs, ...lanes.map(({ gate: { pass: [c0, r0, c1, r1] } }): Rect => [c0, r0 + 1, c1, r1 - 1])]; for (const r of rocks) each(r, c => { base[c] = high[c] = 1; zone[c] = SHARED; }); for (const q of bogs) each(q, (cell, c, r) => { const [c0, r0, c1, r1] = q, far = ((2 * c - c0 - c1) / (c1 - c0 + 1)) ** 2 + ((2 * r - r0 - r1) / (r1 - r0 + 1)) ** 2; if (!base[cell] && (!wild || far < 1.05)) mud[cell] = 1; });
+  // Durch einen Bach in der Landschaft kommt nur, wer die Brücke nimmt. In der Stadt fliesst er nur im gemeinsamen Feld offen und ist dort eine Furt: Man watet durch, aber niemand baut darin
+  const crossings = lanes.flatMap(l => (l.bridge ? [l.bridge] : [])); for (const b of crossings) each(b, c => { keep[c] = 1; });
+  for (const s of streams) { const p = bend(s); each([0, 0, W - 1, H - 1], (cell, c, r) => { if (!base[cell] && !keep[cell] && (wild || zone[cell] === SHARED) && p.some(([x, y]) => (x - c) ** 2 + (y - r) ** 2 < 0.8)) { if (wild) { base[cell] = 1; zone[cell] = VOID; } else mud[cell] = keep[cell] = 1; } }); }
   const rects = [...lanes.flatMap(l => l.open), ...yard], all = [...lanes.map(l => l.gate.rect), ...yard, ...ridge], rect: Rect = [Math.min(...all.map(r => r[0])), Math.min(...all.map(r => r[1])), Math.max(...all.map(r => r[2])), Math.max(...all.map(r => r[3]))];
-  return { id, rect, rects, gates: lanes.map(l => l.gate), exit: at(wc, wr), well, ledges: [...lanes.flatMap(l => l.rock), ...rocks], ridge, bogs, bridges, sides, base, keep, high, mud, zone, isle: ISLE, moat: MOAT, streams, wild, town: town ?? null };
+  return { id, rect, rects, gates: lanes.map(l => l.gate), exit: at(wc, wr), well, ledges: [...lanes.flatMap(l => l.rock), ...rocks], ridge, bogs, bridges, crossings, sides, base, keep, high, mud, zone, isle: ISLE, moat: MOAT, streams, wild, town: town ?? null };
 }
 /** Zieht eine weiche Linie durch die Punkte eines Bachs. */
 export function bend(l: [number, number][], n = 8): [number, number][] {
@@ -104,9 +106,9 @@ function camp(left: number, right: number): GameMap {
   const nib = (r: number, k: number) => Math.round(1.2 + Math.sin(r * 0.8 + k) * 1.1 + Math.sin(r * 0.37 + k * 2) * 0.7), yard: Rect[] = [], spur = (c: number, r: number) => { const near = (l: number[], d: number) => l.slice(1).some(q => Math.abs(c - (q - 2)) + d <= 1); return near(L, r - LONG) || near(R, LONG + YARD - 1 - r); };
   for (let r = LONG; r < LONG + YARD; r++) for (let c = Math.max(0, nib(r, 1)), from = c, end = wide - 1 - Math.max(0, nib(r, 4)); c <= end + 1; c++) if (c > end || spur(c, r)) { if (c > from) yard.push([from, r, c - 1, r]); from = c + 1; }
   // Quer durch die Täler jeder Seite fliesst ein Bach, ein dritter kommt von der Quelle
-  const across = (n: number, r: number): Line[] => (n ? [[[-22, r - 5], [-10, r + 1.5], [-3, r + 0.4], ...Array.from({ length: Math.ceil(wide / STEP) }, (_, i): Line => [[i * STEP + 3, r - 0.3], [i * STEP + 9, r + 0.3], [i * STEP + 13, r + (i % 2 ? 1.9 : -1.7)]]).flat().slice(0, -1), [wide + 3, r - 0.5], [wide + 6, r + 1]]] : []);
+  const across = (l: number[], r: number): Line[] => (l.length ? [[[-22, r - 5], [-10, r + 1.5], [-3, r + 0.4], ...l.map((c, i): Line => [[c + 3, r - 0.3], [c + 9, r + 0.3], [c + 13, r + (i % 2 ? 1.9 : -1.7)]]).flat().slice(0, -1), [wide + 3, r - 0.5], [wide + 6, r + 1]]] : []);
   return make(left + right, [...L.map((c, i) => valley(SEITENTAL, c, -1, i % 2 > 0)), ...R.map((c, i) => valley(SEITENTAL, c, 1, i % 2 < 1))], yard, [wc, wr], { wild: true, ridge, rocks: [-1, 1].flatMap(a => [-1, 1].flatMap(b => crag(wc + a * 8, wr + b * 6))), bogs: sides.map(b => box(wc, wr + b * 7, 3, 1)),
-    streams: [...across(left, 10.5), ...across(right, H - 11.5), [[wc + 4.2, wr + 0.6], [wc + 6, wr + 1.2], [(wc + wide) / 2 + 2, wr - 0.8], [wide - 2, wr + 0.7], [wide + 2, wr], [wide + 6, wr + 0.8]]] });
+    streams: [...across(L, 10.5), ...across(R, H - 11.5), [[wc + 4.2, wr + 0.6], [wc + 6, wr + 1.2], [(wc + wide) / 2 + 2, wr - 0.8], [wide - 2, wr + 0.7], [wide + 2, wr], [wide + 6, wr + 0.8]]] });
 }
 /**
  * Winterthur, schematisch und nach Norden ausgerichtet: Links liegen Veltheim, Wülflingen und Töss, rechts Oberwinterthur, Seen und Mattenbach, in der Mitte die Altstadt.
@@ -124,7 +126,7 @@ function winterthur(id: number): GameMap {
 /** Karte für eine Person: ein Tal, das sich um Bach und Felsen windet. */
 function meadow(): GameMap {
   const o = MIDDLE, y = 28, spans = [[1, 15], [0, 16], [0, 16], [0, 15], [1, 16], [1, 16], [0, 16], [0, 16], [0, 16], [1, 15], [1, 16], [2, 15], [3, 14], [4, 13], [5, 12]], put = (l: Rect[]) => l.map(([a, b, c, d]): Rect => [a + o, b, c + o, d]);
-  return make(1, [valley(TAL, o, -1)], spans.map(([a, b], i): Rect => [a + o, y + i, b + o, y + i]), [o + 8, y + 9], { wild: true, rocks: put([...crag(2, y + 4), ...crag(14, y + 5)]), bogs: put([box(8, y + 2, 2, 1), box(10, 19, 2, 1)]),
+  return make(1, [valley(TAL, o, -1)], spans.map(([a, b], i): Rect => [a + o, y + i, b + o, y + i]), [o + 8, y + 9], { wild: true, rocks: put([...crag(2, y + 4), ...crag(14, y + 5)]), bogs: put([box(8, y + 2, 2, 1)]),
     streams: [[[o - 14, 18], [o - 8, 14], [o - 3, 14.2], [o + 1, 11.4], [o + 4.5, 11.1], [o + 8, 11.7], [o + 11, 11.5], [o + 14.5, 11.3], [o + 18, 12.6], [o + 21, 11.5]], [[o + 12, y + 10.6], [o + 14, y + 11.4], [o + 17, y + 10.8], [o + 21, y + 11.6]]] });
 }
 /** Tore, die später aufgehen, wenn `own` die Tore der Mitspielenden sind. Zuerst jene auf einer Seite, die schon jemand hütet: Sie führen über dieselbe Brücke. */

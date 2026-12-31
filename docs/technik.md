@@ -33,7 +33,7 @@ Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67
 | `mud` | Sumpf: Wer zu Fuss geht, kommt langsamer voran, siehe `MUD`. Bebaubar. |
 | `gates` | ein Tor je Bahn, mit der Seite, von der die Gegner kommen, und der Schlucht dahinter |
 
-`streams` sind Bäche. Auf offenem Land werden sie zur Furt: begehbar, langsam, nicht bebaubar. Überall sonst sind sie tiefes Wasser.
+`streams` sind Bäche. Auf der Lichtung geht niemand hindurch, über jeden Bach im Weg führt eine Brücke (`bridge` im Tal, `crossings` auf der Karte): begehbar, nicht bebaubar, ohne Bremse. Gebremst wird im Sumpf am Ufer dahinter (`bog` im Tal). In Winterthur sind Bäche auf offenem Land eine Furt: begehbar, langsam, nicht bebaubar.
 
 Die Lichtung ist `wild`: Den Umriss eines Tals beschreiben `TAL` (allein) und `SEITENTAL` (zu mehreren) in `maps.ts` Zeile für Zeile, vom Tor zur Quelle. `4-12` ist offen, `^5-7` ein Felsen zum Besetzen. In den Zeilen von `fields` dürfen keine Hindernisse stehen, dort baut man Schlangenlinien. Wo eine Mauerreihe ihre Lücke haben kann, sagt `ends`, das benutzen auch Trainer und Bots. Rechne nie mit den Ecken von `rect`, dort kann Fels sein.
 

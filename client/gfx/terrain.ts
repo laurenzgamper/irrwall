@@ -28,7 +28,9 @@ function spread(on: Uint8Array, w: number, h: number): Float32Array {
 /** `ox` und `oz` sind die Lage von Zeile 0 und Spalte 0 im Bild. */
 export function terrain(m: GameMap, ox: number, oz: number): Terrain {
   const [c0, r0, c1, r1] = m.rect, x0 = r0 - EDGE, z0 = c0 - EDGE, w = (r1 - r0 + 1 + EDGE * 2) * K, h = (c1 - c0 + 1 + EDGE * 2) * K;
-  const is = (c: number, r: number) => (c < 0 || r < 0 || c >= W || r >= H ? 0 : m.high[c + r * W] ? 2 : m.base[c + r * W] ? 0 : 1), open = new Uint8Array(w * h), rock = new Uint8Array(w * h);
+  // Unter einer Brücke liegt der Bach, nicht der Boden
+  const deck = new Set<number>(); for (const [a, b, c, d] of m.crossings) for (let r = b; r <= d; r++) for (let q = a; q <= c; q++) deck.add(q + r * W);
+  const is = (c: number, r: number) => (c < 0 || r < 0 || c >= W || r >= H ? 0 : m.high[c + r * W] ? 2 : m.base[c + r * W] || deck.has(c + r * W) ? 0 : 1), open = new Uint8Array(w * h), rock = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = x0 + (i + 0.5) / K - 0.5, z = z0 + (j + 0.5) / K - 0.5, r = Math.round(x), c = Math.round(z), v = is(c, r); if (v) { open[i + j * w] = 1; if (v === 2) rock[i + j * w] = 1; continue; }
     // Treppen im Umriss füllen: In einer Ecke zwischen zwei offenen Feldern gehört das innere Dreieck noch dazu

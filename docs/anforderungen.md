@@ -18,7 +18,7 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S10 | Geht jemand, schliesst sich sein Tor ab der nächsten Welle, und seine Bahn steht allen offen. Wer später dazukommt, hilft überall. | Tests «eigene Bahn», «Überlauf» |
 | S11 | Die Karte fühlt sich gross an: Eine Bahn füllt den Bildschirm, die ganze Karte sieht man erst mit C. | Augenschein |
 | S13 | Wer auf einer Anhöhe steht, trifft 25 % härter und ein Feld weiter. Jedes Tal hat mehrere davon, die man auf den ersten Blick erkennt. Das Spiel zeigt den Vorteil schon beim Zielen. | Test «Felsvorsprung», Augenschein |
-| S15 | Das gemeinsame Feld hat Gelände: Felsen zum Besetzen, Sümpfe und Furten, die alle zu Fuss bremsen. | Test «Sumpf» |
+| S15 | Das gemeinsame Feld hat Gelände: Felsen zum Besetzen und Sümpfe, in Winterthur auch Furten, die alle zu Fuss bremsen. Auf der Lichtung führt über jeden Bach eine Brücke. | Tests «Sumpf», «über jeden Bach» |
 | S22 | Die Lichtung wirkt wie eine gewachsene Landschaft. Bach, Felsen und Wald formen Weg und Engstellen, trotzdem geht eine enge Schlangenlinie in jedem Tal. | Test «Enge Schlangenlinie», Augenschein |
 | S23 | Ein gemischtes, ausgebautes Heer schlägt viele gleiche Türme. Das entsteht über Rüstung, Preise und Wirkung, nie über ein Verbot. | Suche nach dem besten Kaufplan, siehe `voelker.md` |
 | S24 | Gegner reagieren je nach Angriff mit einer eigenen Bewegung. | Augenschein in `npm run creeps` |
@@ -33,16 +33,16 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 
 Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen auf der Lichtung zwischen 15 und 70 % ihrer Partien. Winterthur ist schwieriger, dort schaffen es Bots höchstens in einem Drittel der Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, in Winterthur je nach Bot und Personenzahl zwischen 8 und 92 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
 
-Zuletzt gemessen am 31.12.2026, mit Anhöhen und ohne Höchstzahl. Lichtung: 24 Partien allein, 12 zu zweit, 5 bis 8 zu viert, 3 zu acht. Winterthur: 12, 8 und 4 Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
+Zuletzt gemessen am 31.12.2026, ohne Höchstzahl. Lichtung mit Brücken: 90 bis 140 Partien allein, 30 bis 50 zu zweit, 24 zu viert; kein Labyrinth zu viert und alle Werte zu acht stammen von vorher (3 bis 8 Partien). Winterthur: 12, 8 und 4 Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
 
 | Karte | 1 Person | 2 | 4 | 8 |
 | --- | --- | --- | --- | --- |
-| Lichtung | 46, 21, 8 % | 33, 8, 50 % | 60, 0, 13 % | 100, 0, 0 % |
+| Lichtung | 48, 16, 11 % | 58, 5, 23 % | 75, 0, 13 % | 100, 0, 0 % |
 | Winterthur | 8, –, 8 % | 0, –, 13 % | 0, –, 0 % | nicht gemessen |
 
 Wer den Tipps folgt, gewinnt auf der Lichtung allein mit jedem Volk (17 bis 20 Leben übrig) und zu viert. In Winterthur reichte das zu zweit und zu viert in allen drei Partien, allein in einer von zwei. Schwer ist die Stadt also vor allem für Bots, die Harpyien aus fremden Toren übersehen.
 
-Offen: Das halbe Labyrinth verliert zu mehreren fast immer. Allein gewinnt der Glutklan 54 %, der Schattenhof 33 %, das ist ein Punkt mehr als die erlaubten 20.
+Offen: Das halbe Labyrinth verliert zu mehreren fast immer. Zu viert gewinnen geübte Bots mit 75 % etwas zu oft. Allein gewinnt der Glutklan 74 %, der Dornhain 53 %, das Firnvolk 50 % und der Schattenhof 32 %, erlaubt sind 20 Punkte Abstand.
 
 Zwölf Partien streuen stark, ein Unterschied unter 25 Punkten sagt wenig. Die Bots sprechen sich nicht ab. In Winterthur drängen sich alle um die Altstadt und lassen die äusseren Bahnen offen, darum schneiden sie dort schlechter ab.
 
