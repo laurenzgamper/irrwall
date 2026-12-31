@@ -30,7 +30,7 @@ interface CreepObj { id: number; view: CreepView; m: CreepModel; barW: number; x
 /** Eine Figur auf dem Feld. `shot` und `cast` sind die Zeiten des letzten Angriffs und der letzten Spezialattacke. */
 interface FolkObj { m: FolkModel; key: string; kind: FolkKind; lv: number; cell: number; born: number; aim: number; /** Ab wann sie sich wieder in die Ruhelage dreht. */ home: number; shot: number; n: number; cast: number; ring?: THREE.Mesh; energy: number; ph: number; grown: number; halo?: THREE.Mesh; next: number; look: number; lean: number; lookNow: number; leanNow: number; buffed: boolean; tall: number; wide: number }
 interface Bones { m: MinionModel; x: number; z: number; step: number; yaw: number; born: number }
-const SIZE: Record<string, number> = { kobold: 0.8, imp: 0.74, wolf: 0.86, troll: 0.86, harpy: 0.86, ogre: 1.0, king: 1.12 };
+export const SIZE: Record<string, number> = { kobold: 0.8, imp: 0.74, wolf: 0.86, troll: 0.86, harpy: 0.86, ogre: 1.0, king: 1.12 };
 const V = THREE.Vector3;
 /** Kamera: weiter Winkel und flacher Blick, damit das Land in die Tiefe geht. */
 const FOV = 38, HALF = Math.tan((FOV * Math.PI) / 360), PITCH = 0.84;
@@ -38,9 +38,9 @@ const FOV = 38, HALF = Math.tan((FOV * Math.PI) / 360), PITCH = 0.84;
 const STRIKE = { k: 900, z: 0.6 }, WIND = { k: 95, z: 0.95 }, CAST = { k: 170, z: 0.72 }, REST = { k: 60, z: 0.7 };
 
 /** Fester Zufall von 0 bis 1 für ein Feld oder einen Gegner, damit im Koop alle dasselbe sehen. */
-const luck = (id: number, salt: number) => { const v = Math.sin(id * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
+export const luck = (id: number, salt: number) => { const v = Math.sin(id * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** Jede Figur ist etwas heller, dunkler, wärmer oder kühler. */
-const tinge = (id: number, lv = 2) => { const k = (0.9 + luck(id, 9) * 0.16) * [0.86, 1, 1.14][lv - 1], w = (luck(id, 10) - 0.5) * 0.12; return new THREE.Color(k * (1 + w), k, k * (1 - w)); };
+export const tinge = (id: number, lv = 2) => { const k = (0.9 + luck(id, 9) * 0.16) * [0.86, 1, 1.14][lv - 1], w = (luck(id, 10) - 0.5) * 0.12; return new THREE.Color(k * (1 + w), k, k * (1 - w)); };
 /** Ab dieser Höhe in Bildpunkten lohnt sich die nächstfeinere Stufe. */
 const FINE_AT = [46, 130, 300];
 /** Bäume, Felsen und Bauwerke entstehen einmal je Karte und behalten ihre Feinheit. */

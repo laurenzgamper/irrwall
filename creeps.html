@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creeps in 3D</title>
+<meta name="claude:search" content="Schauraum für die Gegner aus dem Spiel Irrwall, gegliedert nach den 15 Wellen. Zeigt Kobold, Wichtel, Wolf, Troll, Harpyie, Oger und Moorkönig als drehbare 3D-Modelle, laufend, getroffen und sterbend, einzeln oder als ganze Welle. Dunkelblaue Bühne, Modellbetrachter, Monster-Viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;800&family=Cinzel:wght@900&display=swap">
+</head><body>
+<main id="stage"></main>
+<header><h1 id="name"></h1><p id="info"></p></header>
+<nav id="wave" aria-label="Welle"></nav>
+<section id="bar">
+  <div id="kind" role="group" aria-label="Gegner"></div>
+  <div id="act" role="group" aria-label="Bewegung"></div>
+  <div id="view" role="group" aria-label="Ansicht"></div>
+</section>
+<p id="wait">Modelle werden gebaut …</p>
+<script type="module" src="/client/schau-creeps.ts"></script>
+</body></html>
