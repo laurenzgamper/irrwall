@@ -32,7 +32,7 @@ const HITS: [string, Blow][] = [['Wucht', 'stoss'], ['Feuer', 'feuer'], ['Dornen
 interface Actor { id: number; kind: CreepKind; tier: Tier | 0; m: CreepModel; scale: number; x: number; z: number; at: number; step: number; go: number; feel: Feel; hot: number; next: number; blow: boolean; state: 'da' | 'fällt' | 'weg'; lane?: THREE.Texture }
 const MANY: Record<CreepKind, string> = { kobold: 'Kobolde', imp: 'Wichtel', wolf: 'Wölfe', troll: 'Trolle', harpy: 'Harpyien', ogre: 'Oger', king: 'Moorkönige' };
 /** So viel Breite bekommt jede Art, wenn mehrere nebeneinander stehen. */
-const WIDE: Record<CreepKind, number> = { kobold: 1.25, imp: 1.05, wolf: 1.3, troll: 1.6, harpy: 2.6, ogre: 2.1, king: 2.4 };
+const WIDE: Record<CreepKind, number> = { kobold: 1.25, imp: 1.05, wolf: 1.3, troll: 1.6, harpy: 2.6, ogre: 2.4, king: 2.4 };
 const WAY = 11;                              // halbe Länge des Wegs, den die ganze Welle läuft
 /** Für viele Arten gibt es Entwürfe neben dem Modell im Spiel. `wer` sagt, welche davon zu sehen sind. */
 let wer: 'beide' | 'heute' | 'neu' = 'beide', eine: Tier | 0 = 0, bunt = true, wave = 0, only: CreepKind | null = null, all = false, act: Act = 'laufen', spin = false, riss = false, spiel = false, nah = false;
@@ -85,7 +85,7 @@ function build() {
     m.root.scale.setScalar(scale); m.root.position.set(x, 0, z); scene.add(m.root); crowd.add(m.root, tier && at >= 0 && bunt ? shade(id) : tinge(id)); if (tier && at >= 0 && bunt) vary(m, id); if (q) crowd.refine(m.root, (m.root.userData.fine as Fine).make(q)); high = Math.max(high, m.h * scale + (CREEPS[kind].fly ? 0.95 : 0)); actors.push(a); return a;
   };
   if (all && wave) {
-    let id = 1; round0 = 0; for (const g of WAVES[wave - 1].groups) for (let i = 0; i < g.n; i++) { const at = (g.delay ?? 0) + i * g.gap; if (only && g.kind !== only) continue; put(g.kind, id, -WAY, (CREEPS[g.kind].fly ? [-2, 2, 0][id % 3] : 0) + (bunt && wer !== 'heute' && NEU[g.kind] && g.n > 3 ? aside(id) : 0), at, g.n > 30 ? 0 : 1, wer === 'heute' ? 0 : bunt ? (mixed(id, tierOf(g.kind, wave)) as Tier | 0) : tierOf(g.kind, wave)); id++; round0 = Math.max(round0, at + (2 * WAY) / CREEPS[g.kind].speed); }
+    let id = 1; round0 = 0; for (const g of WAVES[wave - 1].groups) for (let i = 0; i < g.n; i++) { const at = (g.delay ?? 0) + i * g.gap; if (only && g.kind !== only) continue; put(g.kind, id, -WAY, (CREEPS[g.kind].fly ? [-2, 2, 0][id % 3] : 0) + (bunt && wer !== 'heute' && NEU[g.kind] && g.n > 3 ? aside(id) : 0), at, g.n > 30 ? 0 : 1, wer === 'heute' ? 0 : bunt && g.n > 3 ? (mixed(id, tierOf(g.kind, wave)) as Tier | 0) : tierOf(g.kind, wave)); id++; round0 = Math.max(round0, at + (2 * WAY) / CREEPS[g.kind].speed); }
     clock = Math.min(9, Math.min(...actors.map(a => a.at)) + WAY * 1.25 / Math.max(...actors.map(a => CREEPS[a.kind].speed))); broad = 2; lane(null, 0, 0, 2 * WAY + 1, 1.7);
   } else {
     const list = cast(), cut = list.length > 4 && el.clientWidth <= 760 ? 4 : list.length, sum = (l: Cast[]) => l.reduce((n, [k]) => n + WIDE[k], 0), rows = [list.slice(0, cut), list.slice(cut)]; broad = Math.max(...rows.map(sum));
@@ -106,7 +106,7 @@ function dress() {
 function frame() {
   const w = el.clientWidth, h = el.clientHeight, small = w <= 760, half = Math.tan((cam.fov * Math.PI) / 360), look = (az: number, pitch: number, d: number) => { cam.position.set(Math.cos(az) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.sin(az) * Math.cos(pitch) * d).add(orbit.target); orbit.update(); };
   if (nah && actors.length > 1) { const p = new V(), q = new V(); for (const a of actors) { pose(a, 0); a.m.root.updateWorldMatrix(true, true); p.add(a.m.J.head.getWorldPosition(q)); } orbit.target.copy(p.divideScalar(actors.length)).setY(p.y + 0.05); look(-0.2, 0.1, ((broad + 0.1) / (2 * half * (w / h) * (small ? 0.94 : (w - 270) / w))) + 0.3); return; }
-  if (nah && actors.length === 1) { const a = actors[0]; pose(a, 0); a.m.root.updateWorldMatrix(true, true); a.m.J.head.getWorldPosition(orbit.target); orbit.target.y += 0.1 * a.scale; orbit.target.x += 0.12 * a.scale; look(-0.45, 0.1, (a.kind === 'king' ? 3 : a.kind === 'ogre' ? 2.6 : a.kind === 'troll' ? 2 : 1.6) * Math.max(1, 0.95 / cam.aspect)); return; }
+  if (nah && actors.length === 1) { const a = actors[0]; pose(a, 0); a.m.root.updateWorldMatrix(true, true); a.m.J.head.getWorldPosition(orbit.target); orbit.target.y += (a.kind === 'troll' ? -0.2 : 0.1) * a.scale; orbit.target.x += 0.12 * a.scale; look(-0.45, 0.1, (a.kind === 'king' ? 3 : a.kind === 'ogre' ? 2.6 : a.kind === 'troll' ? 2 : 1.6) * Math.max(1, 0.95 / cam.aspect)); return; }
   if (all && wave) { orbit.target.set(spiel ? 0 : 1, 0.4, 0); look(spiel ? -1.2 : -0.85, spiel ? 0.84 : 0.36, spiel ? 22 : small ? 15 : 11.5); return; }
   const rows = new Set(actors.map(a => a.x)).size > 1, free = small ? 0.94 : (w - 270) / w, d = spiel ? 22 : Math.max((high + 0.3) / (small ? 0.46 : 0.6) / (2 * half), (broad + 0.2) / (2 * half * (w / h) * free)) + 0.7;
   orbit.target.set(rows ? -1.2 : 0, spiel ? 0.5 : high * (small ? 0.36 : 0.45), 0); look(actors.length > 1 ? -0.14 : -0.6, spiel ? 0.84 : rows ? 0.5 : 0.2, d);
