@@ -2,7 +2,7 @@
 // Er kennt keine Namen und keine festen Baupläne. Alles rechnet er aus `config.ts`, der Karte und dem, was schon steht.
 // Ändern sich Preise, Werte, Wellen oder Völker, ändert sich sein Rat von selbst. Die Sätze dazu stehen in `client/coach.ts`.
 import { Sim, flow, pathCells, bridgeShut, buffsAt, unitDamage, unitRange, helpRange, hops, wide, beyond, ultDamage, upgradeCost, colOf, rowOf } from './sim.ts';
-import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, MELT, HARVEST, GROWTH, HOP, FREEZE, CURSE, BURN_TIME, ULT_TIME, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
+import { EARLY_GOLD, UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, MELT, HARVEST, GROWTH, HOP, FREEZE, CURSE, BURN_TIME, ULT_TIME, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
 import { ends, mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
 import type { Command } from './sim.ts';
@@ -161,7 +161,7 @@ export function advise(s: Sim, slot: number, last: Advice | null = null, hush = 
       offer({ act: 'row', kind: at.u.kind, cells: [at.u.cell], level: at.u.level, cost: cells.length * UNITS.wall.cost, row: order }, v.sum, () => ({ ...reason(v.best, at.u.kind, at.u.cell, at.r), reach: at.n, longer: top, neighbours: n }));
     }
   }
-  if (best && (best as Advice).cost > me.gold && s.phase === 'build' && !me.ready && me.gold < 10) return { act: 'ready', kind: (best as Advice).kind, cells: [], level: 0, cost: 0, why: { ...(best as Advice).why, bonus: Math.floor(Math.max(0, s.timer) / 4) } };
+  if (best && (best as Advice).cost > me.gold && s.phase === 'build' && !me.ready && me.gold < 10) return { act: 'ready', kind: (best as Advice).kind, cells: [], level: 0, cost: 0, why: { ...(best as Advice).why, bonus: Math.floor(Math.max(0, s.timer) / EARLY_GOLD) } };
   return best;
 }
 

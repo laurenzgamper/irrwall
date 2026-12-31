@@ -197,3 +197,10 @@ test('Vorschau: Leben und Gold stimmen mit den Gegnern überein, die kommen', ()
 test('Texte der Völker sind kurz und in Schweizer Schreibweise', () => {
   for (const u of Object.values(UNITS)) for (const t of [u.info, ...u.ups, u.ult.info]) { assert.ok(t.length <= 140, `Zu lang (${t.length}): ${t}`); assert.doesNotMatch(t, /ß|[–—]/); }
 });
+test('Früher starten bringt Gold für die ganze gesparte Zeit, allein und zu mehreren', () => {
+  for (const n of [1, 2, 4]) {
+    const s = start(n), gold = s.players[0].gold, left = s.timer; for (let i = 0; i < n - 1; i++) s.command(i, { k: 'ready' }); s.step(); s.command(n - 1, { k: 'ready' }); s.step();
+    assert.equal(s.phase, 'wave'); for (const p of s.players) assert.equal(p.gold - gold, Math.floor((left - 0.1) / 4), `${n} Personen`);
+  }
+  const s = start(1), gold = s.players[0].gold; while (s.phase === 'build') s.step(); assert.equal(s.players[0].gold, gold);
+});

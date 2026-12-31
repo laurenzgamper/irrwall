@@ -1,7 +1,7 @@
 // Die Spielregeln. Keine Grafik, kein Netzwerk, kein Zufall: dieselbe Datei läuft
 // auf dem Cloudflare-Server, im Browser (Einzelspiel) und in den Balance-Bots.
 import {
-  W, H, TICK, SPEEDS, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, FIRST_BREAK, BREAK, HURRY,
+  W, H, TICK, SPEEDS, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, FIRST_BREAK, BREAK, HURRY, EARLY_GOLD,
   UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, EARLY, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
   MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_RING, KING_CAP, KING_RING, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME,
   BLAST, MELT, HOT, HEAT, COALS, TRAIL, GROWTH, HARVEST, GIANT, HOP, BURST, FREEZE, QUAKE, RIDGE, CURSE, RISE,
@@ -175,6 +175,7 @@ export class Sim {
   private pot = 0;                // Bruchteile des Kopfgelds, bis ein ganzes Goldstück daraus wird
   private ways: { v: number; r: number[][] } = { v: -1, r: [] };
   private waveTime = 0;
+  private cut = 0;                // so viele Sekunden dieser Baupause fielen weg, weil die Mehrheit bereit war
   private nextId = 1;
   private breakNo = 0;
 
@@ -356,7 +357,7 @@ export class Sim {
   /** Was ein Gegner aus einer Gruppe von `n` aushält und jeder Person bringt. Zu mehreren kommen weniger, dafür zähere, siehe `startWave`. */
   foe(kind: CreepKind, n: number) { const worth = this.load > 1 ? n / LANE_SWARM(n) : 1; return { hp: this.creepHp(kind) * worth, gold: (CREEPS[kind].gold * worth) / this.load }; }
   private startWave() {
-    this.phase = 'wave'; this.waveTime = 0; this.queue = [];
+    this.phase = 'wave'; this.waveTime = 0; this.queue = []; this.cut = 0;
     this.open = this.doors(); this.reflow(); const load = this.load, extra = this.map.town ? this.open.filter(i => this.isOn(i)) : [], turn = extra.length && extra.length < this.open.length ? [...this.open, ...extra] : this.open, gates = turn.length;      // die eigenen Tore sind doppelt so oft dran wie die später geöffneten
     for (const g of WAVES[this.wave - 1].groups) {
       const n = load > 1 ? LANE_SWARM(g.n) : g.n, all = n * load, laps = Math.ceil(all / gates);                  // weniger Köpfe, dafür zäher und wertvoller
@@ -384,8 +385,9 @@ export class Sim {
     if (this.phase === 'build') {
       this.timer -= TICK;
       const on = this.players.filter(p => p.online);
-      const ready = on.filter(p => p.ready).length, all = on.length > 0 && ready === on.length; if (ready * 2 > on.length) this.timer = Math.min(this.timer, HURRY);
-      if (all) { const bonus = Math.floor(Math.max(0, this.timer) / 4); for (const p of on) p.gold += bonus; }
+      const ready = on.filter(p => p.ready).length, all = on.length > 0 && ready === on.length; if (ready * 2 > on.length && this.timer > HURRY) { this.cut += this.timer - HURRY; this.timer = HURRY; }
+      if (all) { const bonus = Math.floor((Math.max(0, this.timer) + this.cut) / EARLY_GOLD);      // auch die Zeit zählt, um die HURRY die Pause schon gekürzt hat
+        for (const p of on) p.gold += bonus; }
       if (all || this.timer <= 0) this.startWave();
       return;
     }

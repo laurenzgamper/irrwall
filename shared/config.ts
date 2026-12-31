@@ -12,6 +12,7 @@ export const GIFT = 20;
 export const FIRST_BREAK = 35;    // Sekunden Bauzeit vor Welle 1
 export const BREAK = 14;          // Sekunden Bauzeit zwischen den Wellen
 export const HURRY = 5;           // so viele Sekunden bleiben noch, wenn die Mehrheit bereit ist
+export const EARLY_GOLD = 4;      // für je so viele gesparte Sekunden gibt es 1 Gold, wenn alle bereit sind
 
 
 // ---------- Völker, ihre sechs Ränge und ihr Haus ----------
