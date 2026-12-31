@@ -50,7 +50,7 @@ export const hide = () => tex(128, 128, (c, r) => { c.fillStyle = '#c9c9c9'; c.f
 export const metal = () => tex(128, 128, (c, r) => { const g = c.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#a8a8a8'); g.addColorStop(0.55, '#f4f4f4'); g.addColorStop(1, '#6e6e6e'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); strokes(c, r, 128, 128, 90, 18, 2, () => (r() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(40,20,40,.4)'), () => r() * 6); });
 export const crystal = () => tex(128, 128, (c, r) => { const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#fff'); g.addColorStop(1, '#8a8a8a'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 26; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(60,60,60,.28)'; const x = r() * 128; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 10 + r() * 24, 0); c.lineTo(x + (r() - 0.5) * 60, 128); c.fill(); } });
 export const glow = () => tex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }, 1, false);
-export interface Plot { field: number[][]; pass: number[][]; bog: number[][]; ledge: number[][]; isle: [x: number, y: number, r0: number, r1: number]; roads: number[][][] }
+export interface Plot { field: number[][]; pass: number[][]; bog: number[][]; ledge: number[][]; hill: number[][]; isle: [x: number, y: number, r0: number, r1: number]; roads: number[][][] }
 /** Der Boden einer Karte: Wiesen mit Klee, Moos und Blumen, Schotter in der Schlucht, Steinplatten auf der Insel. Der Rand läuft weich aus. */
 export function turf(w: number, h: number, K: number, base: HTMLCanvasElement, plot: Plot) {
   return tex(w, h, (c, r) => {
@@ -75,6 +75,9 @@ export function turf(w: number, h: number, K: number, base: HTMLCanvasElement, p
       // Risse
       c.strokeStyle = 'rgba(60,46,48,.45)'; for (let i = 0; i < m * 0.35; i++) { let x = x0 + r() * w0, y = y0 + r() * h0, a = r() * 6.3; c.lineWidth = K * (0.02 + r() * 0.025); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * K * 0.18; y += Math.sin(a) * K * 0.18; c.lineTo(x, y); } c.stroke(); }
     }
+    // Anhöhen: sonnige Kuppen mit trockenem Gras und flachen Steinen, heller als die Wiese unten
+    if (plot.hill.length) { c.save(); c.filter = `blur(${K * 0.1}px)`; c.fillStyle = 'rgba(246,222,140,.5)'; rags(c, plot.hill, 0, K * 0.3); c.restore(); }
+    for (const [x0, y0, x1, y1] of plot.hill) { const m = ((x1 - x0) * (y1 - y0)) / (K * K), X = () => x0 + r() * (x1 - x0), Y = () => y0 + r() * (y1 - y0); for (let i = 0; i < m * 2; i++) blob(X(), Y(), K * (0.6 + r() * 0.5), any(['#ffe98a', '#e9d860', '#f4e6a0']), 0.34); for (let i = 0; i < m * 1.2; i++) { const z = K * (0.05 + r() * 0.1); c.fillStyle = any(['#d8c8a8', '#b8a48a', '#efe2c4']); c.beginPath(); c.ellipse(X(), Y(), z, z * 0.65, r() * 3, 0, 7); c.fill(); } }
     // Stadt: Schrebergärten und Rasenplätze, dazwischen Kieswege, darüber gepflasterte Strassen
     if (plot.roads.length) {
       // Zufällig geteilt: Kein Garten ist gleich gross wie der nächste, viele liegen einfach als Wiese da
