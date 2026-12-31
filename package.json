@@ -10,6 +10,7 @@
     "check": "tsc --noEmit && tsc -p worker --noEmit",
     "test": "node --no-warnings --test test/*.test.ts",
     "balance": "node --no-warnings tools/balance.ts",
+    "creeps": "vite build -c vite.creeps.config.ts",
     "stimmen": "python3 tools/stimmen.py"
   },
   "dependencies": {

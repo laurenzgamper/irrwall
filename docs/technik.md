@@ -100,6 +100,10 @@ Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich 
 
 Fehlt einer der Schritte 1, 2, 4 oder 5, meldet das `npm run check`.
 
+## Schauraum für die Gegner
+
+`npm run creeps` baut nach `dist/creeps` eine eigene Seite mit allen 15 Wellen: jede Art einzeln, mit Laufen, Treffer und Tod, oder die ganze Welle im echten Abstand. Modelle, Gang und Tod kommen aus `client/gfx/creeps.ts` und `client/scene.ts`, darum zeigt die Seite immer den Stand des Spiels. Sie wird als Artefakt veröffentlicht und geht nicht mit dem Spiel online.
+
 ## Vor jedem Merge
 
 - [ ] `npm run check` und `npm test` ohne Fehler
