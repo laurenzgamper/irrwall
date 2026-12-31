@@ -12,8 +12,8 @@ import type { CreepKind } from '../shared/config.ts';
 import { renderer } from './gfx/multidraw.ts';
 import { creep, walk, pace } from './gfx/creeps.ts';
 import type { CreepModel } from './gfx/creeps.ts';
-import { kobold, tierOf, TIERS, GROWN } from './gfx/kobold.ts';
-import type { Tier } from './gfx/kobold.ts';
+import { NEU, tierOf, tiers } from './gfx/entwurf.ts';
+import type { Tier } from './gfx/brut.ts';
 import type { Fine } from './gfx/models.ts';
 import { Crowd } from './gfx/crowd.ts';
 import { FX, Sparks } from './gfx/fx.ts';
@@ -29,8 +29,8 @@ const MANY: Record<CreepKind, string> = { kobold: 'Kobolde', imp: 'Wichtel', wol
 /** So viel Breite bekommt jede Art, wenn mehrere nebeneinander stehen. */
 const WIDE: Record<CreepKind, number> = { kobold: 1.25, imp: 1.05, wolf: 1.3, troll: 1.6, harpy: 1.9, ogre: 2.1, king: 2.4 };
 const WAY = 11;                              // halbe Länge des Wegs, den die ganze Welle läuft
-/** Vom Kobold gibt es einen Entwurf neben dem Modell im Spiel. `wer` sagt, welche davon zu sehen sind. */
-let wer: 'beide' | 'heute' | 'neu' = 'beide', eine: Tier | 0 = 0, wave = 0, only: CreepKind | null = 'kobold', all = false, act: Act = 'laufen', spin = false, riss = false, spiel = false, nah = false;
+/** Für viele Arten gibt es Entwürfe neben dem Modell im Spiel. `wer` sagt, welche davon zu sehen sind. */
+let wer: 'beide' | 'heute' | 'neu' = 'beide', eine: Tier | 0 = 0, wave = 0, only: CreepKind | null = null, all = false, act: Act = 'laufen', spin = false, riss = false, spiel = false, nah = false;
 const kinds = (): CreepKind[] => (wave ? CREEP_KINDS.filter(k => WAVES[wave - 1].groups.some(g => g.kind === k)) : CREEP_KINDS);
 const count = (w: number, k: CreepKind) => WAVES[w - 1].groups.reduce((n, g) => n + (g.kind === k ? g.n : 0), 0);
 /** Lebenspunkte allein auf Normal, gerechnet wie `creepHp` in sim.ts. */
@@ -60,23 +60,27 @@ const gone = (Board.prototype as unknown as { gone(c: unknown, s: unknown): void
 const host = { map: { exit: 0 }, rate: 1, interval: 50, lives: 0, world: { well: new V() }, creeps: new Map(), add, dust, fx, menu: true, blastT: 9, blastS: 0, blastP: new V(), fades: [] as Fade[], deaths: [] as number[], noise() {}, onLeak() {}, gonePart: (o: THREE.Object3D) => { const a = actors.find(q => q.m.root === o); if (a) { a.state = 'weg'; a.next = clock + 0.5; o.visible = false; } } };
 function die(a: Actor) {
   a.state = 'fällt'; a.blow = !a.blow; const p = a.m.root.position; host.blastT = a.blow ? 9 : 0; host.blastS = 1.1; host.blastP.set(p.x + 0.7, 0, p.z + 0.1);     // abwechselnd umkippen und wegfliegen
-  gone.call(host, { id: a.id, view: { kind: a.kind, burning: false }, m: a.m, x: 0, y: 0, scale: a.scale, top: a.m.h }, { lv: 0 });
+  gone.call(host, { id: a.id, view: { kind: a.kind, burning: false, x: 0, y: 0 }, m: a.m, x: 0, y: 0, scale: a.scale, top: a.m.h }, { lv: 0 });
 }
 
 // ---------- Aufstellen ----------
 type Cast = [CreepKind, Tier | 0];
-/** Wer einzeln auf der Bühne steht. Beim Kobold kommt der Entwurf rechts neben das heutige Modell. */
-const cast = (): Cast[] => (only ? [only] : kinds()).flatMap((k): Cast[] => (k !== 'kobold' ? [[k, 0]] : [...(wer !== 'neu' ? [[k, 0] as Cast] : []), ...(wer !== 'heute' ? (wave ? [tierOf(wave)] : only ? (eine ? [eine] : [1, 2, 3] as Tier[]) : [1] as Tier[]).map((t): Cast => [k, t]) : [])]));
+/** Wer einzeln auf der Bühne steht. Die Entwürfe kommen rechts neben das heutige Modell. Sind alle Arten da, steht jede nur einmal. */
+const cast = (): Cast[] => (only ? [only] : kinds()).flatMap((k): Cast[] => { const t = !tiers(k).length ? [] : wave ? [tierOf(k, wave) as Tier] : only ? (eine ? [eine] : tiers(k)) : [1 as Tier]; return wer === 'heute' || !t.length ? [[k, 0]] : wer === 'neu' || (!wave && !only) ? t.map((q): Cast => [k, q]) : [[k, 0], ...t.map((q): Cast => [k, q])]; });
+/** Name im Link, etwa #wichtel. */
+const slug = (k: CreepKind) => CREEPS[k].name.toLowerCase().replace('ö', 'oe');
+/** Wellen, in denen eine Fassung kommt. */
+const waves = (k: CreepKind, t: Tier) => WAVES.flatMap((_, i) => (count(i + 1, k) && tierOf(k, i + 1) === t ? [i + 1] : [])).join(', ');
 function build() {
   fx.clear(); host.fades = []; for (const a of actors) scene.remove(a.m.root); for (const o of lanes) { scene.remove(o); o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } lanes = [];
   for (const o of scene.children.filter(o => o instanceof THREE.BatchedMesh)) { scene.remove(o); (o as THREE.BatchedMesh).dispose(); }
   crowd = new Crowd(scene); actors = []; clock = 0; high = 0;
   const put = (kind: CreepKind, id: number, x: number, z: number, at: number, q: number, tier: Tier | 0) => {
-    const m = tier ? kobold(tier) : creep(kind), boss = kind === 'ogre' || kind === 'king', scale = SIZE[kind] * (tier ? GROWN[tier] : 1) * (boss ? 1 : at < 0 ? 1.01 : 0.9 + luck(id, 8) * 0.22), a: Actor = { id, kind, tier, m, scale, x, z, at, step: luck(id, 3) * 6, go: 0, hurt: 0, next: 1.2 + (id % 7) * 0.25, blow: false, state: 'da' };
+    const m = tier ? NEU[kind]!.model(tier) : creep(kind), boss = kind === 'ogre' || kind === 'king', scale = SIZE[kind] * (tier ? NEU[kind]!.grown[tier - 1] : 1) * (boss ? 1 : at < 0 ? 1.01 : 0.9 + luck(id, 8) * 0.22), a: Actor = { id, kind, tier, m, scale, x, z, at, step: luck(id, 3) * 6, go: 0, hurt: 0, next: 1.2 + (id % 7) * 0.25, blow: false, state: 'da' };
     m.root.scale.setScalar(scale); m.root.position.set(x, 0, z); scene.add(m.root); crowd.add(m.root, tinge(id)); if (q) crowd.refine(m.root, (m.root.userData.fine as Fine).make(q)); high = Math.max(high, m.h * scale + (CREEPS[kind].fly ? 0.95 : 0)); actors.push(a); return a;
   };
   if (all && wave) {
-    let id = 1; round0 = 0; for (const g of WAVES[wave - 1].groups) for (let i = 0; i < g.n; i++) { const at = (g.delay ?? 0) + i * g.gap; if (only && g.kind !== only) continue; put(g.kind, id, -WAY, CREEPS[g.kind].fly ? [-2, 2, 0][id % 3] : 0, at, g.n > 30 ? 0 : 1, g.kind === 'kobold' && wer !== 'heute' ? tierOf(wave) : 0); id++; round0 = Math.max(round0, at + (2 * WAY) / CREEPS[g.kind].speed); }
+    let id = 1; round0 = 0; for (const g of WAVES[wave - 1].groups) for (let i = 0; i < g.n; i++) { const at = (g.delay ?? 0) + i * g.gap; if (only && g.kind !== only) continue; put(g.kind, id, -WAY, CREEPS[g.kind].fly ? [-2, 2, 0][id % 3] : 0, at, g.n > 30 ? 0 : 1, wer !== 'heute' ? tierOf(g.kind, wave) : 0); id++; round0 = Math.max(round0, at + (2 * WAY) / CREEPS[g.kind].speed); }
     clock = Math.min(9, Math.min(...actors.map(a => a.at)) + WAY * 1.25 / Math.max(...actors.map(a => CREEPS[a.kind].speed))); broad = 2; lane(null, 0, 0, 2 * WAY + 1, 1.7);
   } else {
     const list = cast(), cut = list.length > 4 && el.clientWidth <= 760 ? 4 : list.length, sum = (l: Cast[]) => l.reduce((n, [k]) => n + WIDE[k], 0), rows = [list.slice(0, cut), list.slice(cut)]; broad = Math.max(...rows.map(sum));
@@ -129,12 +133,15 @@ function tick(now: number) {
 type Item = [text: string, on: boolean, f: () => void];
 function press(id: string, items: Item[]) { const b = $(id); b.replaceChildren(...items.map(([t, on, f]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.setAttribute('aria-pressed', String(on)); x.onclick = () => { const at = [...b.children].indexOf(x); f(); (b.children[at] as HTMLElement | undefined)?.focus(); }; return x; })); b.hidden = !items.length; }
 function ui() {
-  const set = (f: () => void, move = true) => () => { f(); show(move); }, k = kinds(), one = only ?? (k.length === 1 ? k[0] : null), group = all && !!wave, neu = k.includes('kobold') && (!only || only === 'kobold'), t = wave ? tierOf(wave) : 1;
+  const set = (f: () => void, move = true) => () => { f(); show(move); }, k = kinds(), one = only ?? (k.length === 1 ? k[0] : null), group = all && !!wave, shown = only ? [only] : k, draft = shown.filter(q => NEU[q]), e = one && NEU[one], wechsel = !!wave || !!only;
+  const neu = wer !== 'heute' && draft.length ? (wave ? ` Neu: ${draft.map(q => `${CREEPS[q].name} als ${NEU[q]!.names[tierOf(q, wave) as number - 1]}`).join(', ')}.${wer === 'beide' && !group ? ' Links steht jeweils der heutige.' : ''}` : '') : '';
   $('name').textContent = wave ? `Welle ${wave}: ${WAVES[wave - 1].title}` : one ? CREEPS[one].name : 'Alle Arten';
-  $('info').textContent = wave ? (only ? [only] : k).map(q => { const n = count(wave, q); return `${n} ${n === 1 ? CREEPS[q].name : MANY[q]} mit ${n === 1 ? '' : 'je '}${life(wave, q)} Leben`; }).join(', ') + '. Allein auf Normal.' + (neu && wer !== 'heute' ? ` Neuer Kobold: ${TIERS[t]}${wer === 'beide' && !group ? ', rechts vom heutigen' : ''}.` : '') : one === 'kobold' && wer !== 'heute' ? `${wer === 'beide' ? 'Links der heutige. ' : ''}${eine ? `${TIERS[eine]}: neue Fassung für ${['Welle 1', 'die Wellen 7 und 10', 'die Wellen 14 und 15'][eine - 1]}.` : `Neu in drei Fassungen: ${TIERS[1]} (Welle 1), ${TIERS[2]} (7 und 10), ${TIERS[3]} (14 und 15).`} Im Spiel läuft noch der heutige.` : one ? `Kommt in Welle ${WAVES.flatMap((_, i) => (count(i + 1, one) ? [i + 1] : [])).join(', ')}.` : 'Sieben Modelle teilen sich die 15 Wellen. Hier stehen sie im Grössenvergleich.';
-  press('wave', [['Kobold: heute und neu', !wave && only === 'kobold', () => (location.hash = 'kobold')], ['Alle Arten', !wave && only !== 'kobold', () => (location.hash = 'alle')], ...WAVES.map((w, i): Item => [`${i + 1}  ${w.title}`, wave === i + 1, () => (location.hash = `welle-${i + 1}`)])]);
-  press('kind', k.length > 1 && (wave || only !== 'kobold') ? [['Alle', !only, set(() => { only = null; nah = false; })], ...k.map((q): Item => [CREEPS[q].name, only === q, !wave && q === 'kobold' ? () => (location.hash = 'kobold') : set(() => (only = q))])] : []);
-  press('neu', neu ? [...(group ? [] : [['Beide', wer === 'beide', set(() => { wer = 'beide'; eine = 0; })] as Item]), ['Heute', wer === 'heute', set(() => (wer = 'heute'))], ...(!wave && only ? ([1, 2, 3] as Tier[]).map((q): Item => [TIERS[q], wer === 'neu' && eine === q, set(() => { wer = 'neu'; eine = q; })]) : [['Neu', wer === 'neu' || (group && wer === 'beide'), set(() => (wer = 'neu'))] as Item])] : []);
+  $('info').textContent = wave ? shown.map(q => { const n = count(wave, q); return `${n} ${n === 1 ? CREEPS[q].name : MANY[q]} mit ${n === 1 ? '' : 'je '}${life(wave, q)} Leben`; }).join(', ') + '. Allein auf Normal.' + neu
+    : one ? (e && wer !== 'heute' ? `${wer === 'beide' ? 'Links der heutige. ' : ''}${e.names.length > 1 && !eine ? 'Neue Fassungen: ' : 'Neu: '}${tiers(one).filter(t => !eine || t === eine).map(t => `${e.names[t - 1]} (Welle ${waves(one, t)})`).join(', ')}. Im Spiel läuft noch der heutige.` : `Kommt in Welle ${WAVES.flatMap((_, i) => (count(i + 1, one) ? [i + 1] : [])).join(', ')}.`)
+    : draft.length && wer !== 'heute' ? `Neu modelliert: ${draft.map(q => CREEPS[q].name).join(', ')}. Wähle unten eine Art, um sie neben der heutigen zu sehen.` : 'Die Modelle, die heute im Spiel laufen, im Grössenvergleich.';
+  press('wave', [['Alle Arten', !wave, () => (location.hash = 'alle')], ...WAVES.map((w, i): Item => [`${i + 1}  ${w.title}`, wave === i + 1, () => (location.hash = `welle-${i + 1}`)])]);
+  press('kind', k.length > 1 ? [['Alle', !only, wave ? set(() => { only = null; nah = false; }) : () => (location.hash = 'alle')], ...k.map((q): Item => [CREEPS[q].name, only === q, wave ? set(() => (only = q)) : () => (location.hash = slug(q))])] : []);
+  press('neu', !draft.length ? [] : [...(group || !wechsel ? [] : [['Beide', wer === 'beide', set(() => { wer = 'beide'; eine = 0; })] as Item]), ['Heute', wer === 'heute', set(() => (wer = 'heute'))], ...(!wave && only ? tiers(only).map((q): Item => [e!.names[q - 1], wer === 'neu' && eine === q, set(() => { wer = 'neu'; eine = q; })]) : [['Neu', wer === 'neu' || ((group || !wechsel) && wer === 'beide'), set(() => (wer = 'neu'))] as Item])]);
   press('act', group ? [] : ([['Laufen', 'laufen'], ['Stehen', 'stehen'], ['Treffer', 'treffer'], ['Tod', 'tod']] as [string, Act][]).map(([t, v]): Item => [t, act === v, () => { act = v; for (const a of actors) a.next = clock + 0.3; ui(); }]));
   press('view', [...(wave ? [['Ganze Welle', all, set(() => { all = !all; nah = false; })] as Item] : []), ...(one && !group ? [['Gesicht', nah, set(() => { nah = !nah; spiel = false; act = 'stehen'; })] as Item] : []), ['Drehen', spin, () => { spin = !spin; ui(); }], ['Schattenriss', riss, set(() => (riss = !riss), false)], ['Wie im Spiel', spiel, set(() => { spiel = !spiel; nah = false; })]]);
 }
@@ -143,9 +150,9 @@ let job = 0;
 function show(move = true) { ui(); $('wait').hidden = false; clearTimeout(job); job = window.setTimeout(() => { build(); if (move) frame(); $('wait').hidden = true; }, 30); }
 function route() {
   const h = location.hash.slice(1), n = Number(/^welle-(\d+)$/.exec(h)?.[1] ?? 0); wave = n <= WAVES.length ? n : 0;
-  eine = 0; if (wer === 'neu') wer = 'beide'; if (!wave) only = h === 'alle' ? null : 'kobold'; else only = null; if (!only && kinds().length > 1) nah = false;
-  show(); $('wave').children[wave ? wave + 1 : only ? 0 : 1]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  eine = 0; if (wer === 'neu') wer = 'beide'; only = wave ? null : CREEP_KINDS.find(k => slug(k) === h) ?? null; if (!only && kinds().length > 1) nah = false;
+  show(); $('wave').children[wave]?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 addEventListener('hashchange', route); addEventListener('resize', () => { size(); frame(); }); size(); route(); requestAnimationFrame(tick);
-/** Zum Messen: Dreiecke je Feinheit, zuerst der heutige Kobold, dann die drei neuen Fassungen. */
-Object.assign(window, { bau: () => [creep('kobold'), kobold(1), kobold(2), kobold(3)].map(m => [0, 1, 2, 3].map(q => { const t = performance.now(); let n = 0; for (const g of (m.root.userData.fine as Fine).make(q).values()) n += (g.index?.count ?? g.attributes.position.count) / 3; return [n, Math.round(performance.now() - t)]; })) });
+/** Zum Messen: Dreiecke je Feinheit, zuerst das heutige Modell, dann jede neue Fassung. */
+Object.assign(window, { bau: (k: CreepKind) => [creep(k), ...tiers(k).map(t => NEU[k]!.model(t))].map(m => [0, 1, 2, 3].map(q => { let n = 0; for (const g of (m.root.userData.fine as Fine).make(q).values()) n += (g.index?.count ?? g.attributes.position.count) / 3; return n; })) });

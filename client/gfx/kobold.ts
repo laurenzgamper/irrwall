@@ -2,27 +2,17 @@
 // Drei Fassungen: Späher (Welle 1), Schläger (Wellen 7 und 10), Hauptmann (Wellen 14 und 15).
 // Er hat dieselben Gelenke wie der bisherige Kobold in `creeps.ts`, darum läuft er mit demselben Gang. Im Spiel steht er noch nicht.
 import * as THREE from 'three';
-import { Build, G, make } from './creeps.ts';
-import type { CreepModel, Draw } from './creeps.ts';
+import { Build, G } from './creeps.ts';
+import type { Draw } from './creeps.ts';
 import { fine, more } from './models.ts';
 import type { Mat } from './models.ts';
 import { flesh, mirror, tube } from './flesh.ts';
 import type { Blob, Flesh, Shape3, Stain, V3 } from './flesh.ts';
 import { globe, lashes, lids } from './eyes.ts';
 import type { Eye } from './eyes.ts';
+import { O, seg, tone, blend, set, hose, HORN, CLAW, models } from './brut.ts';
+import type { Add, Entwurf, Tier } from './brut.ts';
 
-export type Tier = 1 | 2 | 3;
-export const TIERS: Record<Tier, string> = { 1: 'Späher', 2: 'Schläger', 3: 'Hauptmann' };
-/** Welche Fassung in welcher Welle kommt und wie gross sie neben der ersten ist. */
-export const tierOf = (wave: number): Tier => (wave < 7 ? 1 : wave < 14 ? 2 : 3), GROWN: Record<Tier, number> = { 1: 1, 2: 1.08, 3: 1.18 };
-
-type Add = ReturnType<Build['part']>;
-const O: V3 = [0, 0, 0], seg = (a: number, b: number): [number, number] => [Math.round(a * [0.3, 0.55, 1, 1.7][fine.q]), Math.round(b * [0.34, 0.6, 1, 1.6][fine.q])];
-const tone = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex(), blend = (a: number, b: number, k: number) => new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
-/** Netz mit eigenen Farben an seinen Platz setzen. `s` spiegelt es für die linke Seite. */
-const set = (add: Add, m: Mat, g: THREE.BufferGeometry, p: V3 = O, r: V3 = O, k: V3 | number = 1, lit = 1.12) => add(m, g, 0xffffff, p, r, k, 1, lit);
-const hose = (add: Add, m: Mat, pts: V3[], rad: number[], c: number[], n = 9, flat = 1, lit = 1.12) => set(add, m, tube(pts, rad, more(n, 0.6), c, [1], flat, Math.max(3, Math.round(pts.length * [1, 1.6, 2.6, 4][fine.q]))), O, O, 1, lit);
-const HORN = [0x3a2a22, 0x8a7458, 0xd8c8a0], CLAW = [0x2a1c18, 0x5a4438, 0xc0a884];
 
 interface Look { skin: number; dark: number; pale: number; vest: number; trim: number; eye: Partial<Eye>; quills: number; quill: number; tips: number[] }
 const LOOK: Record<Tier, Look> = {
@@ -126,6 +116,5 @@ function draw(t: Tier): Draw {
   const hr: V3 = [0.17, 0.35, 0.265], hl: V3 = [0.14, 0.33, -0.275]; arm(A, 1, o, t, hr, true); pick(A, t, hr); arm(L, -1, o, t, hl, false);
   return { b, h: [0.98, 1.04, 1.12][t - 1], hipY: 0.32, gait: G({ reach: 0.2, stand: 0.43, lift: 0.12, bob: 0.035, lean: 0.16, roll: 0.09, twist: 0.2 }) };
 }
-const cache = new Map<Tier, () => CreepModel>();
-/** Der neue Kobold in einer seiner drei Fassungen. */
-export function kobold(t: Tier): CreepModel { let f = cache.get(t); if (!f) cache.set(t, (f = make('kobold', () => draw(t)))); return f(); }
+/** Der neue Kobold in drei Fassungen. */
+export const KOBOLD: Entwurf = { names: ['Späher', 'Schläger', 'Hauptmann'], from: [1, 7, 14], grown: [1, 1.08, 1.18], model: models('kobold', draw) };
