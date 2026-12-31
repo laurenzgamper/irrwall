@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RACES, UNITS, CREEPS, HIGH, HOP } from '../shared/config.ts';
+import { RACES, UNITS, CREEPS, HIGH, HOP, MAX_LEVEL } from '../shared/config.ts';
 import { renderer } from './gfx/multidraw.ts';
 import { W, H, MAPS, VOID, mayBuild } from '../shared/maps.ts';
 import type { GameMap } from '../shared/maps.ts';
@@ -19,7 +19,7 @@ import { blowOf, feel, strike, wear } from './gfx/blows.ts';
 import type { Feel } from './gfx/blows.ts';
 import { folk, minion, drive } from './gfx/folk.ts';
 import type { FolkModel, MinionModel } from './gfx/folk.ts';
-import { FX, Sparks, C, any, rr, FIRE, MAGE, AQUA, GOLD, DUST, HUE, HOT, HOP as HOP_T } from './gfx/fx.ts';
+import { FX, Sparks, C, any, rr, FIRE, MAGE, AQUA, GOLD, DUST, HAZE, HUE, HOT, HOP as HOP_T } from './gfx/fx.ts';
 import { Crowd, Bars } from './gfx/crowd.ts';
 import { Playback } from './playback.ts';
 import { makeWorld, makeLights, center, extent, LEDGE, X, Z, uTime, uFog } from './gfx/world.ts';
@@ -390,7 +390,7 @@ export class Board {
     const p = c.m.root.position, def = CREEPS[c.view.kind], leaked = Math.hypot(c.view.y - rowOf(this.map.exit), (c.view.x - colOf(this.map.exit)) * 0.6) < 1.6 + (def.speed * (this.rate - 1) * this.interval) / 1000 && s.lv < this.lives, w0 = this.world.well; this.creeps.delete(c.id);
     if (leaked) { for (let i = 0; i < 40; i++) this.add.add(w0.x, 1, w0.z, rr(-2, 2), rr(1, 5), rr(-2, 2), rr(0.5, 1.1), 0.3, any(AQUA), 6); this.gonePart(c.m.root); this.noise('leck', 1, w0.x); this.onLeak(); return; }
     const big = isBoss(c.view.kind); for (let i = 0; i < (big ? 70 : 13); i++) { const a = rr(0, 6.28), v = rr(0.5, big ? 4 : 2); this.add.add(p.x, p.y + 0.4, p.z, Math.cos(a) * v, rr(0.6, 3), Math.sin(a) * v, rr(0.3, 0.8), big ? 0.34 : 0.2, any(MAGE), 3); if (i % 2) this.dust.add(p.x, 0.2, p.z, Math.cos(a) * v * 0.6, rr(0.2, 0.9), Math.sin(a) * v * 0.6, rr(0.4, 0.9), 0.4, any(DUST), 0, 0.7); }
-    if (c.view.burning && !def.fly && !this.menu) { this.fx.boom(0, p.clone().setY(0.35), big ? 2 : 0.85); this.noise('knall', 1, p.x, p.z); }                    // Kettenbrand
+    if (c.view.burning && (!def.fly || this.units.some(u => u.level >= MAX_LEVEL && UNITS[u.kind].top === 'airfire')) && !this.menu) { this.fx.boom(0, p.clone().setY(p.y + 0.35), big ? 2 : 0.85); this.noise('knall', 1, p.x, p.z); }                    // Kettenbrand
     if (c.ice?.visible) { this.fx.debris(this.fx.shard, p.clone().setY(0.4), big ? 16 : 6, 2.2, 0.9); c.ice.visible = false; }
     const o = c.m.root, r0 = o.rotation.clone(), near = this.blastT < 0.3 && this.blastP.distanceTo(p) < 1.2 + this.blastS * 1.5, w = near ? Math.min(3, this.blastS) : 0;
     // Wer von einem grossen Treffer stirbt, fliegt im Bogen davon.
@@ -422,7 +422,7 @@ export class Board {
     if (def.nova) for (const q of this.creeps.values()) if (q !== c && able(q) && herd.length < 10 && Math.hypot(q.x - cx, q.y - cy) <= far + 0.2) herd.push(q);
     if (def.chain) { let cur = c; const done = new Set([to]), most = hops(o.kind, o.lv, b); while (herd.length < most) { let n: CreepObj | null = null, bd = HOP * HOP; for (const q of this.creeps.values()) if (!done.has(q.id) && able(q)) { const d = (q.x - cur.x) ** 2 + (q.y - cur.y) ** 2; if (d < bd) { bd = d; n = q; } } if (!n) break; done.add(n.id); herd.push(n); cur = n; } }
     herd.forEach((q, i) => this.fx.after(def.flight + i * (HOP_T[o.kind] ?? 0), () => this.struck(o.kind, o.lv, q, base)));
-    this.noise(o.kind, o.lv, base.x, base.z); this.fx.attack(o.kind, o.lv, tip, base.clone(), [end, ...herd.slice(1).map(at)], () => (this.creeps.has(to) ? end.copy(at(c)) : end).clone());
+    this.noise(o.kind, o.lv, base.x, base.z); this.fx.attack(o.kind, o.lv, tip, base.clone(), [end, ...herd.slice(1).map(at)], () => (this.creeps.has(to) ? end.copy(at(c)) : end).clone(), o.n);
   }
   private cast(cell: number, pts: [number, number][]) { const o = this.folk.get(cell); if (!o) return; o.cast = this.clock; { const u = UNITS[o.kind].ult; this.wrath = { how: blowOf(o.kind), until: this.clock + u.delay + u.hits * u.every + 0.3, x: o.m.root.position.x, z: o.m.root.position.z }; } this.noise('ult-' + o.kind, o.lv, o.m.root.position.x, o.m.root.position.z); this.fx.ult(o.kind, o.lv, o.m.root.position.clone(), pts.map(([x, y]) => new V(X(y), 0, Z(x)))); if (pts.length && UNITS[o.kind].ult.aim !== 'scatter') { const p = new V(X(pts[0][1]), 0, Z(pts[0][0])), b = o.m.root.position; if (p.distanceTo(b) > 0.3) o.aim = Math.atan2(-(p.z - b.z), p.x - b.x); } this.onShout(cell, o.kind); }
   private tmp = new THREE.Vector3(); private clock = 0; private bones = new Map<number, Bones>();
@@ -479,7 +479,7 @@ export class Board {
       const speed = g > 0 ? d / g : 0, near = 1 - Math.exp(-g * 9), still = c.view.iced; if (!still) { c.go += (Math.min(1, speed / (def.speed * 0.45)) - c.go) * near; c.turn += (Math.max(-3, Math.min(3, (c.yaw - was) / Math.max(g, 0.004))) - c.turn) * near; c.step += d * pace(c.m, c.scale); c.hurt = Math.max(0, c.hurt - g * 4.5); wear(c.feel, g, c.view.burning); o.position.y += walk(c.m, { step: c.step, go: c.go, turn: c.turn, hurt: c.hurt, t: clock, id: c.id, ...c.feel }) * c.scale; } else wear(c.feel, g, false, true);
       if (this.pulled) { const u = this.pulled, dx2 = u.p.x - o.position.x, dz2 = u.p.z - o.position.z, d2 = Math.hypot(dx2, dz2); if (d2 < u.r) { const k = Math.min(1, u.k) * 0.72, a = t * 5 + c.id; o.position.x += dx2 * k + Math.cos(a) * 0.45 * k; o.position.z += dz2 * k + Math.sin(a) * 0.45 * k; o.position.y += k * (0.7 + Math.sin(a * 1.3) * 0.3); o.rotation.z += a; } }
       if (c.view.iced !== !!c.ice?.visible) { if (c.view.iced) { if (!c.ice) { c.ice = new THREE.Mesh(this.iceG, this.iceM); c.ice.position.y = c.m.h * 0.45; c.ice.scale.set(1.05, c.m.h * 1.05, 0.95); c.m.root.add(c.ice); } c.ice.visible = true; this.noise('eis', 1, o.position.x, o.position.z); } else { c.ice!.visible = false; this.fx.debris(this.fx.shard, o.position.clone().setY(0.4), 4, 1.6, 0.7); } }
-      if (c.view.stunned && !c.view.iced && !this.pulled && Math.random() < g * 14) { const a = t * 7 + c.id; this.add.add(o.position.x + Math.cos(a) * 0.3, lift + c.top - 0.1, o.position.z + Math.sin(a) * 0.3, 0, 0, 0, 0.35, 0.2, C(0xfff0a0, 1.7)); } if (c.view.burning && Math.random() < g * 22) this.add.add(o.position.x + rr(-0.2, 0.2) * c.scale, lift + rr(0.1, 0.7) * c.m.h * c.scale, o.position.z + rr(-0.2, 0.2) * c.scale, 0, rr(0.7, 1.5), 0, rr(0.25, 0.5), 0.3, any(FIRE));
+      if (c.view.stunned && !c.view.iced && !this.pulled && Math.random() < g * 14) { const a = t * 7 + c.id; this.add.add(o.position.x + Math.cos(a) * 0.3, lift + c.top - 0.1, o.position.z + Math.sin(a) * 0.3, 0, 0, 0, 0.35, 0.2, C(0xfff0a0, 1.7)); } if (c.view.burning && Math.random() < g * 22) this.add.add(o.position.x + rr(-0.2, 0.2) * c.scale, lift + rr(0.1, 0.7) * c.m.h * c.scale, o.position.z + rr(-0.2, 0.2) * c.scale, 0, rr(0.7, 1.5), 0, rr(0.25, 0.5), 0.3, any(FIRE)); if (c.view.cursed && Math.random() < g * 11) { const a = rr(0, 6.28), r = 0.34 * c.scale + 0.08; this.dust.add(o.position.x + Math.cos(a) * r, lift + rr(0.1, 0.9) * c.m.h * c.scale, o.position.z + Math.sin(a) * r, -Math.sin(a) * 0.5, rr(0.1, 0.4), Math.cos(a) * 0.5, rr(0.6, 1), rr(0.2, 0.34), any(HAZE), -0.1, 0.55); }
       if (!def.fly && Math.random() < g * (isBoss(c.view.kind) ? 9 : 1.4)) this.dust.add(o.position.x, 0.06, o.position.z, rr(-0.3, 0.3), rr(0.1, 0.5), rr(-0.3, 0.3), 0.6, 0.3 * c.scale, any(DUST), 0, 0.5); if (c.view.slowed && Math.random() < g * 9) this.add.add(o.position.x + rr(-0.25, 0.25), lift + rr(0.1, 0.8) * c.m.h * c.scale, o.position.z + rr(-0.25, 0.25), 0, 0.3, 0, 0.5, 0.17, any(AQUA));
       const hp = c.view.hp; if (hp < 0.999 || isBoss(c.view.kind)) this.bars.put(o.position.x, lift + c.top, o.position.z, c.barW, Math.max(0.02, hp));
     }
