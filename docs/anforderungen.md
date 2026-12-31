@@ -40,7 +40,7 @@ Zuletzt gemessen am 31.12.2026, mit Anhöhen und ohne Höchstzahl. Lichtung: 24 
 | Lichtung | 46, 21, 8 % | 33, 8, 50 % | 60, 0, 13 % | 100, 0, 0 % |
 | Winterthur | 8, –, 8 % | 0, –, 13 % | 0, –, 0 % | nicht gemessen |
 
-Wer dem Trainer folgt, gewinnt auf der Lichtung allein mit jedem Volk (15 bis 20 Leben übrig) und zu viert. In Winterthur gewann er zu zweit und zu viert alle drei Partien, allein eine von zwei. Schwer ist die Stadt also vor allem für Bots, die Harpyien aus fremden Toren übersehen.
+Wer den Tipps folgt, gewinnt auf der Lichtung allein mit jedem Volk (17 bis 20 Leben übrig) und zu viert. In Winterthur reichte das zu zweit und zu viert in allen drei Partien, allein in einer von zwei. Schwer ist die Stadt also vor allem für Bots, die Harpyien aus fremden Toren übersehen.
 
 Offen: Das halbe Labyrinth verliert zu mehreren fast immer. Allein gewinnt der Glutklan 54 %, der Schattenhof 33 %, das ist ein Punkt mehr als die erlaubten 20.
 
