@@ -1,6 +1,6 @@
 # Irrwall
 
-Lies vor jeder Änderung `docs/anforderungen.md`, `docs/gestaltung.md` und `docs/technik.md`. Die Prüfliste «Vor jedem Merge» in `docs/technik.md` gilt immer.
+Lies vor jeder Änderung `docs/anforderungen.md`, `docs/gestaltung.md` und `docs/technik.md`. Geht es um Völker, Preise oder Einheiten, auch `docs/voelker.md`. Die Prüfliste «Vor jedem Merge» in `docs/technik.md` gilt immer.
 
 - Regeln und Werte gehören nach `shared/`, ohne Zufall und ohne Grafik.
 - Texte im Spiel: Deutsch, Schweizer Schreibweise (ss statt ß), kurz.
