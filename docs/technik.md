@@ -112,6 +112,8 @@ Die Texte zu Völkern, Figuren und Stufen stehen in `shared/config.ts` (`info`, 
 - Knöpfe der Baukarte nie mit `disabled` sperren: Der Browser meldet dort kein Darüberfahren, und die Erklärung fehlt. `off` in `drawCard` nimmt stattdessen den Grund der Absage.
 - `aboutFoe` beschreibt einen Gegner aus `CREEPS` und `Sim.foe`. Neue Gegner brauchen dort nichts, solange sie keine neue Eigenschaft haben.
 
+In `client/style.css` stehen `translate` und `transform` nie in derselben Regel. Beim Bauen fällt `translate` sonst weg, und das Element rutscht zur Seite. Verschieben und Vergrössern gehören dann beide in `transform`.
+
 ## Strategie-Tipps
 
 Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich eine Regel, eine Einheit oder ein ganzes Volk, gehören die Sätze dort im selben Merge-Request angepasst. Zahlen aus `config.ts` setzt die Datei selbst ein. Der Test «Tipps» prüft Anzahl, Länge und ob nur eigene Leute vorkommen, nicht aber, ob der Rat noch stimmt.

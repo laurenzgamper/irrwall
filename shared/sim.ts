@@ -12,7 +12,7 @@ import type { UnitKind, CreepKind, Difficulty, UnitDef, Aura, Help } from './con
 
 export type Phase = 'lobby' | 'build' | 'wave' | 'won' | 'lost';
 
-export interface Player { slot: number; name: string; gold: number; ready: boolean; online: boolean; dmg: number; kills: number; race: number; souls: number; over: number; log: Log }
+export interface Player { slot: number; name: string; gold: number; ready: boolean; /** Auto-Start: nach jeder Welle gleich bereit. */ auto: boolean; online: boolean; dmg: number; kills: number; race: number; souls: number; over: number; log: Log }
 /** Was eine Person in der Partie getan hat, für die Auswertung am Schluss. */
 export interface Log { spent: number; given: number; got: number; folk: number; walls: number; ups: number; ults: number; over: number; best: Hero | null; ranks: number[] }
 export interface Hero { kind: UnitKind; who: number; level: number; dmg: number }
@@ -42,7 +42,8 @@ export type Command =
   | { k: 'move'; cell: number; to: number }
   | { k: 'ult'; cell?: number }
   | { k: 'race'; r: number }
-  | { k: 'ready'; on?: number; skip?: number }
+  | { k: 'ready'; on?: number }
+  | { k: 'auto'; on: number }
   | { k: 'gift'; to: number; n: number }
   | { k: 'ping'; cell: number }
   | { k: 'map'; m: number }
@@ -192,7 +193,7 @@ export class Sim {
     const gone = this.players.find(p => !p.online && p.name === name);
     if (gone) { gone.online = true; return gone; }
     if (this.players.length >= MAX_PLAYERS) return null;
-    const p: Player = { slot: this.players.length, name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: this.freeRace(), souls: 0, over: 0, log: blank() };
+    const p: Player = { slot: this.players.length, name, gold: START_GOLD, ready: false, auto: false, online: true, dmg: 0, kills: 0, race: this.freeRace(), souls: 0, over: 0, log: blank() };
     if (this.phase === 'build' || this.phase === 'wave') p.gold += Math.round(60 * (this.wave - 1));
     this.players.push(p);
     return p;
@@ -221,8 +222,10 @@ export class Sim {
       case 'speed': if (this.running && SPEEDS.includes(c.n)) this.pace = c.n; return '';
       case 'start': if (this.phase === 'lobby') { this.diff = c.diff === 0 || c.diff === 2 ? c.diff : 1; this.begin(); } return '';
       case 'again': if (this.phase === 'won' || this.phase === 'lost') this.reset(); return '';
-      // `on` sagt, was gemeint ist, sonst hebt sich ein Doppelklick auf. `skip` 0 heisst «Welle starten»: Läuft sie schon, darf der Klick nicht die nächste Pause streichen.
-      case 'ready': if (this.running && !(c.skip === 0 && this.phase === 'wave')) p.ready = c.on === undefined ? !p.ready : !!c.on; return '';
+      // `on` sagt, was gemeint ist, sonst hebt sich ein Doppelklick auf. Während der Welle gibt es nichts zu starten.
+      case 'ready': if (this.phase === 'build') p.ready = c.on === undefined ? !p.ready : !!c.on; return '';
+      // Einschalten gilt ab der nächsten Pause, damit niemand aus Versehen die laufende beendet. Ausschalten gilt sofort.
+      case 'auto': if (!this.running || (c.on !== 0 && c.on !== 1)) return ''; p.auto = c.on === 1; if (!p.auto) p.ready = false; return '';
       case 'ping':
         if (valid(c.cell)) { this.pings = this.pings.filter(q => this.tick - q.tick < 60 && q.slot !== slot); this.pings.push({ slot, cell: c.cell, tick: this.tick }); }
         return '';
@@ -349,7 +352,7 @@ export class Sim {
     const keep = this.players.filter(p => p.online);
     const fresh = new Sim();
     Object.assign(this, fresh, { site: this.site, tick: this.tick, buildVersion: this.buildVersion + 1, shotSeq: this.shotSeq, castSeq: this.castSeq });
-    keep.forEach((p, i) => this.players.push({ slot: i, name: p.name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: p.race, souls: 0, over: 0, log: blank() }));
+    keep.forEach((p, i) => this.players.push({ slot: i, name: p.name, gold: START_GOLD, ready: false, auto: p.auto, online: true, dmg: 0, kills: 0, race: p.race, souls: 0, over: 0, log: blank() }));
   }
   /** Lebenspunkte eines Gegners in dieser Welle, mit Schwierigkeit und Spielerzahl. */
   creepHp(kind: CreepKind, wave = this.wave) {
@@ -409,7 +412,7 @@ export class Sim {
       if (this.wave >= WAVES.length) { this.phase = 'won'; for (const u of this.units.values()) this.rate(u); return; }
       for (const p of this.players) p.gold += WAVE_GOLD(this.wave);
       for (const u of this.units.values()) { const h = this.harvest(u), p = this.players[u.owner]; if (h && p) p.gold += h; const rate = this.speedOfGrowth(u), full = Math.max(GROWTH.max * UNITS[u.kind].root, u.buff.full); if (rate && u.grow < full) u.grow = Math.min(full, u.grow + GROWTH.step * rate); u.hot = u.heat = 0; }
-      this.wave++; this.breakNo++; this.phase = 'build'; this.timer = BREAK; this.warn();
+      this.wave++; this.breakNo++; this.phase = 'build'; this.timer = BREAK; for (const p of this.players) p.ready = p.auto; this.warn();
     }
   }
 
@@ -713,7 +716,7 @@ const IDS = B * B;
 export interface Snapshot {
   t: number; sp: number; mp: number; ld: number; og: number; ph: Phase; w: number; tm: number; lv: number; df: Difficulty; bv: number;
   wl: string; un: string; en: string; cr: string; mi: string; sh: string; sq: number; ul: string; uq: number;
-  p: [name: string, gold: number, ready: 0 | 1, online: 0 | 1, dmg: number, kills: number, race: number, over: number][];
+  p: [name: string, gold: number, ready: 0 | 1, online: 0 | 1, dmg: number, kills: number, race: number, over: number, auto: 0 | 1][];
   pg: [slot: number, cell: number, tick: number][];
   /** Feine Orte der Gegner, siehe `sharp`. Fehlt im Raum des Artefakts, wenn der Platz nicht reicht. */
   cf?: string;
@@ -746,7 +749,7 @@ export function encode(s: Sim): Snapshot {
   for (const q of s.casts) ul += put(q.cell, 2) + put(q.kind * 4 + q.level, 2) + put(q.pts.length / 2, 1) + Array.from({ length: q.pts.length / 2 }, (_, i) => putAt(q.pts[i * 2], q.pts[i * 2 + 1])).join('');
   return {
     t: s.tick, sp: s.pace, mp: s.map.id, ld: s.site, og: s.open.reduce((a, i) => a | (1 << i), 0), ph: s.phase, w: s.wave, tm: Math.max(0, Math.ceil(s.timer)), lv: s.lives, df: s.diff, bv: s.buildVersion, wl, un, en, cr, cf, mi, sh, sq: s.shotSeq, ul, uq: s.castSeq,
-    p: s.players.map(p => [p.name, p.gold, p.ready ? 1 : 0, p.online ? 1 : 0, Math.round(p.dmg), p.kills, p.race, p.over]),
+    p: s.players.map(p => [p.name, p.gold, p.ready ? 1 : 0, p.online ? 1 : 0, Math.round(p.dmg), p.kills, p.race, p.over, p.auto ? 1 : 0]),
     pg: s.pings.filter(q => s.tick - q.tick < 60).map(q => [q.slot, q.cell, q.tick]),
     ...(s.phase === 'won' || s.phase === 'lost' ? { st: { t: Math.round(s.time), lk: Array.from({ length: s.wave }, (_, i) => s.leaks[i + 1] ?? 0), p: s.players.map(p => ({ ...p.log, ranks: p.log.ranks.map(Math.round) })) } } : {}),
   };
