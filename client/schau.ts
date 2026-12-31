@@ -72,6 +72,8 @@ function dress() {
   scene.overrideMaterial = riss ? new THREE.MeshBasicMaterial({ color: 0x0a0508 }) : null; scene.background = riss ? new THREE.Color(0xf0c890) : sky; scene.fog = riss ? null : fog; floor.visible = add.pts.visible = dust.pts.visible = !riss; bloom.enabled = !riss; document.body.classList.toggle('riss', riss);
   for (const o of scene.children) if (o instanceof THREE.BatchedMesh && o.material === mats.aura) o.visible = !riss; for (const a of actors) { const b = a.m.root.children[0], k = (b.userData.breit ??= b.scale.x) as number; b.scale.set(riss ? 0 : k, riss ? 0 : 1, riss ? 0 : k); if (a.o.ring) (a.o.ring as THREE.Mesh).visible = !riss; }
 }
+/** Für Prüfbilder: `blick(2.2)` dreht die Kamera um die Figur, `nah` holt sie heran. */
+(window as unknown as { blick(az: number, near?: number): void }).blick = (az, near = 1) => { const d = cam.position.distanceTo(orbit.target) * near, y = cam.position.y - orbit.target.y, r = Math.sqrt(Math.max(0.01, d * d - y * y)); cam.position.set(Math.cos(az) * r, y, Math.sin(az) * r).add(orbit.target); orbit.update(); };
 /** Stellt die Kamera so, dass alles ins Bild passt. */
 function frame() {
   if (nah && who !== 'alle') {                                       // Gesicht: auf Augenhöhe, leicht von der Seite

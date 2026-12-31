@@ -9,7 +9,7 @@ Diese Regeln halten das Spiel zusammen, wenn neue Figuren, Effekte oder Klänge 
 | Form | eckig, Keile, Platten | Wurzeln, Blätter, Knollen, Pilze | geschliffene Kristalle | krumm, zerfetzt |
 | Körperbau | breit, kurze Beine, riesige Fäuste | knorrig, jeder anders gewachsen | gross, schmal, breite Schultern | dürr, lange Arme, gebückt |
 | Oberfläche | verrusst, matt | Rinde, Moos, Blatt | sauber, glänzend | schmutzig, stumpf |
-| Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | zuckt, schwebt |
+| Bewegung | atmet schwer, hüpft nie | wiegt sich wie ein Baum im Wind | steht ruhig, gleitet | pendelt langsam wie an Fäden, schwebt |
 | Farben | Eisen, Leder, Glut | Laub, Rinde, Blüten | Weiss, Blau, Türkis | Violett, Knochen, Giftgrün |
 | Klang | Amboss, dumpfe Schläge | Zupfen, Holz, Horn | Glas, Glocken | Rasseln, Raunen, Sog |
 | Augen | Iris wie Glut mit senkrechtem Schlitz, das Weisse gelblich, strenge Lider | gross, rund und feucht wie bei Tieren, wenig Weiss, jede Figur in eigener Farbe | klares Gletscherblau mit kleiner Pupille, blasses Weiss, schwere Lider | giftgrüne Iris in dunklem Augapfel, tief in der Höhle, fast ohne Weiss |
@@ -141,6 +141,8 @@ Wer im Schattenhof angreift, schickt nichts zum Gegner. Es greift aus der Erde o
 
 Kein Tier kommt in zwei Völkern als Turm vor. Die Sternschützin ist eine Eule, darum ist die Seelenjägerin eine Fledermaus.
 
+Haar ist nie ein Bündel gerader Stäbe. Strähnen liegen auf dem Kopf auf, fallen in Wellen und sammeln sich zu Büscheln, deren Spitzen zusammenlaufen. Auch Flammenhaar schwingt. Gerade und spitz sind nur Eisnadeln, Dornen und Stacheln.
+
 Stärke sieht man an jeder Figur, nicht nur am König. Von Stufe 1 zu 3 wächst sie um einen Viertel (`grow` in `SNUG`), bekommt beim Glutklan Schulterplatten, Stacheln, Glutrisse und Feuer, beim Dornhain Laub, Blüten und Geweihenden, beim Firnvolk Eisnadeln, Zapfen und Schnee, beim Schattenhof Kerzen, Hände und Seelen. In Ruhe schaut jede Figur halb zum Weg und halb zur Kamera (`facing` in `scene.ts`).
 
 Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, höchstens sechs Wörter lang. Geräte brauchen immer eine Mannschaft, die etwas tut, während sie wartet. Bauern dürfen klagen, Könige nicht.
@@ -150,6 +152,7 @@ Jede Figur hat einen Namen und mindestens drei Sprüche in `client/voices.ts`, h
 - Jede Figur hat vier Haltungen: Ruhe, Ausholen, Schlag, Aufladen. Federn verbinden sie (`drive` in `folk.ts`). Haltungen nie hart setzen.
 - Der Schlag beginnt 0,1 Sekunden vor dem Treffer, danach schwingt die Figur nach.
 - In Ruhe atmet jede Figur, schaut umher und verlagert das Gewicht.
+- Der Schattenhof hängt wie an Fäden: Der Körper pendelt langsam, Kopf und Arme kommen verspätet nach, ab und zu legt sich der Kopf schief. Nie zittern, das wirkt albern statt unheimlich.
 
 ## Licht und Lesbarkeit
 
