@@ -353,6 +353,8 @@ export class Sim {
   creepHp(kind: CreepKind, wave = this.wave) {
     return CREEPS[kind].hp * Math.pow(HP_GROWTH, wave - 1) * (EARLY[wave - 1] ?? 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
   }
+  /** Was ein Gegner aus einer Gruppe von `n` aushält und jeder Person bringt. Zu mehreren kommen weniger, dafür zähere, siehe `startWave`. */
+  foe(kind: CreepKind, n: number) { const worth = this.load > 1 ? n / LANE_SWARM(n) : 1; return { hp: this.creepHp(kind) * worth, gold: (CREEPS[kind].gold * worth) / this.load }; }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = [];
     this.open = this.doors(); this.reflow(); const load = this.load, extra = this.map.town ? this.open.filter(i => this.isOn(i)) : [], turn = extra.length && extra.length < this.open.length ? [...this.open, ...extra] : this.open, gates = turn.length;      // die eigenen Tore sind doppelt so oft dran wie die später geöffneten

@@ -188,3 +188,12 @@ test('Tempo: 2× und 4× spielen dieselbe Partie in kürzerer Zeit, die Baupause
     if (laps.length === 1) { assert.ok(Math.abs(fast.secs.wave * n - one.secs.wave) < 1, `${n}×: ${fast.secs.wave} s Welle statt ${one.secs.wave / n}`); assert.ok(Math.abs(fast.secs.build - one.secs.build) < 1, 'Baupause'); }
   }
 });
+test('Vorschau: Leben und Gold stimmen mit den Gegnern überein, die kommen', () => {
+  for (const [n, town] of [[1, 0], [2, 0], [4, 0], [3, 1]]) for (const wave of [5, 12, 15]) {
+    const s = new Sim(); for (let i = 0; i < n; i++) s.join('P' + i); if (town) s.command(0, { k: 'map', m: 1 }); s.command(0, { k: 'start', diff: 2 }); s.wave = wave; s.lives = 1e6; const say = WAVES[wave - 1].groups.map(g => ({ kind: g.kind, ...s.foe(g.kind, g.n) })); s.timer = 0;
+    const seen = new Set<string>(); for (let i = 0; i < 400; i++) { s.step(); for (const c of s.creeps) { const f = say.find(q => q.kind === c.kind)!; seen.add(c.kind); assert.ok(Math.abs(f.hp - c.max) < 1e-6 && Math.abs(f.gold - c.gold) < 1e-6, c.kind); } } assert.equal(seen.size, say.length);
+  }
+});
+test('Texte der Völker sind kurz und in Schweizer Schreibweise', () => {
+  for (const u of Object.values(UNITS)) for (const t of [u.info, ...u.ups, u.ult.info]) { assert.ok(t.length <= 140, `Zu lang (${t.length}): ${t}`); assert.doesNotMatch(t, /ß|[–—]/); }
+});
