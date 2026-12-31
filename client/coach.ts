@@ -50,5 +50,5 @@ export function because(a: Advice): string {
   const foe = w.foe ? `Welle ${w.wave} bringt ${foes(w.foe, w.heads)}` : '', n = w.answer, lack = w.short ? 'Dafür fehlt dir noch Schaden.' : 'Mit mehr Schaden bist du auf der sicheren Seite.';
   const need = { air: `${foe}. Sie fliegen über Palisaden hinweg, und ${n === 0 ? 'noch trifft niemand' : n === 1 ? 'erst eine Figur trifft' : `${w.short ? 'nur ' : ''}${n} Figuren treffen`} in die Luft.`, armor: `${foe} mit Rüstung. Dieser Angriff durchschlägt einen Teil davon.`, swarm: `${foe}, dicht hintereinander. Dieser Angriff trifft mehrere auf einmal.`, boss: `${foe}, mit sehr viel Leben. ${lack}`, plain: `${foe}. ${lack}` }[w.reason];
   if (a.act === 'up') return `${need} Stufe ${a.level} schlägt ${String(+(UP_DMG[a.level - 1] / UP_DMG[a.level - 2]).toFixed(1)).replace('.', ',')}-mal so hart zu${d.ult.from === a.level ? ` und lernt «${d.ult.name}»` : ''}.`;
-  return `${need} ${w.spot === 'high' ? 'Vom Felsen aus trifft man weiter und härter.' : w.spot === 'wall' ? 'Auf der Palisade bleibt dein Weg, wie er ist.' : `Von dort liegen ${w.reach} Felder des Wegs in Reichweite.`}`;
+  return `${need} ${w.spot === 'high' ? 'Von der Anhöhe aus trifft man weiter und härter.' : w.spot === 'wall' ? 'Auf der Palisade bleibt dein Weg, wie er ist.' : `Von dort liegen ${w.reach} Felder des Wegs in Reichweite.`}`;
 }

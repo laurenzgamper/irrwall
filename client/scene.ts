@@ -178,7 +178,9 @@ export class Board {
     const scratch = (c: number, r: number, c2: number, r2: number) => { const [ax, ay] = at(c, r), [bx, by] = at(c2, r2), id = r + c * 97 + (c2 > c ? 5000 : 0), j = (luck(id, 13) - 0.5) * 0.12 * K, t0 = 0.12 + luck(id, 14) * 0.12, t1 = 0.76 + luck(id, 15) * 0.14; g.beginPath(); for (let k = 0; k <= 5; k++) { const t = t0 + ((t1 - t0) * k) / 5, w = Math.sin(t * 3.14) * j; const x = ax + (bx - ax) * t + (c2 > c ? w : 0), y = ay + (by - ay) * t + (c2 > c ? 0 : w); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.lineWidth = K * (0.025 + luck(id, 16) * 0.025); g.stroke(); };
     for (let r = 0; r <= H; r++) for (let c = 0; c <= W; c++) {
       // Wo man bauen darf, ist das Feld heller. An den Engpässen und auf Pflaster sieht man die Linien allein zu schlecht.
-      if (here(c, r)) { const [ax, ay] = at(c, r), [bx, by] = at(c + 1, r + 1), p = K * 0.07; g.fillStyle = high ? 'rgba(255,206,70,.34)' : m.mud[c + r * W] ? 'rgba(178,255,120,.26)' : 'rgba(196,255,140,.12)'; g.beginPath(); g.roundRect(ax + p, ay + p, bx - ax - p * 2, by - ay - p * 2, K * 0.16); g.fill(); }
+      if (here(c, r)) { const [ax, ay] = at(c, r), [bx, by] = at(c + 1, r + 1), p = K * 0.07; g.fillStyle = high ? 'rgba(255,206,70,.34)' : m.mud[c + r * W] ? 'rgba(178,255,120,.26)' : 'rgba(196,255,140,.12)'; g.beginPath(); g.roundRect(ax + p, ay + p, bx - ax - p * 2, by - ay - p * 2, K * 0.16); g.fill();
+        // Zwei Winkel nach oben: Hier steht jemand höher
+        if (high) { const x = (ax + bx) / 2, y = (ay + by) / 2, w = K * 0.17; g.lineJoin = 'round'; for (const [col, wd] of [['rgba(70,44,8,.55)', 0.12], ['rgba(255,244,190,1)', 0.065]] as const) { g.strokeStyle = col; g.lineWidth = K * wd; for (const d of [-0.07, 0.11]) { g.beginPath(); g.moveTo(x - w, y + K * d + w * 0.7); g.lineTo(x, y + K * d - w * 0.3); g.lineTo(x + w, y + K * d + w * 0.7); g.stroke(); } } } }
       const a = here(c, r), up = here(c, r - 1), left = here(c - 1, r), far = here(c - 1, r - 1); if (!a && !up && !left && !far) continue; g.strokeStyle = 'rgba(255,248,206,.42)'; if (a || up) scratch(c, r, c + 1, r); if (a || left) scratch(c, r, c, r + 1);
       const [x, y] = at(c, r), id = r + c * 97; for (const [f, d] of [['rgba(40,34,20,.5)', 0.025], ['rgba(255,250,226,.95)', 0]] as const) { g.fillStyle = f; g.beginPath(); g.ellipse(x + d * K, y + d * K, K * (0.05 + luck(id, 17) * 0.035), K * (0.04 + luck(id, 18) * 0.025), luck(id, 19) * 3, 0, 7); g.fill(); }
     }
@@ -258,7 +260,7 @@ export class Board {
     this.routes = routes ?? this.findRoutes();
   }
   /** Sagt beim Zielen auf einen Felsen, was die Höhe bringt. */
-  private perk = Object.assign(document.createElement('div'), { id: 'perk', hidden: true, innerHTML: `<b>Von oben</b>+${Math.round(HIGH.dmg * 100)} % Schaden<br>+${HIGH.reach} Feld Reichweite` }); private perkAt = -1;
+  private perk = Object.assign(document.createElement('div'), { id: 'perk', hidden: true, innerHTML: `<b>Anhöhe</b>+${Math.round(HIGH.dmg * 100)} % Schaden<br>+${HIGH.reach} Feld Reichweite` }); private perkAt = -1;
   private showPerk(cell: number) { this.perkAt = cell; this.perk.hidden = false; this.placePerk(); }
   private placePerk() { if (this.perk.hidden) return; const v = this.tmp.set(X(rowOf(this.perkAt)), LEDGE + 1.7, Z(colOf(this.perkAt))).project(this.cam); this.perk.style.left = (v.x * 0.5 + 0.5) * 100 + '%'; this.perk.style.top = (0.5 - v.y * 0.5) * 100 + '%'; }
   /** Leuchtende Felder für den Rat des Trainers. Sie liegen über allem, damit man sie auch hinter Figuren sieht. */
