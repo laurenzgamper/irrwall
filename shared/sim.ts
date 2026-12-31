@@ -329,8 +329,8 @@ export class Sim {
     keep.forEach((p, i) => this.players.push({ slot: i, name: p.name, gold: START_GOLD, ready: false, online: true, dmg: 0, kills: 0, race: p.race, souls: 0, over: 0, log: blank() }));
   }
   /** Lebenspunkte eines Gegners in dieser Welle, mit Schwierigkeit und Spielerzahl. */
-  creepHp(kind: CreepKind) {
-    return CREEPS[kind].hp * Math.pow(HP_GROWTH, this.wave - 1) * (EARLY[this.wave - 1] ?? 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
+  creepHp(kind: CreepKind, wave = this.wave) {
+    return CREEPS[kind].hp * Math.pow(HP_GROWTH, wave - 1) * (EARLY[wave - 1] ?? 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
   }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = [];

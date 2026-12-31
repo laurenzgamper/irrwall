@@ -81,6 +81,14 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich eine Regel, eine Einheit oder ein ganzes Volk, gehören die Sätze dort im selben Merge-Request angepasst. Zahlen aus `config.ts` setzt die Datei selbst ein. Der Test «Tipps» prüft Anzahl, Länge und ob nur eigene Leute vorkommen, nicht aber, ob der Rat noch stimmt.
 
+## Trainer
+
+`advise` in `shared/coach.ts` rät zum nächsten Schritt: jemanden aufstellen, ausbauen, eine Reihe Palisaden setzen oder die Welle starten. Dazu schätzt es für die nächsten vier Wellen, wie viel Schaden jede Gruppe Gegner abbekommt, und sucht, was pro Gold am meisten Fehlendes ergänzt.
+
+- Es stehen keine Kaufpläne und keine Namen im Code. Ändern sich Preise, Werte, Wellen oder Völker in `config.ts`, passt sich der Rat an. Eine neue Art von Wirkung (ein neues Feld in `UnitDef`) gehört in `harm` oder `helps`, sonst übersieht sie der Trainer.
+- Die Sätze stehen in `client/coach.ts`. `mirror` baut die Partie aus dem Spielstand nach, darum braucht der Server nichts davon zu wissen.
+- Ob der Rat taugt, zeigen die Bots «Trainer: …» in `npm run balance`. Sie tun nichts anderes, als ihm zu folgen. Nach jedem Umbau der Werte laufen lassen.
+
 ## Eine neue Einheit
 
 1. `shared/config.ts`: Namen in `FolkKind`, Platz in `RACES`, Werte mit `folk(...)`.

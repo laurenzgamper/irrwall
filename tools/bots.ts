@@ -3,13 +3,14 @@ import { Sim, flow, unitRange, unitDamage, ultDamage, upgradeCost, colOf, rowOf 
 import { W, H, UNITS, CREEPS, TICK, MAX_LEVEL, WAVES, ULT_TIME, UP_DMG, RACES, KING_AURA, UP_AURA } from '../shared/config.ts';
 import { MAPS, SHARED, mayBuild } from '../shared/maps.ts';
 import type { GameMap } from '../shared/maps.ts';
+import { advise, orders, skyway } from '../shared/coach.ts';
 import type { Command } from '../shared/sim.ts';
 import type { UnitKind, Difficulty } from '../shared/config.ts';
 
 export function rng(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Vorliebe je Rang, vom Bauern bis zum König. */
 type Mix = number[];
-export interface Style { name: string; rows: number; mix: Mix; tries: number; sloppy: number; race?: number; throne?: boolean }     // throne: Könige stehen im gemeinsamen Feld
+export interface Style { name: string; rows: number; mix: Mix; tries: number; sloppy: number; race?: number; throne?: boolean; coach?: boolean }     // throne: Könige stehen im gemeinsamen Feld. coach: tut genau, was der Trainer rät
 
 /** Sucht gute Lücken für ein Schlangenlabyrinth mit so vielen Mauerreihen in der Bahn eines Tors. */
 export function planMaze(m: GameMap, gate: number, rows: number, rand: () => number, tries = 400): { cells: number[]; length: number } {
@@ -48,13 +49,6 @@ function cover(path: number[], cell: number, kind: UnitKind, lv: number, airNeed
   for (const c of path) if ((colOf(c) - x) ** 2 + (rowOf(c) - y) ** 2 <= r2) n++;
   if (UNITS[kind].air) for (const g of gates) for (const [ax, ay] of skyway(m, g)) if ((ax - x) ** 2 + (ay - y) ** 2 <= r2) n += airNeed;
   return n;
-}
-/** Punkte unter den drei Flugbahnen eines Tors, etwa ein Feld auseinander. */
-const skies = new Map<string, [number, number][]>();
-function skyway(m: GameMap, gate: number) {
-  const key = m.id + ':' + gate; let l = skies.get(key); if (l) return l; const G = m.gates[gate], sx = colOf(G.cell), sy = rowOf(G.cell), my = G.side < 0 ? G.rect[3] : G.rect[1], ex = colOf(m.exit), ey = rowOf(m.exit), one = m.gates.length === 1, out: [number, number][] = [];
-  const line = (x0: number, y0: number, x1: number, y1: number) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) out.push([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]); };
-  for (const o of [-2, 0, 2]) { line(sx + o, sy, sx + o, my); line(sx + o, my, ex + (one ? o : o * 0.4), ey); } l = out; skies.set(key, l); return l;
 }
 const ALL = Array.from({ length: W * H }, (_, i) => i);
 interface Plan { walls: number; w: Mix; up: number; rows: number[]; noise: number; air: number; keep: number; crown: number }
@@ -144,6 +138,7 @@ export function play(style: Style, n: number, diff: Difficulty, seed: number, lo
     if (s.phase === 'build' && planned !== s.wave) {
       planned = s.wave; late = 0;
       for (let i = 0; i < n; i++) {
+        if (style.coach) { obey(s, i); continue; }
         if (rand() < style.sloppy * 0.3) continue;                 // eine Pause verschlafen
         let best: Plan | null = null, bs = Infinity;
         for (let k = 0; k < style.tries; k++) {
@@ -155,7 +150,8 @@ export function play(style: Style, n: number, diff: Difficulty, seed: number, lo
         spend(s, i, style, best!, style.tries === 1 ? rand : rng(1));
       }
     }
-    if (s.phase === 'wave' && s.tick % 200 === 0 && late++ < 6 && style.tries === 1) {
+    if (style.coach && s.phase === 'wave' && s.tick % 100 === 0) for (let i = 0; i < n; i++) obey(s, i);
+    if (!style.coach && s.phase === 'wave' && s.tick % 200 === 0 && late++ < 6 && style.tries === 1) {
       const i = (rand() * n) | 0; if (rand() > style.sloppy) spend(s, i, style, { ...pickPlan(style, rand), walls: 0 }, rand);  // mitten in der Welle nachkaufen
     }
     s.step();
@@ -164,6 +160,8 @@ export function play(style: Style, n: number, diff: Difficulty, seed: number, lo
   for (const t of s.units.values()) { byKind[t.kind] = (byKind[t.kind] ?? 0) + t.dmg; spentKind[t.kind] = (spentKind[t.kind] ?? 0) + t.spent; }
   return { won: s.phase === 'won', wave: s.wave, lives: s.lives, leaks: s.leaks, byKind, spentKind, secs: s.tick * TICK, path: s.routes[0].length, gold: s.players[0].gold };
 }
+/** Folgt dem Trainer, solange er etwas rät, das sich gerade bezahlen lässt. */
+export function obey(s: Sim, slot: number) { for (let k = 0; k < 60; k++) { const a = advise(s, slot); if (!a || a.act === 'ready' || a.cost > s.players[slot].gold) return; if (!orders(a).filter(c => !s.command(slot, c)).length) return; } }
 const all: Mix = [1, 1, 1, 1, 1, 1.4, 1], ohne = (r: number) => all.map((m, i) => (i === r ? 0 : m)), nur = (...r: number[]) => all.map((m, i) => (r.includes(i) ? m : 0));
 const T = 14;
 export const STYLES: Style[] = [
@@ -185,5 +183,6 @@ export const STYLES: Style[] = [
   { name: 'Profi ohne König',       rows: 5, mix: ohne(5), tries: T, sloppy: 0 },
   { name: 'Geübt: enge Schlange',   rows: 9, mix: all, tries: 1, sloppy: 0.2 },
   { name: 'Profi: enge Schlange',   rows: 9, mix: all, tries: T, sloppy: 0 },
+  ...RACES.map((r, i): Style => ({ name: `Trainer: ${r.name}`, rows: 0, mix: all, tries: 1, sloppy: 0, race: i, coach: true })),
 ];
 export { WAVES };

@@ -51,6 +51,8 @@ Ein Feedback-Job liest neue Einträge, baut klare Wünsche ein und trägt Stand 
 | Karte greifen und ziehen | verschieben, mit jeder Maustaste. Hältst du eine Palisade in der Hand, malt die linke Taste |
 | Umschalttaste und rechte Maustaste | drehen |
 | Rechtsklick oder Esc | Auswahl aufheben |
+| H | Trainer ein und aus: rät zum nächsten Schritt und sagt, wieso |
+| R | den Rat des Trainers ausführen |
 | P | Pause, nur wer allein spielt. Bauen geht weiter |
 
 Mit den Fingern:
@@ -77,7 +79,7 @@ npm run balance            # alle Bots, allein, Normal
 npm run balance -- 4 2     # zu viert, Schwer
 ```
 
-Alle Werte stehen in `shared/config.ts`. «Profi» probiert vor jeder Welle 14 Baupläne aus, «Geübt» baut nach Gefühl, «Neuling» baut ungenau und nur ein halbes Labyrinth.
+Alle Werte stehen in `shared/config.ts`. «Profi» probiert vor jeder Welle 14 Baupläne aus, «Geübt» baut nach Gefühl, «Neuling» baut ungenau und nur ein halbes Labyrinth. «Trainer» tut genau, was der Trainer im Spiel rät.
 
 ## Wo steht was
 

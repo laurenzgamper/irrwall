@@ -15,6 +15,9 @@ import { Sim, encode, isBoss, HOST_ONLY, unitDamage, ultDamage, unitRange, upgra
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
 import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, UP_AURA, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
 import { TIPS } from './tips.ts';
+import { because, headline, mirror, PLURAL } from './coach.ts';
+import { advise, orders } from '../shared/coach.ts';
+import type { Advice } from '../shared/coach.ts';
 import { W, H, MAPS, TOWN, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
 import type { RaceId, UnitKind, FolkKind, CreepKind, Difficulty } from '../shared/config.ts';
 
@@ -64,7 +67,7 @@ let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, last
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
@@ -96,15 +99,33 @@ function inset() {
 
 // ---------- Anzeige ----------
 const trait = (k: CreepKind) => (CREEPS[k].fly ? 'fliegt' : isBig(k) ? 'Boss' : CREEPS[k].armor ? 'gepanzert' : CREEPS[k].speed > 2 ? 'schnell' : k === 'imp' ? 'Schwarm' : 'zu Fuss'), isBig = (k: CreepKind) => isBoss(k);
-const plural = (k: CreepKind) => ({ kobold: 'Kobolde', imp: 'Wichtel', wolf: 'Wölfe', troll: 'Trolle', harpy: 'Harpyien', ogre: 'Oger', king: 'Moorkönig' })[k];
+const plural = (k: CreepKind) => PLURAL[k];
 function drawHud(s: Snapshot) {
   const mine = me(), gold = mine?.[1] ?? 0, build = s.ph === 'build', on = s.p.filter(p => p[3]).length, ready = s.p.filter(p => p[2]).length, b = $('go');
   text($('waveNo'), `Welle ${s.w} von ${WAVES.length}`); text($('waveTitle'), WAVES[s.w - 1].title); text($('lives'), String(s.lv)); text($('gold'), String(gold)); b.hidden = !build && (s.ph !== 'wave' || s.w >= WAVES.length); b.classList.toggle('ok', !!mine?.[2]); b.classList.toggle('soft', !build); text($('goText'), mine?.[2] ? (on > 1 ? `Bereit, ${ready} von ${on}` : build ? 'Bereit' : 'Weiter ohne Pause') : build ? 'Welle starten' : 'Danach ohne Pause weiter'); show('goTime', build); text($('goTime'), String(s.tm));
   const km = s.p.length < 2 ? '-' : JSON.stringify(s.p.map(p => [...p.slice(0, 4), p[7]])) + ses!.slot;
   if (km !== keyMates) { keyMates = km; $('mates').replaceChildren(...(s.p.length < 2 ? [] : s.p.map((p, i) => { const mineToo = i === ses!.slot, bt = el('button', (p[3] ? '' : 'off') + (p[2] ? ' rdy' : ''), el('i'), el('span', '', mineToo ? 'Du' : p[0]), el('em', '', String(p[1])), ...(p[7] ? [el('b', 'over', '+' + p[7])] : [])); bt.style.setProperty('--c', COLORS[i]); if (!mineToo) { bt.title = `Gold schenken${p[7] ? `. ${p[7]} Gegner sind hier durchgekommen` : ''}`; bt.onclick = () => giftOpen(i); } return el('li', '', bt); }))); }
   { const q = $<HTMLButtonElement>('speed'), mayI = mySpeed(); text($('speedNo'), s.sp + '×'); q.classList.toggle('on', s.sp > 1); q.disabled = !mayI; q.title = mayI ? 'Tempo der Welle: 1×, 2× oder 4× (Taste T)' : 'Das Tempo bestimmt, wer den Raum eröffnet hat'; }
-  drawInfo(s, gold); drawCard(s, gold); drawMap(s);
+  drawInfo(s, gold); drawCard(s, gold); drawMap(s); coachLook(s);
 }
+// ---------- Trainer ----------
+/** Rät auf Wunsch zum nächsten Schritt und sagt, wieso. Gerechnet wird nur, wenn sich die Lage geändert hat, und nie mitten in einem Bild. */
+let coachOn = store.get('trainer') === '1', advice: Advice | null = null, coachKey = '', coachAt = 0, coachBusy = false, ratKey = '';
+function coachLook(s: Snapshot) {
+  if (!coachOn || coachBusy || !ses) return; const now = performance.now(), key = [s.mp, s.ph, s.w, s.bv, s.og, me()?.[2], s.p.map(p => p[3]).join('')].join(), gold = me()?.[1] ?? 0;
+  if (key === coachKey && now - coachAt < 1500) return drawRat(s, gold); if (now - coachAt < 250) return; coachKey = key; coachAt = now; coachBusy = true;
+  idle(() => { coachBusy = false; if (!coachOn || !snap || !ses || $('hud').hidden) return; advice = advise(mirror(snap), ses.slot, advice); drawRat(snap, me()?.[1] ?? 0); });
+}
+function drawRat(s: Snapshot, gold: number) {
+  const a = advice, late = s.ph !== 'build' && s.ph !== 'wave', poor = !!a && a.cost > gold, key = a && !late ? [a.act, a.kind, a.cells.join('.'), a.level, poor, because(a)].join() : '-'; if (a && poor) text($('ratGo'), `Noch ${a.cost - gold} Gold`); if (key === ratKey) return; ratKey = key;
+  board.mark(a && !late ? a.cells : []); show('rat', !!a || late === false); if (!a || late) { $('ratPic').replaceChildren(); text($('ratHead'), 'Alles gut'); text($('ratWhy'), 'Im Moment brauchst du nichts zu kaufen.'); show('ratGo', false); return; }
+  const go = $<HTMLButtonElement>('ratGo'); show('ratGo', true); go.disabled = poor; if (!poor) go.replaceChildren(el('kbd', '', 'R'), a.act === 'ready' ? 'Starten' : `Machen für ${a.cost} Gold`); $('ratPic').replaceChildren(pic(a.kind, Math.max(1, a.level))); $('ratPic').style.setProperty('--pc', bg(a.kind)); text($('ratHead'), headline(a, gold)); text($('ratWhy'), because(a));
+}
+function coachSet(on: boolean) { coachOn = on; store.set('trainer', on ? '1' : '0'); advice = null; coachKey = ratKey = ''; coachAt = 0; document.body.classList.toggle('rat', on); for (const id of ['coachBtn', 'coachTool']) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', String(on)); } show('rat', false); if (!board) return; board.mark([]); if (on && snap && !$('hud').hidden) coachLook(snap); }
+/** Führt den Rat aus, mit denselben Befehlen wie von Hand. */
+function coachDo() { const a = advice; if (!coachOn || !a || !snap || a.cost > (me()?.[1] ?? 0)) return; setTool(null); for (const c of orders(a)) send(c); if (a.act === 'build') { const k = a.kind as FolkKind; setTimeout(() => speak(a.cells[0], k), 180); } advice = null; coachKey = ''; }
+/** Fährt mit der Kamera zur empfohlenen Stelle. */
+function coachShow() { const c = advice?.cells[0]; if (c === undefined) return; const [c0, r0, c1, r1] = board.map.rect; board.look(rowOf(c) - (r0 + r1) / 2, colOf(c) - (c0 + c1) / 2); }
 /** Fragt zuerst, wie viel Gold jemand bekommen soll. */
 let giftTo = -1; const giftSum = () => $<HTMLInputElement>('giftSum');
 function giftOpen(to: number) {
@@ -277,9 +298,9 @@ function pause(on: boolean) { if (ses?.kind !== 'solo' || testing || !$('feed').
 /** Das Tempo gilt für alle im Raum. Wer es umstellen darf, steht in HOST_ONLY. */
 const mySpeed = () => !!ses && (ses.host || !HOST_ONLY.has('speed'));
 function faster() { if (!snap || !mySpeed()) return; pause(false); send({ k: 'speed', n: SPEEDS[(SPEEDS.indexOf(snap.sp) + 1) % SPEEDS.length] }); }
-$('speed').onclick = faster;
+$('speed').onclick = faster; $('coachBtn').onclick = $('coachTool').onclick = () => coachSet(!coachOn); $('ratGo').onclick = coachDo; $('ratPic').onclick = coachShow;
 $('pause').onclick = $('pauseSign').onclick = () => pause(!!ses?.speed);
-addEventListener('keydown', e => { if (e.key === 'Escape') { feedOpen(false); giftClose(); } if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'T') return faster(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { feedOpen(false); giftClose(); } if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'T') return faster(); if (k === 'H') return coachSet(!coachOn); if (k === 'R') return coachDo(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
 
 // ---------- Klang ----------
 const speaker = new Speaker(); try { Object.assign(speaker.vol, JSON.parse(store.get('ton') || '{}')); } catch { /* Vorgaben gelten */ }
@@ -356,7 +377,7 @@ async function testRun() {
 }
 $('testBtn').onclick = testOpen; $('benchGo').onclick = () => void testRun(); $('benchEnd').onclick = testClose;
 
-addEventListener('resize', layout); layout();
+addEventListener('resize', layout); layout(); coachSet(coachOn);
 requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); layout(); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
   document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) chores.push(() => icon(k, 1, 0)); attract();
