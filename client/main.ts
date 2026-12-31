@@ -360,8 +360,8 @@ $('feedText').addEventListener('keydown', e => { e.stopPropagation(); if (e.key 
 const saved = store.get('grafik'), gov = new Governor(store.get('leistung'), /^[0-4]$/.test(saved) ? +saved : undefined); gov.auto = !/^[0-4]$/.test(saved);      // «grafik»: von Hand gewählt. «leistung»: was dieses Gerät erwiesenermassen schafft
 gov.onKeep = m => store.set('leistung', m);
 gov.onChange = (l, why) => {
-  drawGfx(); if (why === 'up') { gov.busy = true; void board.raise(LEVELS[l], () => gov.level === l).finally(() => { if (gov.level === l) gov.busy = false; }); return; }
-  gov.busy = false; board.quality(LEVELS[l]); if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`);
+  drawGfx(); if (why !== 'hand' && why !== 'start') { if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`); gov.busy = true; void board.raise(LEVELS[l], () => gov.level === l).finally(() => { if (gov.level === l) gov.busy = false; }); return; }
+  gov.busy = false; board.quality(LEVELS[l]);
 };
 function graph(cv: HTMLCanvasElement, big: boolean) {
   const c = cv.getContext('2d')!, w = cv.width, h = cv.height, v = gov.hist, n = big ? 60 : 20, top = Math.max(70, ...v), y = (f: number) => h - 3 - (Math.min(f, top) / top) * (h - 8); c.clearRect(0, 0, w, h);
@@ -398,8 +398,11 @@ $('testBtn').onclick = testOpen; $('benchGo').onclick = () => void testRun(); $(
 addEventListener('resize', layout); layout(); coachSet(coachOn);
 requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); layout(); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
-  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); void attract();
+  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void attract();
   const c = new URLSearchParams(location.search).get('raum'); if (isServer && c && /^[A-Za-z]{4}$/.test(c)) code.value = c.toUpperCase();
-  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
+  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
+  // Das Ladebild geht erst weg, wenn die Grafikkarte bereit ist und die ersten Bilder gezeichnet sind. Vorratsporträts kommen danach.
+  void board.warm().catch(console.error).finally(() => { requestAnimationFrame(loop); let n = 4;      // auf tiefer Stufe entsteht der Schatten erst im dritten Bild
+    const open = () => { if (n--) return void requestAnimationFrame(open); $('load').className = 'off'; for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); }; open(); });
 }, 30));
 (async () => { const api = await (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude?.use('room').catch(() => null); if (api) roomApi = api as RoomApi; })();

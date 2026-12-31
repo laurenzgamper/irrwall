@@ -61,7 +61,7 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 - Was `draw` in `folk.ts` und `creeps.ts` zurückgibt, muss sich verschicken lassen: Netze, Gruppen, Listen, `Map` und Zahlen, keine Funktionen. Der Worker hat kein `document`, `paint.ts` liefert dort leere Bilder.
 - Porträts bestellt `iconSoon` (`icons.ts`), eines je Pause. Bis sie da sind, zeigt `pic` in `main.ts` einen leeren Platz.
 - Das Menü wechselt den Kampf im Hintergrund erst, wenn alle Figuren gebaut sind (`attract` in `main.ts`).
-- In der Lobby entstehen alle Stufen eines Volkes auf Vorrat (`prepare` in `main.ts`), Effektprogramme beim Laden (`warm` in `scene.ts`).
+- In der Lobby entstehen alle Stufen eines Volkes auf Vorrat (`prepare` in `main.ts`), Grafikprogramme beim Laden (`warm` in `scene.ts`). Das Ladebild verschwindet erst, wenn sie bereit sind, sonst steht das erste Bild still.
 
 ## Handy
 
@@ -79,7 +79,7 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 - Im Browser liegt unter `irrwall-leistung` ein Text wie `3:4:2`: Stufe 3 lief in einer Welle flüssig, Stufe 4 war zu viel, der dritte Wert zählt die Fehlschläge. Der nächste Start beginnt mit der ersten Zahl. Die zu hohe Stufe kommt erst nach einer Pause wieder dran, die sich mit jedem Fehlschlag verdoppelt.
 - Das Menü allein beweist höchstens «Mittel», weil Wellen mehr brauchen. Beim Start der Partie geht `enter` darum auf die bewährte Stufe zurück.
 - Bringt Senken nichts, ist die Grafik nicht schuld (Bildschirm mit 30 Hz, Stromsparmodus). Dann gilt die gemessene Bildrate als flüssig.
-- Hinauf geht es über `Board.raise`: Mehr Lichter verlangen neue Programme, die Grafikkarte übersetzt sie im Hintergrund, erst dann wechselt das Bild. `compile` braucht dafür dasselbe Ziel wie das Bild, sonst entstehen die falschen Programme.
+- Die Automatik wechselt über `Board.raise`: Eine andere Zahl von Lichtern verlangt neue Programme. Die Grafikkarte übersetzt sie im Hintergrund, erst dann wechselt das Bild. `compile` braucht dafür dasselbe Ziel wie das Bild, sonst entstehen die falschen Programme.
 - Eine von Hand gewählte Stufe liegt unter `irrwall-grafik` und bleibt fest.
 
 ## Feinheit der Figuren
