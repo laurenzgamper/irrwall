@@ -64,7 +64,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | B4 | Feedback-Knopf im Menü und im Spiel. Allein steht das Spiel still, solange jemand schreibt. |
 | B6 | Beim Aufstellen sprechen die Figuren. Text erscheint nur bei ausgeschaltetem Ton. |
 | B13 | Wer in der Wartehalle ein Volk wählt, liest darunter, wie es sich spielt, und drei kurze Tipps. Sie stimmen immer mit den Regeln im Spiel überein. |
-| B14 | Während der Partie lässt sich ein Trainer ein- und ausschalten (Taste H, auf dem Handy im Menü). Er rät zum nächsten sinnvollen Schritt, sagt jedes Mal, wieso, zeigt die Stelle auf dem Feld und führt den Rat auf Knopfdruck aus. Der Rat folgt der Lage: Gold, kommende Wellen, Karte und was schon steht. Wer allein auf Normal jedem Rat folgt, gewinnt mit jedem Volk. |
+| B14 | Während der Partie lassen sich Tipps ein- und ausschalten (Knopf «Tipps» oben rechts, Taste H, auf dem Handy im Menü). Sie nennen den nächsten Turm oder Ausbau und die Gegner, gegen die er hilft, zeigen die Stelle auf dem Feld und führen den Rat auf Knopfdruck aus. Palisaden kommen nur als allgemeiner Tipp vor, und nur bei eigenen Leuten, die dadurch mehr Weg treffen. Der Rat folgt der Lage: Gold, kommende Wellen, Karte und was schon steht. Wer allein auf Normal jedem Rat folgt, gewinnt mit jedem Volk. |
 | B5 | Der Startknopf der Wartehalle ist ab 720 Pixel Höhe ohne Scrollen sichtbar. Wellentitel und Goldleiste überdecken sich ab 1280 Pixel Breite nie. |
 
 ## Technik
@@ -72,7 +72,7 @@ Schaden pro Gold, Durchschnitt aller Einheiten gleich 1: Bauern höchstens 1, K�
 | Nr. | Anforderung | Geprüft durch |
 | --- | --- | --- |
 | T1 | Läuft auf dem Gratisplan von Cloudflare. Ein Raum ohne Leute kostet nichts. | README |
-| T2 | 60 Bilder pro Sekunde auf üblichen Rechnern. Wird es langsamer, senkt das Spiel die Grafik selbst. | Test «quality» |
+| T2 | 60 Bilder pro Sekunde auf üblichen Rechnern, vom ersten Bild an. Das Spiel beginnt mit einfacher Grafik, steigert sie, solange es flüssig bleibt, und merkt sich im Browser, was das Gerät schafft. Wird es langsamer, senkt es die Grafik selbst. | Test «quality» |
 | T11 | Gegner laufen gleichmässig, allein und im Koop, bei jedem Tempo. Die Anzeige ändert nie das Ergebnis. | Tests «Gang» |
 | T10 | Browser ohne `WEBGL_multi_draw`, zum Beispiel Firefox, zeichnen dieselben Bilder über Instanzen. | `#ersatz` an der Adresse |
 | T3 | Ein Spielstand bleibt unter 4 KB, auch mit vier voll bebauten Bahnen. Grössere Stände gehen im Artefakt in Teilen hinaus. | Test «4 KB» |

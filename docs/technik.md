@@ -69,8 +69,18 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 
 - `inset()` meldet der Kamera, was die Oberfläche verdeckt, auch links und rechts. `Board.turnTo` dreht die Karte im Hochformat, `reach` vertauscht dann Länge und Breite. Was zur Kamera schaut, zum Beispiel Ortsschilder, dreht `World.face` mit.
 - Gesten stehen in `scene.ts` bei den Zeigern: `press`, `pan`, `paint`, `aim` (lange drücken), `pinch` (zwei Finger).
-- Handys beginnen auf «Niedrig». Weil ihre Bildpunkte klein sind, zählt die Bilddichte dort 1,7-fach (`fit`).
+- Weil ihre Bildpunkte klein sind, zählt die Bilddichte dort 1,7-fach (`fit`).
 - Prüfen in Chrome mit eingeschalteter Geräteansicht, hoch und quer, mit einer und mit acht Personen. Danach einmal auf einem echten Handy.
+
+## Grafikstufen
+
+`Governor` in `quality.ts` misst die Bildrate und wählt die Stufe. Ein neues Gerät beginnt auf «Niedrig» und steigt nach drei guten Sekunden um eine Stufe, bis «Voll» oder bis es stockt.
+
+- Im Browser liegt unter `irrwall-leistung` ein Text wie `3:4:2`: Stufe 3 lief in einer Welle flüssig, Stufe 4 war zu viel, der dritte Wert zählt die Fehlschläge. Der nächste Start beginnt mit der ersten Zahl. Die zu hohe Stufe kommt erst nach einer Pause wieder dran, die sich mit jedem Fehlschlag verdoppelt.
+- Das Menü allein beweist höchstens «Mittel», weil Wellen mehr brauchen. Beim Start der Partie geht `enter` darum auf die bewährte Stufe zurück.
+- Bringt Senken nichts, ist die Grafik nicht schuld (Bildschirm mit 30 Hz, Stromsparmodus). Dann gilt die gemessene Bildrate als flüssig.
+- Hinauf geht es über `Board.raise`: Mehr Lichter verlangen neue Programme, die Grafikkarte übersetzt sie im Hintergrund, erst dann wechselt das Bild. `compile` braucht dafür dasselbe Ziel wie das Bild, sonst entstehen die falschen Programme.
+- Eine von Hand gewählte Stufe liegt unter `irrwall-grafik` und bleibt fest.
 
 ## Feinheit der Figuren
 
@@ -98,12 +108,15 @@ Jede Figur gibt es in vier Feinheiten: grob, fein, sehr fein und extrem fein. Di
 
 Die Tipps der Wartehalle stehen in `client/tips.ts`, drei je Volk. Ändert sich eine Regel, eine Einheit oder ein ganzes Volk, gehören die Sätze dort im selben Merge-Request angepasst. Zahlen aus `config.ts` setzt die Datei selbst ein. Der Test «Tipps» prüft Anzahl, Länge und ob nur eigene Leute vorkommen, nicht aber, ob der Rat noch stimmt.
 
-## Trainer
+## Tipps während der Partie
 
-`advise` in `shared/coach.ts` rät zum nächsten Schritt: jemanden aufstellen, ausbauen, eine Reihe Palisaden setzen oder die Welle starten. Dazu schätzt es für die nächsten vier Wellen, wie viel Schaden jede Gruppe Gegner abbekommt, und sucht, was pro Gold am meisten Fehlendes ergänzt.
+Der Knopf heisst «Tipps», im Code heisst die Funktion `coach` oder Trainer. Die Strategie-Tipps der Wartehalle sind etwas anderes.
+
+`advise` in `shared/coach.ts` rät zum nächsten Schritt: jemanden aufstellen, ausbauen, die Welle starten oder, als Tipp, Palisaden setzen. Dazu schätzt es für die nächsten vier Wellen, wie viel Schaden jede Gruppe Gegner abbekommt, und sucht, was pro Gold am meisten Fehlendes ergänzt.
 
 - Es stehen keine Kaufpläne und keine Namen im Code. Ändern sich Preise, Werte, Wellen oder Völker in `config.ts`, passt sich der Rat an. Eine neue Art von Wirkung (ein neues Feld in `UnitDef`) gehört in `harm` oder `helps`, sonst übersieht sie der Trainer.
-- Die Sätze stehen in `client/coach.ts`. `mirror` baut die Partie aus dem Spielstand nach, darum braucht der Server nichts davon zu wissen.
+- Der Tipp zu Palisaden (`act: 'row'`) nennt eine eigene Figur und keine Reihe von Feldern. Er kommt nur, wenn sie danach mindestens drei Felder Weg mehr trifft. Der Knopf nimmt die Palisade in die Hand, bauen muss man selbst. Danach schweigt er für `TIP_REST` Wellen. Bots und Tests setzen die Reihe aus `row`.
+- Die Sätze stehen in `client/coach.ts`. Jede neue Einheit braucht dort ihren Artikel in `ART`, sonst meldet sich `npm run check`. Jeder Rat nennt nur den wichtigsten Grund, höchstens 190 Zeichen. `mirror` baut die Partie aus dem Spielstand nach, darum braucht der Server nichts davon zu wissen.
 - Ob der Rat taugt, zeigen die Bots «Trainer: …» in `npm run balance`. Sie tun nichts anderes, als ihm zu folgen. Nach jedem Umbau der Werte laufen lassen.
 
 ## Eine neue Einheit

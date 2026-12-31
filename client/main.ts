@@ -15,8 +15,8 @@ import { Sim, encode, isBoss, asUnit, HOST_ONLY, unitDamage, ultDamage, unitRang
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
 import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, KING_CAP, HARVEST, GROWTH, FREEZE, LANE_SWARM, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
 import { TIPS } from './tips.ts';
-import { because, headline, mirror, PLURAL } from './coach.ts';
-import { advise, orders } from '../shared/coach.ts';
+import { because, button, headline, mirror, PLURAL } from './coach.ts';
+import { advise, orders, TIP_REST } from '../shared/coach.ts';
 import type { Advice } from '../shared/coach.ts';
 import { W, H, MAPS, TOWN, ends, laterGates, mayBuild, solo as spot } from '../shared/maps.ts';
 import type { RaceId, UnitKind, FolkKind, CreepKind, Difficulty } from '../shared/config.ts';
@@ -74,7 +74,7 @@ let testing = false, halt = false, moving = -1, keyRace = '', lastWave = 0, last
 function onSnap(s: Snapshot) {
   const before = snap; snap = s; if (!ses) return; board.mySlot = Math.max(0, ses.slot); board.interval = ses.interval;
   tune(s); s.p.forEach((p, i) => { prepare(p[6], i); if (p[3]) speaker.voices(p[6]); }); if (s.ph === 'lobby') { if (lastPhase !== 'lobby') { keyRace = ''; const v = store.get('volk'); if (v) send({ k: 'race', r: +v }); } drawLobby(s); lastPhase = s.ph; return; }
-  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.rest(6); demo++; wanted++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
+  if ((s.ph === 'build' || s.ph === 'wave') && $('hud').hidden) { if (testing) halt = true; show('bench', false); gov.enter(); demo++; wanted++; board.clearBoard(); board.menu = false; section(''); show('pause', ses.kind === 'solo'); show('viewBtn', true); keyMates = keyInfo = keyCard = ''; lastWave = 0; inset(); board.apply(s); board.arrive(ses.slot); warned = 0; advice = null; coachKey = ratKey = ''; tipAt = -9; setTool(kit()[1]); doors = 0; toast(s.mp === TOWN ? (MAPS[TOWN].town!.gates[ses.slot] ? `Du verteidigst ${MAPS[TOWN].town!.gates[ses.slot]}. Vor der Altstadt bauen alle.` : 'Alle Tore sind vergeben. Hilf, wo es brennt, und verteidige die Altstadt.') : s.mp > 1 && ses.slot < MAPS[s.mp].gates.length ? 'Du baust auf deiner Bahn zwischen den Fahnen. Im Feld vor der Quelle bauen alle.' : `${TIPP} neben den Weg und stelle deine ersten Leute auf.`); }
   else board.apply(s); overflow(s);
   if (!before || lastWave !== s.w) { if (s.w > 1 && lastWave) toast(`Welle ${s.w - 1} geschafft`); lastWave = s.w; newDoors(s); }
   drawHud(s); if ((s.ph === 'won' || s.ph === 'lost') && lastPhase !== s.ph) setTimeout(() => snap && (snap.ph === 'won' || snap.ph === 'lost') && drawEnd(snap), 1300); lastPhase = s.ph; if (page === 'end' && s.st && !$('stats').firstChild) drawEnd(s);
@@ -115,22 +115,22 @@ function drawHud(s: Snapshot) {
   { const q = $<HTMLButtonElement>('speed'), mayI = mySpeed(); text($('speedNo'), s.sp + '×'); q.classList.toggle('on', s.sp > 1); q.disabled = !mayI; q.title = mayI ? 'Tempo der Welle: 1×, 2× oder 4× (Taste T)' : 'Das Tempo bestimmt, wer den Raum eröffnet hat'; }
   drawInfo(s, gold); drawCard(s, gold); drawMap(s); coachLook(s);
 }
-// ---------- Trainer ----------
+// ---------- Tipps ----------
 /** Rät auf Wunsch zum nächsten Schritt und sagt, wieso. Gerechnet wird nur, wenn sich die Lage geändert hat, und nie mitten in einem Bild. */
-let coachOn = store.get('trainer') === '1', advice: Advice | null = null, coachKey = '', coachAt = 0, coachBusy = false, ratKey = '';
+let coachOn = store.get('trainer') === '1', advice: Advice | null = null, coachKey = '', coachAt = 0, coachBusy = false, ratKey = '', tipAt = -9, tipDone = false;
 function coachLook(s: Snapshot) {
   if (!coachOn || coachBusy || !ses) return; const now = performance.now(), key = [s.mp, s.ph, s.w, s.bv, s.og, me()?.[2], s.p.map(p => p[3]).join('')].join(), gold = me()?.[1] ?? 0;
   if (key === coachKey && now - coachAt < 1500) return drawRat(s, gold); if (now - coachAt < 250) return; coachKey = key; coachAt = now; coachBusy = true;
-  idle(() => { coachBusy = false; if (!coachOn || !snap || !ses || $('hud').hidden) return; advice = advise(mirror(snap), ses.slot, advice); drawRat(snap, me()?.[1] ?? 0); });
+  idle(() => { coachBusy = false; if (!coachOn || !snap || !ses || $('hud').hidden) return; const wave = snap.w, rest = wave - tipAt; if (rest < 0) tipAt = -9; advice = advise(mirror(snap), ses.slot, advice, rest === 0 ? tipDone : rest > 0 && rest < TIP_REST); if (advice?.act === 'row' && wave !== tipAt) { tipAt = wave; tipDone = false; } drawRat(snap, me()?.[1] ?? 0); });
 }
 function drawRat(s: Snapshot, gold: number) {
-  const a = advice, late = s.ph !== 'build' && s.ph !== 'wave', poor = !!a && a.cost > gold, key = a && !late ? [a.act, a.kind, a.cells.join('.'), a.level, poor, because(a)].join() : '-'; if (a && poor) text($('ratGo'), `Noch ${a.cost - gold} Gold`); if (key === ratKey) return; ratKey = key;
-  board.mark(a && !late ? a.cells : []); show('rat', !!a || late === false); if (!a || late) { $('ratPic').replaceChildren(); text($('ratHead'), 'Alles gut'); text($('ratWhy'), 'Im Moment brauchst du nichts zu kaufen.'); show('ratGo', false); return; }
-  const go = $<HTMLButtonElement>('ratGo'); show('ratGo', true); go.disabled = poor; if (!poor) go.replaceChildren(el('kbd', '', 'R'), a.act === 'ready' ? 'Starten' : `Machen für ${a.cost} Gold`); $('ratPic').replaceChildren(pic(a.kind, Math.max(1, a.level))); $('ratPic').style.setProperty('--pc', bg(a.kind)); text($('ratHead'), headline(a, gold)); text($('ratWhy'), because(a));
+  const a = advice, why = a ? because(a, { wave: s.w, fight: s.ph === 'wave', alone: s.p.filter(p => p[3]).length < 2 }) : '', late = s.ph !== 'build' && s.ph !== 'wave', poor = !!a && a.act !== 'row' && a.cost > gold, key = a && !late ? [a.act, a.kind, a.cells.join('.'), a.level, poor, why].join() : '-'; if (a && poor) text($('ratGo'), `Dir fehlen ${a.cost - gold} Gold`); if (key === ratKey) return; ratKey = key;
+  board.mark(a && !late ? a.cells : []); show('rat', !!a || late === false); if (!a || late) { $('ratPic').replaceChildren(); text($('ratHead'), 'Gerade nichts zu tun'); text($('ratWhy'), 'Spar dein Gold, im Moment lohnt sich kein Kauf.'); show('ratGo', false); return; }
+  const go = $<HTMLButtonElement>('ratGo'); show('ratGo', true); go.disabled = poor; if (!poor) go.replaceChildren(el('kbd', '', 'R'), button(a)); const what = a.act === 'row' ? 'wall' : a.kind; $('ratPic').replaceChildren(pic(what, Math.max(1, what === 'wall' ? 1 : a.level))); $('ratPic').style.setProperty('--pc', bg(what)); text($('ratHead'), headline(a, gold)); text($('ratWhy'), why);
 }
-function coachSet(on: boolean) { coachOn = on; store.set('trainer', on ? '1' : '0'); advice = null; coachKey = ratKey = ''; coachAt = 0; document.body.classList.toggle('rat', on); for (const id of ['coachBtn', 'coachTool']) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', String(on)); } show('rat', false); if (!board) return; board.mark([]); if (on && snap && !$('hud').hidden) coachLook(snap); }
+function coachSet(on: boolean) { coachOn = on; store.set('trainer', on ? '1' : '0'); advice = null; coachKey = ratKey = ''; coachAt = 0; document.body.classList.toggle('rat', on); $('coachBtn').classList.toggle('on', on); $('coachBtn').setAttribute('aria-pressed', String(on)); show('rat', false); if (!board) return; board.mark([]); if (on && snap && !$('hud').hidden) coachLook(snap); }
 /** Führt den Rat aus, mit denselben Befehlen wie von Hand. */
-function coachDo() { const a = advice; if (!coachOn || !a || !snap || a.cost > (me()?.[1] ?? 0)) return; setTool(null); for (const c of orders(a)) send(c); if (a.act === 'build') { const k = a.kind as FolkKind; setTimeout(() => speak(a.cells[0], k), 180); } advice = null; coachKey = ''; }
+function coachDo() { const a = advice; if (!coachOn || !a || !snap) return; if (a.act === 'row') { tipDone = true; advice = null; coachKey = ''; setTool('wall'); return; } if (a.cost > (me()?.[1] ?? 0)) return; setTool(null); for (const c of orders(a)) send(c); if (a.act === 'build') { const k = a.kind as FolkKind; setTimeout(() => speak(a.cells[0], k), 180); } advice = null; coachKey = ''; }
 /** Fährt mit der Kamera zur empfohlenen Stelle. */
 function coachShow() { const c = advice?.cells[0]; if (c === undefined) return; const [c0, r0, c1, r1] = board.map.rect; board.look(rowOf(c) - (r0 + r1) / 2, colOf(c) - (c0 + c1) / 2); }
 /** Fragt zuerst, wie viel Gold jemand bekommen soll. */
@@ -312,7 +312,7 @@ function pause(on: boolean) { if (ses?.kind !== 'solo' || testing || !$('feed').
 /** Das Tempo gilt für alle im Raum. Wer es umstellen darf, steht in HOST_ONLY. */
 const mySpeed = () => !!ses && (ses.host || !HOST_ONLY.has('speed'));
 function faster() { if (!snap || !mySpeed()) return; pause(false); send({ k: 'speed', n: SPEEDS[(SPEEDS.indexOf(snap.sp) + 1) % SPEEDS.length] }); }
-$('speed').onclick = faster; $('coachBtn').onclick = $('coachTool').onclick = () => coachSet(!coachOn); $('ratGo').onclick = coachDo; $('ratPic').onclick = coachShow;
+$('speed').onclick = faster; $('coachBtn').onclick = () => coachSet(!coachOn); $('ratGo').onclick = coachDo; $('ratPic').onclick = coachShow;
 $('pause').onclick = $('pauseSign').onclick = () => pause(!!ses?.speed);
 addEventListener('keydown', e => { if (e.key === 'Escape') { feedOpen(false); giftClose(); } if ($('hud').hidden || e.ctrlKey || e.metaKey || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return; const k = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.toUpperCase(); if (k === 'ESCAPE') { show('gfx', false); board.selected = -1; setTool(null); return; } if (e.key === ' ') { e.preventDefault(); if (!$('go').hidden && !e.repeat) $('go').click(); return; } if (e.repeat) return; if (k === 'C') return view(); if (k === 'T') return faster(); if (k === 'H') return coachSet(!coachOn); if (k === 'R') return coachDo(); if (k === 'P') return pause(!!ses?.speed); if (k === 'Q') return setTool(board.tool === 'wall' ? null : 'wall'); for (const b of $('card').querySelectorAll('button')) if (b.querySelector('kbd')?.textContent === k) { b.click(); return; } });
 
@@ -356,9 +356,12 @@ $('feed').onsubmit = async e => {
 $('feedText').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') feedOpen(false); });
 
 // ---------- Bildrate und Grafikstufe ----------
-const saved = store.get('grafik'), gov = new Governor(/^[0-4]$/.test(saved) ? +saved : /^a[0-4]$/.test(saved) ? Math.max(small() ? 0 : 2, +saved[1]) : small() ? 1 : 3); if (/^[0-4]$/.test(saved)) gov.auto = false;
-const keepLevel = () => store.set('grafik', (gov.auto ? 'a' : '') + gov.level);
-gov.onChange = (l, why) => { board.quality(LEVELS[l]); keepLevel(); if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`); drawGfx(); };
+const saved = store.get('grafik'), gov = new Governor(store.get('leistung'), /^[0-4]$/.test(saved) ? +saved : undefined); gov.auto = !/^[0-4]$/.test(saved);      // «grafik»: von Hand gewählt. «leistung»: was dieses Gerät erwiesenermassen schafft
+gov.onKeep = m => store.set('leistung', m);
+gov.onChange = (l, why) => {
+  drawGfx(); if (why === 'up') { gov.busy = true; void board.raise(LEVELS[l], () => gov.level === l).finally(() => { if (gov.level === l) gov.busy = false; }); return; }
+  gov.busy = false; board.quality(LEVELS[l]); if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`);
+};
 function graph(cv: HTMLCanvasElement, big: boolean) {
   const c = cv.getContext('2d')!, w = cv.width, h = cv.height, v = gov.hist, n = big ? 60 : 20, top = Math.max(70, ...v), y = (f: number) => h - 3 - (Math.min(f, top) / top) * (h - 8); c.clearRect(0, 0, w, h);
   if (big) { c.font = '800 20px "Alegreya Sans"'; for (const f of [30, 60]) { c.strokeStyle = 'rgba(190,205,255,.25)'; c.lineWidth = 2; c.beginPath(); c.moveTo(34, y(f)); c.lineTo(w, y(f)); c.stroke(); c.fillStyle = '#b9c3e6'; c.fillText(String(f), 6, y(f) + 7); } }
@@ -369,7 +372,7 @@ function drawGfx() {
   text($('gfxNote'), `${f} Bilder pro Sekunde, das langsamste brauchte ${Math.round(gov.worst)} ms. ${gov.auto ? `Die Automatik hat «${LEVELS[gov.level].name}» gewählt.` : `Fest auf «${LEVELS[gov.level].name}».`}`); graph($<HTMLCanvasElement>('gfxLine'), true);
   $('gfxSet').querySelectorAll('button').forEach((q, i) => q.classList.toggle('on', i ? !gov.auto && gov.level === LEVELS.length - i : gov.auto));
 }
-$('gfxSet').append(...['Automatisch', ...LEVELS.map(l => l.name).reverse()].map((t, i) => { const b = el('button', '', t) as HTMLButtonElement; b.onclick = () => { gov.choose(i ? LEVELS.length - i : -1); keepLevel(); drawGfx(); }; return b; }));
+$('gfxSet').append(...['Automatisch', ...LEVELS.map(l => l.name).reverse()].map((t, i) => { const b = el('button', '', t) as HTMLButtonElement; b.onclick = () => { gov.choose(i ? LEVELS.length - i : -1); store.set('grafik', i ? String(LEVELS.length - i) : ''); drawGfx(); }; return b; }));
 for (const id of ['full', 'fullMenu']) { show(id, document.fullscreenEnabled); $(id).onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Dein Browser erlaubt hier kein Vollbild.', true)); }
 $('fps').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; $('gfxMenu').onclick = () => { show('gfx', !!$('gfx').hidden); drawGfx(); }; setInterval(() => board && (!$('hud').hidden || !$('gfx').hidden) && drawGfx(), 1000);
 
@@ -396,6 +399,6 @@ requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); layout(); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
   document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); void attract();
   const c = new URLSearchParams(location.search).get('raum'); if (isServer && c && /^[A-Za-z]{4}$/.test(c)) code.value = c.toUpperCase();
-  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) gov.push(t - before); } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
+  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
 }, 30));
 (async () => { const api = await (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude?.use('room').catch(() => null); if (api) roomApi = api as RoomApi; })();

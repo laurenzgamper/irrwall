@@ -15,9 +15,14 @@ export interface Why {
   answer: number;                                 // so viele eigene oder fremde Leute treffen diesen Gegner schon
   short: boolean;                                 // sie kommt nach grober Rechnung noch durch
   reach: number;                                  // Felder des Wegs in Reichweite
-  spot: 'high' | 'wall' | 'free'; neighbours: number; longer: number; bonus: number;
+  spot: 'high' | 'wall' | 'free'; neighbours: number; bonus: number;
+  longer: number;                                 // so viele Felder Weg kämen mit einer Reihe Palisaden dazu, gezählt in Reichweite der Figur
 }
-export interface Advice { act: 'build' | 'up' | 'row' | 'ready'; kind: UnitKind; cells: number[]; level: number; cost: number; why: Why }
+export interface Advice { act: 'build' | 'up' | 'row' | 'ready'; kind: UnitKind; cells: number[]; level: number; cost: number; why: Why;
+  /** Nur beim Tipp zu Palisaden: `kind` und `cells` nennen die Figur, bei der sie etwas bringen. Die Reihe selbst baut man von Hand, `row` ist ein Beispiel für Bots und Tests. */
+  row?: number[] }
+/** So viele Wellen lang kommt nach einem Tipp zu Palisaden kein neuer. */
+export const TIP_REST = 3;
 
 /** Punkte unter den drei Flugbahnen eines Tors, etwa ein Feld auseinander. */
 const skies = new Map<string, [number, number][]>();
@@ -69,8 +74,8 @@ export function skyWatch(s: Sim, slot: number): { kind: FolkKind; spare: number;
   return null;
 }
 
-/** Der nächste sinnvolle Schritt für diese Person. `last` ist der vorige Rat: Er bleibt stehen, solange nichts deutlich besser ist. */
-export function advise(s: Sim, slot: number, last: Advice | null = null): Advice | null {
+/** Der nächste sinnvolle Schritt für diese Person. `last` ist der vorige Rat: Er bleibt stehen, solange nichts deutlich besser ist. `hush` lässt den Tipp zu Palisaden weg. */
+export function advise(s: Sim, slot: number, last: Advice | null = null, hush = false): Advice | null {
   const me = s.players[slot], m = s.map; if (!me || !s.running) return null;
   const isOn = (i: number) => !!s.players[i]?.online, mine = (c: number) => mayBuild(m, c, slot, isOn), units = [...s.units.values()], folk = units.filter(u => u.kind !== 'wall') as (typeof units[0] & Spot)[];
   // Wer eine eigene Bahn hat, hütet sie. In der Stadt und ohne eigene Bahn zählen alle offenen Tore.
@@ -87,7 +92,7 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
   let best: Advice | null = null, bv = 0;
   const offer = (a: Omit<Advice, 'why'>, value: number, why: () => Why, price = a.cost) => {
     const wait = Math.max(0, a.cost - me.gold) / income, stay = last && last.act === a.act && last.kind === a.kind && last.cells[0] === a.cells[0] ? 1.3 : 1;
-    const due = sky && a.act !== 'up' && UNITS[a.kind].dmg && UNITS[a.kind].air;      // wer als Erste gegen Fliegende hilft, darf warten, und alles andere wartet auf sie
+    const due = sky && a.act === 'build' && UNITS[a.kind].dmg && UNITS[a.kind].air;      // wer als Erste gegen Fliegende hilft, darf warten, und alles andere wartet auf sie
     if (wait > (due ? 3 : 1.6)) return; const v = (value / Math.max(3, price)) * stay * (sky && !due && a.cost > sky.spare ? 0.02 : due && sky.now ? 5 : 1) / (1 + wait * (due ? 0.6 : 1.5)); if (v > bv) { bv = v; best = { ...a, why: why() }; }
   };
   const reason = (i: number, k: UnitKind, cell: number, r: number, over: Partial<Why> = {}): Why => {
@@ -141,15 +146,19 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
     offer({ act: 'build', kind, cells: [t.cell], level: 1, cost: d.cost }, t.v * 0.5 ** Math.max(0, folk.filter(u => u.kind === kind).length - 2), () => reason(g, kind, t.cell, reachOf(kind, 1, t.b), d.rank === 6 ? { reason: 'help', neighbours: t.n } : crop >= d.cost && CREEPS[foes[g].kind].fly === false && folk.filter(u => u.kind === kind).length < 3 ? { reason: 'harvest', bonus: d.harvest } : { neighbours: t.n }), Math.max(d.cost * 0.5, d.cost - crop * 0.5));
   }
 
-  // ---------- Eine Reihe Palisaden ----------
-  if (folk.length > 1) for (const g of gates) {
-    const G = m.gates[g], from = ways[g].length; if (!mine(G.cell) && slot < m.gates.length) continue;
+  // ---------- Tipp zu Palisaden ----------
+  // Ein Umweg nützt nur, wo schon jemand steht. Darum zählt nicht, wie lang der Weg wird, sondern was die eigenen Leute dadurch mehr treffen.
+  if (!hush && folk.length > 1) for (const g of gates) {
+    const G = m.gates[g]; if (!mine(G.cell) && slot < m.gates.length) continue;
+    const near = folk.filter(u => UNITS[u.kind].dmg && UNITS[u.kind].ground).map(u => { const b = buffsAt(u.cell, units, m), r = reachOf(u.kind, u.level, b); return { u, b, r, n: cover(ways[g], u.cell, r) }; });
     for (const y of lanes(m, g)) for (const gap of ends(m, g, y)) {
       const cells: number[] = []; for (let x = G.rect[0]; x <= G.rect[2]; x++) { const c = x + y * W; if (x !== gap && !s.blocked[c] && !m.keep[c]) cells.push(c); } if (!cells.length || s.blocked[gap + y * W]) continue;
-      const b = s.blocked.slice(); for (const c of cells) b[c] = 1; const d = flow(b, [m.exit]); if (m.gates.some(q => d[q.cell] > 1e8) || bridgeShut(m, b)) continue; const way = pathCells(b, m, g, d), longer = way.length - from; if (longer < 3) continue;
       if (s.creeps.some(c => !CREEPS[c.kind].fly && Math.abs(c.y - y) < 1.6)) continue;
-      const add = foes.map(f => (f.gate === g && !CREEPS[f.kind].fly ? (f.have + f.need * 0.5) * (longer / from) : 0)), v = gain(add), order = gap - G.rect[0] < G.rect[2] - gap ? cells.reverse() : cells;      // zuerst weit weg von der Lücke
-      offer({ act: 'row', kind: 'wall', cells: order, level: 1, cost: cells.length * UNITS.wall.cost }, v.sum, () => ({ ...reason(v.best, 'wall', cells[0], 0), longer }));
+      const b = s.blocked.slice(); for (const c of cells) b[c] = 1; const d = flow(b, [m.exit]); if (m.gates.some(q => d[q.cell] > 1e8) || bridgeShut(m, b)) continue;
+      const way = pathCells(b, m, g, d), add = foes.map(() => 0); let star: typeof near[0] | null = null, top = 0, n = 0;
+      for (const q of near) { const more = cover(way, q.u.cell, q.r) - q.n; if (more > 1) n++; if (q.u.owner === slot && more > top) { top = more; star = q; } if (more) foes.forEach((f, i) => { if (f.gate === g && !CREEPS[f.kind].fly) add[i] += harm(q.u.kind, q.u.level, q.b, f, q.n + more, q.u.grow) - now.get(q.u.cell)![i]; }); }
+      if (!star || top < 3) continue; const v = gain(add), at = star, order = gap - G.rect[0] < G.rect[2] - gap ? cells.reverse() : cells;      // zuerst weit weg von der Lücke
+      offer({ act: 'row', kind: at.u.kind, cells: [at.u.cell], level: at.u.level, cost: cells.length * UNITS.wall.cost, row: order }, v.sum, () => ({ ...reason(v.best, at.u.kind, at.u.cell, at.r), reach: at.n, longer: top, neighbours: n }));
     }
   }
   if (best && (best as Advice).cost > me.gold && s.phase === 'build' && !me.ready && me.gold < 10) return { act: 'ready', kind: (best as Advice).kind, cells: [], level: 0, cost: 0, why: { ...(best as Advice).why, bonus: Math.floor(Math.max(0, s.timer) / 4) } };
@@ -171,4 +180,4 @@ function scout(s: Sim, gates: number[]): Foe[] {
 }
 
 /** Die Befehle, die einen Rat ausführen. */
-export const orders = (a: Advice): Command[] => (a.act === 'ready' ? [{ k: 'ready' }] : a.act === 'up' ? [{ k: 'up', cell: a.cells[0] }] : a.cells.map(cell => ({ k: 'build', cell, kind: a.kind })));
+export const orders = (a: Advice): Command[] => (a.act === 'ready' ? [{ k: 'ready' }] : a.act === 'up' ? [{ k: 'up', cell: a.cells[0] }] : a.act === 'row' ? a.row!.map(cell => ({ k: 'build', cell, kind: 'wall' })) : [{ k: 'build', cell: a.cells[0], kind: a.kind }]);
