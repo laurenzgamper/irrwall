@@ -2,8 +2,8 @@
 // auf dem Cloudflare-Server, im Browser (Einzelspiel) und in den Balance-Bots.
 import {
   W, H, TICK, SPEEDS, MAX_PLAYERS, START_LIVES, START_GOLD, SELL_RATE, FIRST_BREAK, BREAK, HURRY,
-  UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, EARLY, ARMOR_GROWTH, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
-  MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_RING, KING_CAP, KIND_CAP, KING_RING, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME,
+  UNITS, UNIT_KINDS, RACES, CREEPS, CREEP_KINDS, WAVES, HP_GROWTH, EARLY, LANE_HP, TOWN_HP, TOWN_EVERY, TOWN_PAY, LANE_SWARM, WAVE_GOLD, DIFFICULTY,
+  MAX_LEVEL, UP_COST, UP_DMG, UP_RANGE, UP_RING, KING_CAP, KING_RING, HIGH, MUD, SHOVE, ULT_TIME, ULT_WAIT, BURN_TIME,
   BLAST, MELT, HOT, HEAT, COALS, TRAIL, GROWTH, HARVEST, GIANT, HOP, BURST, FREEZE, QUAKE, RIDGE, CURSE, RISE,
 } from './config.ts';
 import { MAPS, TOWN, laterGates, mayBuild } from './maps.ts';
@@ -137,7 +137,7 @@ export function buffsAt(cell: number, units: Iterable<{ cell: number; kind: Unit
   if (reach) out.reach = high + reach; return out;
 }
 
-export type Refusal = '' | 'gold' | 'occupied' | 'path' | 'bridge' | 'creep' | 'phase' | 'king' | 'many' | 'race' | 'zone';
+export type Refusal = '' | 'gold' | 'occupied' | 'path' | 'bridge' | 'creep' | 'phase' | 'king' | 'race' | 'zone';
 
 export class Sim {
   phase: Phase = 'lobby';
@@ -263,12 +263,12 @@ export class Sim {
     for (const c of this.creeps) if (!CREEPS[c.kind].fly && c.tx >= 0 && c.ty >= 0 && c.ty < H && d[c.tx + c.ty * W] >= FAR) return 'path';
     return '';
   }
-  /** Regeln, die nur für diese Person gelten: eigene Bahn, eigenes Volk, ein König, höchstens drei vom Gleichen. */
+  /** Regeln, die nur für diese Person gelten: eigene Bahn, eigenes Volk, ein König. */
   allowed(slot: number, kind: UnitKind, cell = -1): Refusal {
     if (cell >= 0 && !mayBuild(this.map, cell, slot, q => this.isOn(q))) return 'zone';
     if (kind === 'wall') return '';
     if (UNITS[kind]?.race !== this.players[slot]?.race) return 'race';
-    return UNITS[kind].rank === 5 ? (this.kings(slot) >= KING_CAP ? 'king' : '') : this.count(slot, kind) >= KIND_CAP ? 'many' : '';
+    return UNITS[kind].rank === 5 && this.kings(slot) >= KING_CAP ? 'king' : '';
   }
   private build(p: Player, cell: number, kind: UnitKind): Refusal {
     const no = this.canBuild(cell, kind, p.gold) || this.allowed(p.slot, kind, cell);
@@ -353,10 +353,8 @@ export class Sim {
   creepHp(kind: CreepKind, wave = this.wave) {
     return CREEPS[kind].hp * Math.pow(HP_GROWTH, wave - 1) * (EARLY[wave - 1] ?? 1) * DIFFICULTY[this.diff].hp * (this.map.town ? TOWN_HP : LANE_HP)[Math.min(MAX_PLAYERS, this.load) - 1];
   }
-  /** Rüstung eines Gegners in dieser Welle. Sie zieht von jedem Treffer so viel Schaden ab, siehe `hurt`. */
-  creepArmor(kind: CreepKind) { const a = CREEPS[kind].armor; return a ? a + ARMOR_GROWTH * (this.wave - 1) : 0; }
   /** Was ein Gegner aus einer Gruppe von `n` aushält und jeder Person bringt. Zu mehreren kommen weniger, dafür zähere, siehe `startWave`. */
-  foe(kind: CreepKind, n: number) { const worth = this.load > 1 ? n / LANE_SWARM(n) : 1; return { hp: this.creepHp(kind) * worth, armor: this.creepArmor(kind), gold: (CREEPS[kind].gold * worth) / this.load }; }
+  foe(kind: CreepKind, n: number) { const worth = this.load > 1 ? n / LANE_SWARM(n) : 1; return { hp: this.creepHp(kind) * worth, gold: (CREEPS[kind].gold * worth) / this.load }; }
   private startWave() {
     this.phase = 'wave'; this.waveTime = 0; this.queue = [];
     this.open = this.doors(); this.reflow(); const load = this.load, extra = this.map.town ? this.open.filter(i => this.isOn(i)) : [], turn = extra.length && extra.length < this.open.length ? [...this.open, ...extra] : this.open, gates = turn.length;      // die eigenen Tore sind doppelt so oft dran wie die später geöffneten
@@ -373,7 +371,7 @@ export class Sim {
     const lane = def.fly ? [-2, 2, 0][id % 3] : 0, gx = G.cell % W, gy = (G.cell / W) | 0;
     this.creeps.push({
       id, kind, x: gx + lane, y: gy + G.side, tx: gx + lane, ty: def.fly ? (G.side < 0 ? G.rect[3] : G.rect[1]) : gy, leg: def.fly ? 1 : 0, hp, max: hp, gate, out: one, gold: def.gold * worth / this.load,
-      armor: this.creepArmor(kind), slow: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burner: null, frost: 0, iceT: 0, steady: 0, hexT: 0,
+      armor: def.armor, slow: 0, slowT: 0, stunT: 0, burn: 0, burnT: 0, burner: null, frost: 0, iceT: 0, steady: 0, hexT: 0,
     });
   }
 
@@ -671,7 +669,7 @@ export class Sim {
   private hurt(c: Creep, raw: number, t: Unit): boolean {
     if (c.hp <= 0) return false;
     const armor = c.armor && c.armor * (1 - UNITS[t.kind].pierce) * (c.burnT > 0 ? 1 - this.help('melt', c.x, c.y, MELT) : 1);
-    return this.wound(c, Math.max(raw * 0.25, raw - armor), t);
+    return this.wound(c, raw * (1 - armor), t);
   }
   private wound(c: Creep, raw: number, t: Unit): boolean {
     if (c.hp <= 0) return false;

@@ -13,7 +13,7 @@ import { solo, server, room, newCode } from './net.ts';
 import type { Session, RoomApi } from './net.ts';
 import { Sim, encode, isBoss, asUnit, HOST_ONLY, unitDamage, ultDamage, unitRange, helpRange, hops, upgradeCost, buffsAt, colOf, rowOf } from '../shared/sim.ts';
 import type { Command, Creep, Snapshot, UnitView } from '../shared/sim.ts';
-import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, KIND_CAP, KING_CAP, HARVEST, GROWTH, FREEZE, LANE_SWARM, ULT_TIME, ULT_WAIT, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
+import { SPEEDS, UNITS, WAVES, CREEPS, CREEP_KINDS, DIFFICULTY, MAX_LEVEL, RANKS, GIFT, SELL_RATE, MAX_PLAYERS, RACES, KING_CAP, HARVEST, GROWTH, FREEZE, LANE_SWARM, ULT_TIME, ULT_WAIT, TOWN_EVERY, TOWN_PAY } from '../shared/config.ts';
 import { TIPS } from './tips.ts';
 import { because, button, headline, mirror, PLURAL } from './coach.ts';
 import { advise, orders, TIP_REST } from '../shared/coach.ts';
@@ -142,7 +142,7 @@ function giftOpen(to: number) {
 const giftClose = () => { giftTo = -1; show('gift', false); };
 /** Was die Werte bedeuten. Am Computer erscheint es beim Darüberfahren, auf dem Handy beim Tippen auf die Figur. */
 const MEANS: Record<string, string> = {
-  Schaden: 'So viel Leben kostet ein Treffer. Rüstung zieht davon etwas ab.', Angriffe: 'So oft greift die Figur pro Sekunde an.', Reichweite: 'So viele Felder weit greift die Figur an. Eine Palisade ist ein Feld breit.',
+  Schaden: 'So viel Leben kostet ein Treffer. Rüstung schluckt einen Teil davon.', Angriffe: 'So oft greift die Figur pro Sekunde an.', Reichweite: 'So viele Felder weit greift die Figur an. Eine Palisade ist ein Feld breit.',
   Ziele: 'Diese Gegner kann die Figur angreifen. Harpyien sind in der Luft, alle anderen am Boden.', Ernte: 'So viel Gold bringt sie nach einer Welle. Der Betrag steigt jedes Mal, bis zum Höchstwert.',
   'Steht auf': 'So viele Tote stehen in der Reichweite als Skelett auf, wenn der Schattenhof sie getötet hat.', 'Hilft im Umkreis': 'So viele Felder weit hilft der König seinen Nachbarn.', Umkreis: 'So viele Felder weit wirkt das Haus.',
   'Rüstung weg': 'So viel Rüstung verlieren Gegner, die im Umkreis brennen.', Wachstum: 'So viel schneller wachsen die Nachbarn, und so viel mehr Schaden machen sie höchstens.', 'Friert ein nach': 'Nach so vielen Treffern des Firnvolks steckt ein Gegner im Eis.',
@@ -170,9 +170,9 @@ const up2 = (t: UnitView) => (t.kind !== 'wall' && t.level < MAX_LEVEL ? UNITS[t
 const LOAD = `Sie lädt, solange die Figur angreift, und ist nach rund ${ULT_TIME} Sekunden bereit. ${ULT_WAIT} Sekunden später löst sie von selbst aus.`;
 /** Was da kommt: Werte in dieser Welle, bei dieser Schwierigkeit und Personenzahl, dazu wer aus dem eigenen Volk hilft. Alles aus den Regeln gerechnet. */
 function aboutFoe(k: CreepKind, n: number): Node[] {
-  const d = CREEPS[k], f = mirror(snap!).foe(k, n), st = el('div', 'st'), add = (a: string, b: string) => st.append(el('span', '', a + ' ', el('b', '', b))), big = isBig(k), quick = d.speed > 2, swarm = n > 12, p: string[] = [];
-  add('Leben', zahl(f.hp)); add('Rüstung', f.armor ? nf(f.armor) : 'keine'); add('Tempo', `${nf(d.speed)} Felder pro Sekunde`); if (f.gold) add('Bringt', `${f.gold < 10 && f.gold % 1 ? nf(f.gold) : zahl(f.gold)} Gold`); add('Kostet beim Durchkommen', `${d.lives} Leben`);
-  if (d.fly) p.push('Fliegt über Palisaden hinweg. Viele Figuren treffen nur am Boden.'); if (f.armor) p.push(`Die Rüstung zieht von jedem Treffer bis zu ${nf(f.armor)} Schaden ab. Viele schwache Treffer nützen darum wenig.`); if (big) p.push('Einfrieren und Bremsen wirken nur schwach.'); if (quick) p.push('Läuft viel schneller als die anderen.'); if (!d.fly && swarm) p.push('Kommt in einer grossen Gruppe, dicht hintereinander.'); if (!p.length) p.push('Geht zu Fuss und hat keine Rüstung.');
+  const d = CREEPS[k], f = mirror(snap!).foe(k, n), st = el('div', 'st'), add = (a: string, b: string) => st.append(el('span', '', a + ' ', el('b', '', b))), big = isBig(k), quick = d.speed > 2, swarm = n > 12, part = `${Math.round(d.armor * 100)} %`, p: string[] = [];
+  add('Leben', zahl(f.hp)); add('Rüstung', d.armor ? part : 'keine'); add('Tempo', `${nf(d.speed)} Felder pro Sekunde`); if (f.gold) add('Bringt', `${f.gold < 10 && f.gold % 1 ? nf(f.gold) : zahl(f.gold)} Gold`); add('Kostet beim Durchkommen', `${d.lives} Leben`);
+  if (d.fly) p.push('Fliegt über Palisaden hinweg. Viele Figuren treffen nur am Boden.'); if (d.armor) p.push(`Die Rüstung schluckt ${part} von jedem Treffer. Ritter, Magier und Könige schlagen zum Teil hindurch.`); if (big) p.push('Einfrieren und Bremsen wirken nur schwach.'); if (quick) p.push('Läuft viel schneller als die anderen.'); if (!d.fly && swarm) p.push('Kommt in einer grossen Gruppe, dicht hintereinander.'); if (!p.length) p.push('Geht zu Fuss und hat keine Rüstung.');
   const own = myRace().units.map(u => UNITS[u]), good = own.filter(u => (d.fly ? u.air : d.armor ? u.ground && u.pierce >= 0.5 || !!u.help?.melt : swarm || quick ? u.ground && !!(u.splash || u.cone || u.nova || u.line || u.chain || u.summon) : false)).map(u => u.name);
   return [el('div', 'name', d.name), st, ...p.map(t => el('p', '', t)), ...(good.length ? [el('p', 'buff', `Dagegen helfen bei dir: ${und(good)}.`)] : [])];
 }
@@ -192,13 +192,13 @@ function sellFor(t: UnitView) { let v = UNITS[t.kind].cost; if (t.kind === 'wall
 /** Ohne Maus gibt es keine Erklärung beim Darüberfahren, darum steht auf den Knöpfen, was sie tun. */
 const NAMES: Record<string, string> = { upBtn: 'Ausbauen', ultBtn: 'Spezial', moveBtn: 'Umziehen', sellBtn: 'Entlassen', pingBtn: 'Zeigen', backCard: 'Zurück' };
 function drawCard(s: Snapshot, gold: number) {
-  const t = board.units.find(q => q.cell === board.selected), up = t ? upgradeCost(t.kind, t.level) : 0, own = t && (t.owner === ses!.slot || !s.p[t.owner]?.[3]), mine = board.units.filter(u => u.owner === ses!.slot), ready = mine.filter(u => u.energy > 0.99).length, K = kit(), full = K.map(k => k !== 'wall' && mine.filter(u => u.kind === k).length >= (UNITS[k].rank === 5 ? KING_CAP : KIND_CAP)), fulls = full.map(Number).join('');
+  const t = board.units.find(q => q.cell === board.selected), up = t ? upgradeCost(t.kind, t.level) : 0, own = t && (t.owner === ses!.slot || !s.p[t.owner]?.[3]), mine = board.units.filter(u => u.owner === ses!.slot), ready = mine.filter(u => u.energy > 0.99).length, K = kit(), full = K.map(k => k !== 'wall' && UNITS[k].rank === 5 && mine.filter(u => u.kind === k).length >= KING_CAP), fulls = full.map(Number).join('');
   const key = t ? ['t', t.cell, t.kind, t.level, t.fresh, gold >= up, own, s.ph, t.energy > 0.99, ...(t.kind === 'wall' ? K.map(k => +(gold >= UNITS[k].cost)) : []), fulls].join() : 'b' + K.map(k => +(gold >= UNITS[k].cost)).join('') + board.tool + s.p.length + '.' + fulls + Math.min(ready, 9); if (key === keyCard) return; keyCard = key; const c = $('card'); if (!touch && tipOf === 'card') tip(null);
   const cell = (k: string, body: Node, f: () => void, o: { em?: string; bc?: string; cls?: string; id?: string; tip?: () => Node[]; off?: string } = {}) => { const b = el('button', o.cls ?? '', el('kbd', '', k), body) as HTMLButtonElement; if (o.em) b.append(el('em', '', o.em)); if (touch && o.id && NAMES[o.id]) b.append(el('small', '', NAMES[o.id])); if (o.bc) b.style.setProperty('--bc', o.bc); if (o.id) b.id = o.id; if (o.off) b.setAttribute('aria-disabled', 'true'); let long = 0, read = false;      // nie `disabled`: Gesperrte Knöpfe melden kein Darüberfahren und blieben ohne Erklärung
     b.onclick = () => { if (read) { read = false; return; } if (!o.off) return f(); if (touch && o.tip) tip(o.tip(), 12, 'held'); else toast(o.off, true); };
     if (o.tip && !touch) { b.onmouseenter = () => tip(o.tip!(), 0, 'card'); b.onmouseleave = () => { if (tipOf === 'card') tip(null); }; }
     if (o.tip && touch) { b.onpointerdown = () => { read = false; long = window.setTimeout(() => { read = true; navigator.vibrate?.(12); tip(o.tip!(), 12, 'held'); }, 420); }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(long); b.oncontextmenu = e => e.preventDefault(); } return b; };
-  const list: Node[] = [], buyable = (k: UnitKind, i: number, price: number, f: () => void, on = false) => cell(KEYS[i], pic(k), f, { id: 'b-' + k, em: full[i] ? (i === 7 ? 'steht' : 'genug') : String(price), bc: bg(k), cls: (gold < price || full[i] ? 'poor ' : '') + (on ? 'on ' : '') + (i === 7 ? 'king' : ''), tip: () => about(k) });
+  const list: Node[] = [], buyable = (k: UnitKind, i: number, price: number, f: () => void, on = false) => cell(KEYS[i], pic(k), f, { id: 'b-' + k, em: full[i] ? 'steht' : String(price), bc: bg(k), cls: (gold < price || full[i] ? 'poor ' : '') + (on ? 'on ' : '') + (i === 7 ? 'king' : ''), tip: () => about(k) });
   const spark = 'M13 2 4 14h7l-1 8 10-13h-7z';
   if (t) {
     if (up) list.push(cell('E', pic(t.kind, t.level + 1, t.owner), () => gold >= up ? send({ k: 'up', cell: t.cell }) : toast(`Dafür fehlen dir ${up - gold} Gold.`, true), { id: 'upBtn', em: String(up), bc: '#4fa83a', cls: 'wide' + (gold < up ? ' poor' : ''), tip: () => [el('span', 'cost', String(up)), el('div', 'name', `Ausbau auf Stufe ${t.level + 1}`), el('p', '', UNITS[t.kind].ups[t.level - 1]), stats(t.kind, t.level, true), ...ultLine(t.kind, t.level + 1)] }));
@@ -224,9 +224,8 @@ const about = (k: UnitKind) => [el('span', 'cost', String(UNITS[k].cost)), el('d
 function place(cell: number, kind: UnitKind, gold: number, quiet = false) {
   const say = (m: string) => { if (!quiet) toast(m, true); }, cost = UNITS[kind].cost;
   if (UNITS[kind].rank === 5 && board.units.some(u => u.owner === ses!.slot && UNITS[u.kind].rank === 5)) return say('Du hast schon einen König. Mehr als einer geht nicht.');
-  if (kind !== 'wall' && board.units.filter(u => u.owner === ses!.slot && u.kind === kind).length >= KIND_CAP) return say(`${UNITS[kind].name}: Drei davon stehen schon, mehr geht nicht. Bau sie lieber aus.`);
   if (gold < cost) return say(`Dafür fehlen dir ${cost - gold} Gold.`); const no = allowed(cell, kind, gold);
-  if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der ${home1()}.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Anhöhe kommt kein Gegner. Stell dort lieber jemanden hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : no === 'bridge' ? shutText() : 'Hier kannst du nicht bauen.');
+  if (no) return say(no === 'zone' ? `Das ist die Bahn von ${laneOf(cell)}. Baue auf deiner Bahn oder vor der ${home1()}.` : no === 'occupied' && board.map.high[cell] && kind === 'wall' ? 'Auf die Anhöhe kommt kein Gegner, eine Palisade nützt hier nichts. Stell eine Figur hinauf.' : no === 'creep' ? 'Hier läuft gerade ein Gegner durch.' : no === 'path' ? 'Hier würdest du den Weg ganz versperren.' : no === 'bridge' ? shutText() : 'Hier kannst du nicht bauen.');
   send({ k: 'build', cell, kind }); if (touch) tip(null); if (kind !== 'wall') setTimeout(() => speak(cell, kind), 180); if (UNITS[kind].rank === 5) setTool(null);
 }
 const shutText = () => (board.map.town ? 'So wäre ein Stadttor zu. Lass davor eine Lücke.' : 'So wäre eine Brücke zu. Lass davor eine Lücke.');
@@ -396,8 +395,8 @@ $('feedText').addEventListener('keydown', e => { e.stopPropagation(); if (e.key 
 const saved = store.get('grafik'), gov = new Governor(store.get('leistung'), /^[0-4]$/.test(saved) ? +saved : undefined); gov.auto = !/^[0-4]$/.test(saved);      // «grafik»: von Hand gewählt. «leistung»: was dieses Gerät erwiesenermassen schafft
 gov.onKeep = m => store.set('leistung', m);
 gov.onChange = (l, why) => {
-  drawGfx(); if (why === 'up') { gov.busy = true; void board.raise(LEVELS[l], () => gov.level === l).finally(() => { if (gov.level === l) gov.busy = false; }); return; }
-  gov.busy = false; board.quality(LEVELS[l]); if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`);
+  drawGfx(); if (why !== 'hand' && why !== 'start') { if (!board.menu && why === 'down') toast(`Grafik auf «${LEVELS[l].name}» gestellt, damit es flüssig läuft.`); gov.busy = true; void board.raise(LEVELS[l], () => gov.level === l).finally(() => { if (gov.level === l) gov.busy = false; }); return; }
+  gov.busy = false; board.quality(LEVELS[l]);
 };
 function graph(cv: HTMLCanvasElement, big: boolean) {
   const c = cv.getContext('2d')!, w = cv.width, h = cv.height, v = gov.hist, n = big ? 60 : 20, top = Math.max(70, ...v), y = (f: number) => h - 3 - (Math.min(f, top) / top) * (h - 8); c.clearRect(0, 0, w, h);
@@ -434,8 +433,11 @@ $('testBtn').onclick = testOpen; $('benchGo').onclick = () => void testRun(); $(
 addEventListener('resize', layout); layout(); coachSet(coachOn);
 requestAnimationFrame(() => setTimeout(() => {
   try { board = new Board($('game')); layout(); } catch (e) { console.error(e); $('load').querySelector('span')!.textContent = 'Dein Browser zeigt hier kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
-  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void board.warm(); for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); void attract();
+  document.documentElement.style.setProperty('--stone', `url(${stoneUrl()})`); board.onTap = onTap; board.onCancel = () => { if (board.selected >= 0) { board.selected = -1; setTool(lastTool); } else setTool(null); }; board.onShout = shout; board.onStreak = streak; board.onSound = (n, l, x, v) => speaker.play(n, l, x, v); board.onLeak = () => { if (board.menu) return; $('hurt').className = 'on'; clearTimeout(hurtT); hurtT = window.setTimeout(() => ($('hurt').className = ''), 90); }; board.quality(LEVELS[gov.level]); if (fein) { board.finest = +fein[1]; board.gain = +fein[2]; } void attract();
   const c = new URLSearchParams(location.search).get('raum'); if (isServer && c && /^[A-Za-z]{4}$/.test(c)) code.value = c.toUpperCase();
-  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('load').className = 'off'; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
+  let before = 0; const loop = (t: number) => { if (!(window as { irrwallHold?: boolean }).irrwallHold) { if (!testing) board.frame(); if (before && !document.hidden && !testing) { gov.play = !board.menu && snap?.ph === 'wave'; gov.push(t - before); }; } before = t; requestAnimationFrame(loop); }; Object.assign(window, { irrwall: { board, encode, gov, speaker, get ses() { return ses; }, get snap() { return snap; }, setTool, H } });
+  // Das Ladebild geht erst weg, wenn die Grafikkarte bereit ist und die ersten Bilder gezeichnet sind. Vorratsporträts kommen danach.
+  void board.warm().catch(console.error).finally(() => { requestAnimationFrame(loop); let n = 4;      // auf tiefer Stufe entsteht der Schatten erst im dritten Bild
+    const open = () => { if (n--) return void requestAnimationFrame(open); $('load').className = 'off'; for (const k of CREEP_KINDS) void iconSoon(k, 1, 0, false); }; open(); });
 }, 30));
 (async () => { const api = await (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude?.use('room').catch(() => null); if (api) roomApi = api as RoomApi; })();
