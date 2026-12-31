@@ -33,6 +33,12 @@ Alle Karten stehen in `shared/maps.ts` und liegen im selben Rahmen aus 61 mal 67
 | `mud` | Sumpf: Wer zu Fuss geht, kommt langsamer voran, siehe `MUD`. Bebaubar. |
 | `gates` | ein Tor je Bahn, mit der Seite, von der die Gegner kommen, und der Schlucht dahinter |
 
+`streams` sind Bäche. Auf offenem Land werden sie zur Furt: begehbar, langsam, nicht bebaubar. Überall sonst sind sie tiefes Wasser.
+
+Die Lichtung ist `wild`: Den Umriss eines Tals beschreiben `TAL` (allein) und `SEITENTAL` (zu mehreren) in `maps.ts` Zeile für Zeile, vom Tor zur Quelle. `4-12` ist offen, `^5-7` ein Felsen zum Besetzen. In den Zeilen von `fields` dürfen keine Hindernisse stehen, dort baut man Schlangenlinien. Wo eine Mauerreihe ihre Lücke haben kann, sagt `ends`, das benutzen auch Trainer und Bots. Rechne nie mit den Ecken von `rect`, dort kann Fels sein.
+
+Hügel, Ufer und Wald richten sich nach dem Umriss: `terrain.ts` rechnet einmal je Karte aus, wie weit es zum offenen Land ist, `hills` in `world.ts` macht daraus die Höhe. Eine neue Form braucht darum keine Arbeit an der Grafik.
+
 `MAPS[n]` ist die Karte für n Personen. `Sim.lay` legt sie beim Start aus, `Board.lay` baut dazu die Landschaft. Wer bauen darf, entscheidet allein `mayBuild`. Server, Oberfläche und Bots benutzen dieselbe Funktion.
 
 `MAPS[TOWN]` ist Winterthur. Karten nach echten Orten tragen zusätzlich `town`: Namen der Tore, Hügel, Bäche. Den Grundriss ringsum (Strassen, Parzellen, Hügel) rechnet `client/gfx/city.ts` aus, die Bauten stehen in `client/gfx/town.ts`, aufgestellt werden sie in `settle` (`world.ts`). Die vielen Häuser sind Instanzen von vierzehn Formen. Wer die Karte wählt, schickt den Befehl `map`, das Feld `ld` im Spielstand sagt es allen, `og` nennt die offenen Tore.
@@ -49,6 +55,7 @@ Eine neue Karte braucht nur einen Eintrag mit `make(...)`. Landschaft, kleine Ka
 - Die kleine Karte besteht aus drei Schichten: Land, Wege, Gegner. Nur die Gegner entstehen bei jedem Stand neu.
 - Der Boden wird nur einmal gezeichnet: Die Wiese in der Mitte ist deckend und kommt zuerst, der Trampelpfad verwirft leere Stellen vor der Lichtrechnung.
 - Der Schatten deckt nur ab, was die Kamera zeigt. So bleibt er auch auf grossen Karten scharf.
+- Der Weichzeichner beim Malen des Bodens (`turf`) läuft je Füllung einmal. Viele Flächen darum mit `rags` auf einmal füllen.
 - Neue Effekte müssen `keep` beachten, damit die Grafikstufen in `quality.ts` greifen.
 - Modelle und Bilder eines Volkes entstehen in der Lobby auf Vorrat (`prepare` in `main.ts`), Effektprogramme beim Laden (`warm` in `scene.ts`).
 

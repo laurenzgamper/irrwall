@@ -3,7 +3,7 @@
 // Ändern sich Preise, Werte, Wellen oder Völker, ändert sich sein Rat von selbst. Die Sätze dazu stehen in `client/coach.ts`.
 import { Sim, flow, pathCells, bridgeShut, buffsAt, unitDamage, unitRange, ultDamage, upgradeCost, colOf, rowOf } from './sim.ts';
 import { UNITS, CREEPS, WAVES, RACES, W, H, MAX_LEVEL, UP_DMG, UP_AURA, KING_AURA, BURN_TIME, ULT_TIME, ARMOR_GROWTH, LANE_SWARM, WAVE_GOLD, RISE } from './config.ts';
-import { mayBuild } from './maps.ts';
+import { ends, mayBuild } from './maps.ts';
 import type { GameMap } from './maps.ts';
 import type { Command } from './sim.ts';
 import type { Aura, CreepKind, FolkKind, UnitKind } from './config.ts';
@@ -112,11 +112,11 @@ export function advise(s: Sim, slot: number, last: Advice | null = null): Advice
   // ---------- Eine Reihe Palisaden ----------
   if (folk.length > 1) for (const g of gates) {
     const G = m.gates[g], from = ways[g].length; if (!mine(G.cell) && slot < m.gates.length) continue;
-    for (const y of lanes(m, g)) for (const gap of [G.rect[0], G.rect[2]]) {
+    for (const y of lanes(m, g)) for (const gap of ends(m, g, y)) {
       const cells: number[] = []; for (let x = G.rect[0]; x <= G.rect[2]; x++) { const c = x + y * W; if (x !== gap && !s.blocked[c] && !m.keep[c]) cells.push(c); } if (!cells.length || s.blocked[gap + y * W]) continue;
       const b = s.blocked.slice(); for (const c of cells) b[c] = 1; const d = flow(b, [m.exit]); if (m.gates.some(q => d[q.cell] > 1e8) || bridgeShut(m, b)) continue; const way = pathCells(b, m, g, d), longer = way.length - from; if (longer < 3) continue;
       if (s.creeps.some(c => !CREEPS[c.kind].fly && Math.abs(c.y - y) < 1.6)) continue;
-      const add = foes.map(f => (f.gate === g && !CREEPS[f.kind].fly ? (f.have + f.need * 0.5) * (longer / from) : 0)), v = gain(add), order = gap === G.rect[0] ? cells.reverse() : cells;      // zuerst weit weg von der Lücke
+      const add = foes.map(f => (f.gate === g && !CREEPS[f.kind].fly ? (f.have + f.need * 0.5) * (longer / from) : 0)), v = gain(add), order = gap - G.rect[0] < G.rect[2] - gap ? cells.reverse() : cells;      // zuerst weit weg von der Lücke
       offer({ act: 'row', kind: 'wall', cells: order, level: 1, cost: cells.length * UNITS.wall.cost }, v.sum, () => ({ ...reason(v.best, 'wall', cells[0], 0), longer }));
     }
   }

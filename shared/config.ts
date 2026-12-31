@@ -176,7 +176,7 @@ export const HP_GROWTH = 1.232;             // Lebenspunkte pro Welle
 /** Die ersten Wellen sind zäher, als die Kurve verlangt, sonst ist der Anfang gemütlich. */
 export const EARLY = [1.3, 1.3, 1.22, 1.08, 1.1, 1.05];
 export const ARMOR_GROWTH = 0.45;         // Rüstung pro Welle, nur bei gerüsteten Gegnern
-export const LANE_HP = [0.72, 0.75, 0.73, 0.72, 0.72, 0.73, 0.73, 0.73];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const LANE_HP = [0.72, 0.67, 0.63, 0.6, 0.63, 0.67, 0.71, 0.75];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
 /** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */
 export const TOWN_PAY = (wave: number) => 40 + 14 * wave;

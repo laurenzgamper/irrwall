@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, bridgeShut, buffsAt, encode, parcels, decodeUnits, decodeWalls, decodeCreeps, decodeCasts, pathCells, flow } from '../shared/sim.ts';
 import { HIGH, UNITS, UNIT_KINDS, RACES, START_GOLD, WAVES, WAVE_GOLD, TOWN_EVERY, HURRY } from '../shared/config.ts';
 import type { CreepKind } from '../shared/config.ts';
-import { W, H, MAPS, SHARED, TOWN, laterGates, mayBuild, solo } from '../shared/maps.ts';
+import { W, H, MAPS, SHARED, TOWN, ends, laterGates, mayBuild, solo } from '../shared/maps.ts';
 import { VOICES } from '../client/voices.ts';
 import { play, STYLES, rng } from '../tools/bots.ts';
 /** Feld der Einzelkarte, zeilenweise gezählt. */
@@ -56,7 +56,7 @@ test('Acht volle Bahnen gehen in Paketen zu höchstens 3,9 KB durch den Raum', (
   assert.ok(big <= 3920, 'grösstes Paket: ' + big); assert.ok(most <= 3, 'Pakete: ' + most); assert.ok(s.units.size > 1000, 'Felder: ' + s.units.size);
 });
 test('Sumpf bremst, Ritter werfen zurück, aber nie von der Bahn', () => {
-  const run = (mud: boolean, knights: boolean) => { const s = start(1); s.players[0].gold = 1e6; if (!mud) s.map = { ...s.map, mud: new Uint8Array(W * H) }; s.lives = 1e6; if (knights) for (let y = 3; y < 9; y++) for (const c of [5, 7]) assert.equal(s.command(0, { k: 'build', cell: solo(c, y), kind: 'hammer' }), ''); s.creepHp = () => 1e9; s.timer = 0; s.step(); let n = 0; while (s.lives === 1e6 && n++ < 6000) { s.step(); for (const c of s.creeps) assert.ok(!s.blocked[Math.round(c.x) + Math.round(c.y) * W] || c.y < 0, 'steht im Fels'); } return n; };
+  const run = (mud: boolean, knights: boolean) => { const s = start(1); s.players[0].gold = 1e6; if (!mud) s.map = { ...s.map, mud: new Uint8Array(W * H) }; s.lives = 1e6; if (knights) for (let y = 3; y < 9; y++) for (const c of [9, 11]) assert.equal(s.command(0, { k: 'build', cell: solo(c, y), kind: 'hammer' }), ''); s.creepHp = () => 1e9; s.timer = 0; s.step(); let n = 0; while (s.lives === 1e6 && n++ < 6000) { s.step(); for (const c of s.creeps) assert.ok(!s.blocked[Math.round(c.x) + Math.round(c.y) * W] || c.y < 0, 'steht im Fels'); } return n; };
   const plain = run(false, false), wet = run(true, false), hit = run(true, true); assert.ok(wet > plain + 20, `${plain} → ${wet}`); assert.ok(hit > wet + 20, `${wet} → ${hit}`);
 });
 test('Nur ein König pro Person und nur das eigene Volk', () => {
@@ -73,7 +73,7 @@ test('Niemand kann Gegner für immer festhalten', () => {
 });
 test('Jedes Volk kann sein Eigenes', () => {
   const run = (race: number, setup: (s: Sim) => void, secs: number) => { const s = new Sim(); s.join('A'); s.command(0, { k: 'race', r: race }); s.command(0, { k: 'start', diff: 1 }); s.players[0].gold = 1e5; setup(s); s.timer = 0; for (let i = 0; i < secs * 20; i++) s.step(); return s; };
-  const row = (s: Sim, kind: string) => { for (const c of [4, 6]) for (let y = 2; y < 9; y++) s.command(0, { k: 'build', cell: solo(c, y), kind: kind as 'coal' }); };
+  const row = (s: Sim, kind: string) => { for (const c of [9, 11]) for (let y = 2; y < 9; y++) s.command(0, { k: 'build', cell: solo(c, y), kind: kind as 'coal' }); };
   const crypt = run(3, s => row(s, 'crypt'), 9); assert.ok(crypt.minions.length > 0 || crypt.players[0].dmg > 0, 'Skelette');
   let frozen = false; const ice = run(2, s => { row(s, 'fish'); s.creepHp = () => 1e5; }, 1); for (let i = 0; i < 400; i++) { ice.step(); frozen ||= ice.creeps.some(c => c.iceT > 0); } assert.ok(frozen, 'Eis');
   const farm = run(1, s => row(s, 'gard'), 1), before = farm.players[0].gold; farm.creeps = []; (farm as unknown as { queue: unknown[] }).queue = []; farm.step(); assert.equal(farm.players[0].gold - before, WAVE_GOLD(1) + 3 * [...farm.units.values()].filter(u => u.kind === 'gard').length); assert.equal(farm.waves([...farm.units.values()][0]), 1);
@@ -112,8 +112,8 @@ test('Enge Schlangenlinie: Mauer, ein Feld Gang, Mauer geht in jedem Feld', () =
     const s = start(n); for (const p of s.players) p.gold = 1e5;
     s.map.gates.forEach((g, slot) => {
       // Vor der Schlucht bleibt eine Zeile frei, sonst wäre ihr Eingang zu
-      let k = 0; g.fields.forEach(([c0, r0, c1, r1], f) => { const d = g.side < 0 ? 1 : -1, last = f ? 0 : 1; for (let i = 1; i <= r1 - r0 - last; i += 2, k++) for (let c = c0; c <= c1; c++) if (c !== (k % 2 ? c0 : c1)) { const r = d > 0 ? r0 + i : r1 - i; assert.equal(s.command(slot, { k: 'build', cell: c + r * W, kind: 'wall' }), '', `Karte ${n}, Bahn ${slot}, Spalte ${c}, Zeile ${r}`); } });
-      assert.ok(s.routes[slot].length > 110, `Weg nur ${s.routes[slot].length} Felder`);
+      let k = 0; g.fields.forEach(([c0, r0, c1, r1], f) => { const d = g.side < 0 ? 1 : -1, last = f ? 0 : 1; for (let i = 1; i <= r1 - r0 - last; i += 2, k++) for (let c = c0, r = d > 0 ? r0 + i : r1 - i, gap = ends(s.map, slot, r)[k % 2 ? 0 : 1]; c <= c1; c++) if (c !== gap && !s.map.base[c + r * W]) { assert.equal(s.command(slot, { k: 'build', cell: c + r * W, kind: 'wall' }), '', `Karte ${n}, Bahn ${slot}, Spalte ${c}, Zeile ${r}`); } });
+      assert.ok(s.routes[slot].length > 110, `Weg auf Karte ${n} nur ${s.routes[slot].length} Felder`);
     });
   }
 });

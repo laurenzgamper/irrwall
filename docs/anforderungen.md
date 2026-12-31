@@ -18,7 +18,8 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 | S10 | Geht jemand, schliesst sich sein Tor ab der nächsten Welle, und seine Bahn steht allen offen. Wer später dazukommt, hilft überall. | Tests «eigene Bahn», «Überlauf» |
 | S11 | Die Karte fühlt sich gross an: Eine Bahn füllt den Bildschirm, die ganze Karte sieht man erst mit C. | Augenschein |
 | S13 | Wer auf einem Felsvorsprung steht, trifft härter und schiesst weiter. Das Spiel zeigt den Vorteil schon beim Zielen. | Test «Felsvorsprung» |
-| S15 | Das gemeinsame Feld hat Gelände: vier Felsen zum Besetzen, Sümpfe, die alle zu Fuss bremsen. | Test «Sumpf» |
+| S15 | Das gemeinsame Feld hat Gelände: Felsen zum Besetzen, Sümpfe und Furten, die alle zu Fuss bremsen. | Test «Sumpf» |
+| S22 | Die Lichtung wirkt wie eine gewachsene Landschaft. Bach, Felsen und Wald formen Weg und Engstellen, trotzdem geht eine enge Schlangenlinie in jedem Tal. | Test «Enge Schlangenlinie», Augenschein |
 | S16 | Teure Leute sind ihr Geld wert: Magier und Könige machen pro Gold mehr Schaden als Bauern, Ritter werfen kleine Gegner zurück. | Balance-Bots, Test «Sumpf» |
 | S17 | In der Wartehalle wählt der Gastgeber die Karte: Lichtung oder Winterthur. | Test «Winterthur» |
 | S18 | Winterthur ist schematisch, aber richtig ausgerichtet: Norden ist oben, Stadtteile und Wahrzeichen liegen von der Altstadt aus gesehen in der echten Himmelsrichtung. Es gibt immer sechs Tore. Offen sind die der Mitspielenden, alle fünf Wellen kommt eines dazu. Eine Welle vorher sagt das Spiel an, woher, und die Stadt zahlt allen Gold. | Test «Winterthur» |
