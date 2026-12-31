@@ -180,4 +180,4 @@ function scout(s: Sim, gates: number[]): Foe[] {
 }
 
 /** Die Befehle, die einen Rat ausführen. */
-export const orders = (a: Advice): Command[] => (a.act === 'ready' ? [{ k: 'ready' }] : a.act === 'up' ? [{ k: 'up', cell: a.cells[0] }] : a.act === 'row' ? a.row!.map(cell => ({ k: 'build', cell, kind: 'wall' })) : [{ k: 'build', cell: a.cells[0], kind: a.kind }]);
+export const orders = (a: Advice): Command[] => (a.act === 'ready' ? [{ k: 'ready', on: 1, skip: 0 }] : a.act === 'up' ? [{ k: 'up', cell: a.cells[0] }] : a.act === 'row' ? a.row!.map(cell => ({ k: 'build', cell, kind: 'wall' })) : [{ k: 'build', cell: a.cells[0], kind: a.kind }]);

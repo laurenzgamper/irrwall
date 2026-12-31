@@ -204,3 +204,7 @@ test('Früher starten bringt Gold für die ganze gesparte Zeit, allein und zu me
   }
   const s = start(1), gold = s.players[0].gold; while (s.phase === 'build') s.step(); assert.equal(s.players[0].gold, gold);
 });
+test('Startknopf: Ein Doppelklick startet die Welle einmal und streicht keine Pause', () => {
+  const s = start(1), go = (on: number, skip: number) => s.command(0, { k: 'ready', on, skip }); go(1, 0); go(1, 0); assert.ok(s.players[0].ready); s.step(); assert.equal(s.phase, 'wave');
+  go(1, 0); assert.ok(!s.players[0].ready, 'zu später Klick auf «Welle starten»'); go(1, 1); assert.ok(s.players[0].ready); go(0, 1); assert.ok(!s.players[0].ready);
+});

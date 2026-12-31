@@ -42,7 +42,7 @@ export type Command =
   | { k: 'move'; cell: number; to: number }
   | { k: 'ult'; cell?: number }
   | { k: 'race'; r: number }
-  | { k: 'ready' }
+  | { k: 'ready'; on?: number; skip?: number }
   | { k: 'gift'; to: number; n: number }
   | { k: 'ping'; cell: number }
   | { k: 'map'; m: number }
@@ -221,7 +221,8 @@ export class Sim {
       case 'speed': if (this.running && SPEEDS.includes(c.n)) this.pace = c.n; return '';
       case 'start': if (this.phase === 'lobby') { this.diff = c.diff === 0 || c.diff === 2 ? c.diff : 1; this.begin(); } return '';
       case 'again': if (this.phase === 'won' || this.phase === 'lost') this.reset(); return '';
-      case 'ready': if (this.running) p.ready = !p.ready; return '';
+      // `on` sagt, was gemeint ist, sonst hebt sich ein Doppelklick auf. `skip` 0 heisst «Welle starten»: Läuft sie schon, darf der Klick nicht die nächste Pause streichen.
+      case 'ready': if (this.running && !(c.skip === 0 && this.phase === 'wave')) p.ready = c.on === undefined ? !p.ready : !!c.on; return '';
       case 'ping':
         if (valid(c.cell)) { this.pings = this.pings.filter(q => this.tick - q.tick < 60 && q.slot !== slot); this.pings.push({ slot, cell: c.cell, tick: this.tick }); }
         return '';
