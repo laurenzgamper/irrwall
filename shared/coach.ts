@@ -78,7 +78,7 @@ export function skyWatch(s: Sim, slot: number): { kind: FolkKind; spare: number;
 export function advise(s: Sim, slot: number, last: Advice | null = null, hush = false): Advice | null {
   const me = s.players[slot], m = s.map; if (!me || !s.running) return null;
   const isOn = (i: number) => !!s.players[i]?.online, mine = (c: number) => mayBuild(m, c, slot, isOn), units = [...s.units.values()], folk = units.filter(u => u.kind !== 'wall') as (typeof units[0] & Spot)[];
-  // Wer eine eigene Bahn hat, hütet sie. In der Stadt und ohne eigene Bahn zählen alle offenen Tore.
+  // Wer eine eigene Bahn hat, baut dort seine Mauern. In der Stadt und ohne eigene Bahn zählen alle offenen Tore.
   const gates = !m.town && slot < m.gates.length ? [slot] : [...s.open, ...(s.nextDoor >= 0 ? [s.nextDoor] : [])], ways = s.routes;
   const foes = scout(s, slot); if (!foes.length) return null;
   const reachOf = (k: UnitKind, lv: number, b: Aura) => (UNITS[k].summon ? 1.5 : unitRange(k, lv) + b.reach);
@@ -170,12 +170,12 @@ export function advise(s: Sim, slot: number, last: Advice | null = null, hush = 
 function lanes(m: GameMap, g: number) { const G = m.gates[g], out: number[] = []; G.fields.forEach(([, r0, , r1], f) => { for (let d = 1; d <= r1 - r0 - (f ? 0 : 1); d += 3) out.push(G.side < 0 ? r0 + d : r1 - d); }); return out; }
 const lines = (m: GameMap, gates: number[]) => new Set(gates.flatMap(g => lanes(m, g)));
 
-/** Was in den nächsten Wellen kommt, je Tor. In der Stadt gehen unterwegs weitere Tore auf, und die eigenen bekommen mehr ab. */
+/** Was in den nächsten Wellen kommt, je Tor. Auf der Lichtung zählen alle Bahnen der eigenen Seite, denn sie treffen sich im gemeinsamen Feld. In der Stadt gehen unterwegs weitere Tore auf, und die eigenen bekommen mehr ab. */
 function scout(s: Sim, slot: number): Foe[] {
   const out: Foe[] = [], load = s.load, lane = !s.map.town && slot < s.map.gates.length;
   AHEAD.forEach((weight, k) => { const wave = s.wave + k, w = WAVES[wave - 1]; if (!w) return; const turn = s.turns(wave); for (const g of w.groups) {
     const heads = load > 1 ? LANE_SWARM(g.n) : g.n, c = CREEPS[g.kind];
-    for (const gate of lane ? [slot] : new Set(turn)) {
+    for (const gate of lane ? turn.filter(q => s.map.gates[q].side === s.map.gates[slot].side) : new Set(turn)) {
       const n = Math.max(1, Math.round((heads * load * (lane ? 1 : turn.filter(t => t === gate).length)) / (lane ? load : turn.length))), every = (g.gap * g.n) / n, share = Math.min(1, c.lives * n / 12) + 0.15;
       out.push({ gate, kind: g.kind, wave, n, all: lane ? n : heads * load, every, gap: Math.max(0.12, every * c.speed), armor: c.armor, need: n * s.creepHp(g.kind, wave) * (g.n / heads), have: 0, weight: weight * share });
     }

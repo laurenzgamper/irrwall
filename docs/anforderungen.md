@@ -33,12 +33,14 @@ Was Irrwall können muss. Jede Anforderung hat eine Nummer, damit Issues, Merge-
 
 Zielwerte auf «Normal»: Bots, die nach Gefühl spielen, gewinnen auf der Lichtung zwischen 15 und 70 % ihrer Partien. Winterthur ist schwieriger, dort schaffen es Bots höchstens in einem Drittel der Partien. Wer mit Freunden spielt und sich abspricht, soll es öfter schaffen als sie. Auf «Leicht» gewinnen dieselben Bots auf der Lichtung mindestens die Hälfte, in Winterthur je nach Bot und Personenzahl zwischen 8 und 92 %. Die vier Völker liegen höchstens 20 Punkte auseinander.
 
-Zuletzt gemessen am 31.12.2026, ohne Höchstzahl. Lichtung mit Brücken: 40 Partien allein, 24 zu zweit, 16 bis 32 zu viert, 4 zu acht. Winterthur: 24, 10 und 5 Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
+Zuletzt gemessen am 1.1.2027, ohne Höchstzahl. Lichtung mit Brücken: 40 Partien allein, 24 zu zweit, 16 bis 32 zu viert, 30 zu acht; ungeübte Bots zu acht nur 4. Winterthur: 24, 10 und 5 Partien. Je Zelle: geübt, halbes Labyrinth, kein Labyrinth.
 
 | Karte | 1 Person | 2 | 4 | 8 |
 | --- | --- | --- | --- | --- |
-| Lichtung | 53, 23, 5 % | 54, 4, 21 % | 69, 0, 0 % | 100, 0, 0 % |
+| Lichtung | 53, 23, 5 % | 54, 4, 21 % | 69, 0, 0 % | 60, 0, 0 % |
 | Winterthur | 17, –, 13 % | 0, –, 10 % | 0, –, 0 % | nicht gemessen |
+
+Dazwischen gewinnen geübte Bots auf der Lichtung zu fünft 60 % (40 Partien), zu sechst 64 % (56) und zu siebt 67 % (30).
 
 Geübte Bots allein auf der Lichtung, je 200 Partien. «Früh» startet jede Welle, sobald alles eingekauft ist.
 
@@ -49,9 +51,9 @@ Geübte Bots allein auf der Lichtung, je 200 Partien. «Früh» startet jede Wel
 | Firnvolk | 46 % | 57 % |
 | Schattenhof | 52 % | 55 % |
 
-Wer den Tipps folgt, gewinnt auf der Lichtung allein mit jedem Volk (17 bis 20 Leben übrig) und auch zu zweit, viert, sechst und acht. In Winterthur gewinnt er allein 11 oder 12 von 12 Partien, je nach Volk, der Glutklan oft nur mit 3 bis 9 Leben. Zu zweit und zu viert waren es alle vier gemessenen. Schwer ist die Stadt also vor allem für Bots, die Harpyien aus fremden Toren übersehen.
+Wer den Tipps folgt, gewinnt auf der Lichtung allein mit jedem Volk (17 bis 20 Leben übrig) und mit jeder Personenzahl bis acht, meist fast ohne Verluste. In Winterthur gewinnt er allein 11 oder 12 von 12 Partien, je nach Volk, der Glutklan oft nur mit 3 bis 9 Leben. Zu zweit und zu viert waren es alle vier gemessenen. Schwer ist die Stadt also vor allem für Bots, die Harpyien aus fremden Toren übersehen.
 
-Offen: Das halbe Labyrinth verliert zu mehreren fast immer. Zu acht gewinnen geübte Bots alle vier Partien, das ist zu oft. Mehr Lebenspunkte liessen dort aber auch die Tipps verlieren.
+Offen: Ungeübte Bots verlieren zu mehreren fast immer, ab sechs Personen auch auf «Leicht».
 
 Zwölf Partien streuen stark, ein Unterschied unter 25 Punkten sagt wenig. Die Bots sprechen sich nicht ab. In Winterthur drängen sich alle um die Altstadt und lassen die äusseren Bahnen offen, darum schneiden sie dort schlechter ab.
 

@@ -207,7 +207,7 @@ export const WAVES: { title: string; groups: Group[] }[] = [
 export const HP_GROWTH = 1.25;             // Lebenspunkte pro Welle
 /** Die ersten Wellen sind zäher, als die Kurve verlangt, sonst ist der Anfang gemütlich. */
 export const EARLY = [1.3, 1.3, 1.22, 1.08, 1.1, 1.05];
-export const LANE_HP = [0.72, 0.68, 0.56, 0.69, 0.78, 0.96, 1.05, 1.1];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
+export const LANE_HP = [0.72, 0.68, 0.56, 0.69, 0.78, 0.96, 1.2, 1.48];         // Lebenspunkte je nach Zahl der Bahnen: hinten im gemeinsamen Feld helfen sich alle
 export const TOWN_EVERY = 5;                                                     // So viele Wellen, bis in der Stadt ein weiteres Tor aufgeht
 /** Gold, das die Stadt jeder Person zahlt, bevor das nächste Tor aufgeht. */
 export const TOWN_PAY = (wave: number) => 40 + 14 * wave;
